@@ -10,6 +10,10 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.4.1
+Fixed Windows `svs-bridge.mjs` hook spawning (`shell: true` for `npx tsx` on `win32`)
+so cross-model file leases and hooks run cleanly on Ubuntu, macOS, and Windows CI.
+
 ### 2026-12-04 · main · v3.4.0
 Added Codex CLI target (`.codex/config.toml`, `.codex/hooks.json`, session picker),
 open `.agents/skills/` export (Cursor, Codex, OpenCode, Gemini CLI, Windsurf), fixed
@@ -59,10 +63,6 @@ memories, cross-model multi-instance leases/handoffs, 5-stack Dec 2026 architect
 ### 2026-12-04 · main · v2.134.0
 Rebuilt CLI terminal UX & session picker end-to-end: fast head/tail transcript
 reader (~100 ms), real `/rename` & `agent-name`, live dots, unified single-picker.
-
-### 2026-12-04 · main · v2.133.0
-Replaced remote `jev-judge` with zero-latency `prompt-router.ts`, trimmed boot
-memories to ~24 KB critical + on-demand routing, and hardened multi-instance leases.
 
 ---
 

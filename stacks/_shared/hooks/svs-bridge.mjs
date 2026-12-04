@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 2.0.0
+// @sv-version: 2.0.1
 /**
  * SVS hook bridge — normalize Kimi / Grok / Codex CLI / Cursor stdin → Claude hook shape,
  * and translate stdout/exit-code back into each harness's native protocol.
@@ -566,14 +566,18 @@ async function main() {
   // Grok Build 1.0 defaults Stop gates to 600s; keep bridge under that but
   // above our exported hook timeout (90s) so the child can finish.
   const spawnTimeout = /stop-validator/i.test(hookBase) ? 100_000 : 55_000;
-  const result = spawnSync('npx', ['tsx', hookPath], {
+  const spawnOpts = {
     cwd: projectDir,
     env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, SVS_TARGET: target },
     input,
     encoding: 'utf8',
     timeout: spawnTimeout,
     maxBuffer: 4 * 1024 * 1024,
-  });
+  };
+  const result =
+    process.platform === 'win32'
+      ? spawnSync(`npx tsx "${hookPath}"`, { ...spawnOpts, shell: true })
+      : spawnSync('npx', ['tsx', hookPath], spawnOpts);
 
   if (result.error || (result.status !== 0 && result.status !== null && !result.stdout)) {
     // Fail-open

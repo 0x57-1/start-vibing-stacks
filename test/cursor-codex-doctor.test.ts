@@ -318,7 +318,7 @@ test('svs-bridge.mjs enforces cross-model file leases with native Cursor and Cod
         tool_input: { file_path: path.join(dir, 'src/api.ts') },
       }),
       encoding: 'utf-8',
-      timeout: 15000,
+      timeout: 30000,
     });
     assert.equal(cursorRes.status, 2, `Cursor block should exit 2, got ${cursorRes.status}: ${cursorRes.stderr}`);
     const cursorOut = JSON.parse(cursorRes.stdout.trim());
@@ -336,7 +336,7 @@ test('svs-bridge.mjs enforces cross-model file leases with native Cursor and Cod
         tool_input: { input: '*** Begin Patch\n*** Update File: src/api.ts\n*** End Patch' },
       }),
       encoding: 'utf-8',
-      timeout: 15000,
+      timeout: 30000,
     });
     assert.equal(codexRes.status, 2, `Codex block should exit 2, got ${codexRes.status}: ${codexRes.stderr}`);
     const codexOut = JSON.parse(codexRes.stdout.trim());

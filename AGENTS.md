@@ -30,6 +30,10 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-04 · main · v3.4.1
+Fixed Windows `svs-bridge.mjs` hook spawning (`shell: true` for `npx tsx` on `win32`)
+so cross-model file leases and hooks pass on all 3 OS runners (Ubuntu, macOS, Windows).
+
 ### 2026-12-04 · main · v3.4.0
 Added Codex CLI target (`.codex/config.toml`, `.codex/hooks.json`, session picker),
 open `.agents/skills/` export (Cursor, Codex, OpenCode, Gemini CLI, Windsurf), fixed
