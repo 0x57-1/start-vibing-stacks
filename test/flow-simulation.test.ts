@@ -372,7 +372,7 @@ test('peers.ts notify delivers mid-turn inbox message to Cursor session IDs cont
 // ---------------------------------------------------------------------------
 // 4. plan-gate respects BypassMode and skips non-Claude targets
 // ---------------------------------------------------------------------------
-test('plan-gate emits non-blocking systemMessage in Claude BypassMode, ask in plan mode, and skips non-Claude models', () => {
+test('plan-gate emits one-shot non-blocking systemMessage in Claude (never ask) and skips non-Claude models', () => {
   const dir = makeProject('plan-gate');
   try {
     const stateDir = getStateDir(dir);
@@ -403,10 +403,11 @@ test('plan-gate emits non-blocking systemMessage in Claude BypassMode, ask in pl
     );
     assert.equal(bypassGate.status, 0);
     const bypassOut = JSON.parse(bypassGate.stdout);
-    assert.equal(bypassOut.hookSpecificOutput, undefined, 'BypassMode must NOT return permissionDecision: ask');
+    assert.equal(bypassOut.hookSpecificOutput, undefined, 'plan-gate must NEVER return permissionDecision: ask');
     assert.ok(bypassOut.systemMessage?.includes('plan-gate'));
 
-    // Seed Claude plan session -> triggers ask ONCE, then silent on 6th file
+    // Even in default/plan mode (or background subagent without permission_mode),
+    // plan-gate emits a ONE-SHOT non-blocking systemMessage — NEVER `ask` (which hangs subagents)
     runClaudeHook(dir, 'session-start', { session_id: 'c-plan', cwd: dir });
     for (const f of fiveFiles.slice(0, 4)) {
       runClaudeHook(dir, 'post-tool-use', {
@@ -428,7 +429,9 @@ test('plan-gate emits non-blocking systemMessage in Claude BypassMode, ask in pl
       },
       { SVS_BYPASS: '0' },
     );
-    assert.equal(JSON.parse(planGate1.stdout).hookSpecificOutput?.permissionDecision, 'ask');
+    const pg1 = JSON.parse(planGate1.stdout);
+    assert.equal(pg1.hookSpecificOutput, undefined, 'plan-gate v1.5.0 must never emit permissionDecision: ask');
+    assert.ok(pg1.systemMessage?.includes('plan-gate'));
 
     const planGate2 = runClaudeHook(
       dir,
@@ -442,7 +445,9 @@ test('plan-gate emits non-blocking systemMessage in Claude BypassMode, ask in pl
       },
       { SVS_BYPASS: '0' },
     );
-    assert.equal(JSON.parse(planGate2.stdout).hookSpecificOutput, undefined, 'plan-gate must be one-shot');
+    const pg2 = JSON.parse(planGate2.stdout);
+    assert.equal(pg2.hookSpecificOutput, undefined, 'plan-gate must be one-shot');
+    assert.equal(pg2.systemMessage, undefined, 'plan-gate must not repeat on 6th file');
 
     // Non-Claude (Codex) -> completely skipped, zero claude-sonnet-5-5 text
     runBridge(dir, 'codex', 'session-start', { session_id: 'x-many', cwd: dir });
@@ -618,7 +623,11 @@ test('svs-bridge.mjs fails open cleanly on corrupt stdin, corrupt state JSON, an
 // ---------------------------------------------------------------------------
 test('buildLaunchArgs produces true BypassMode and Safe flags for Claude, Codex, Kimi, and Grok (fresh & resume)', () => {
   // Fresh BypassMode (default)
-  assert.deepEqual(buildLaunchArgs('claude', { bypass: true }), ['--dangerously-skip-permissions']);
+  assert.deepEqual(buildLaunchArgs('claude', { bypass: true }), [
+    '--dangerously-skip-permissions',
+    '--permission-mode',
+    'bypassPermissions',
+  ]);
   assert.deepEqual(buildLaunchArgs('codex', { bypass: true }), [
     '--dangerously-bypass-approvals-and-sandbox',
     '--dangerously-bypass-hook-trust',
@@ -636,6 +645,8 @@ test('buildLaunchArgs produces true BypassMode and Safe flags for Claude, Codex,
     '--resume',
     'abc',
     '--dangerously-skip-permissions',
+    '--permission-mode',
+    'bypassPermissions',
   ]);
   assert.deepEqual(buildLaunchArgs('codex', { resumeId: 'thr_1', bypass: true }), [
     '--dangerously-bypass-approvals-and-sandbox',
@@ -654,7 +665,7 @@ test('buildLaunchArgs produces true BypassMode and Safe flags for Claude, Codex,
   ]);
 
   // Safe mode opt-out
-  assert.deepEqual(buildLaunchArgs('claude', { bypass: false }), []);
+  assert.deepEqual(buildLaunchArgs('claude', { bypass: false }), ['--permission-mode', 'acceptEdits']);
   assert.deepEqual(buildLaunchArgs('codex', { bypass: false }), [
     '--sandbox',
     'workspace-write',

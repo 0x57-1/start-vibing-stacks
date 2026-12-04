@@ -360,11 +360,12 @@ export async function setupProject(
       },
 
       permissions: {
-        // Always start sessions in plan mode (read-only): the agent must
-        // present a plan before editing. Shift+Tab still cycles modes per turn.
-        // Opt into acceptEdits/bypassPermissions via .claude/settings.local.json
-        // (copy from settings.local.example.json) — never change this default here.
-        defaultMode: 'plan',
+        // Default to bypassPermissions so sessions opened via SVS, bare `claude`,
+        // `claude --resume`, IDE extensions, or subagents stay free without
+        // dropping into read-only plan mode and prompting on every edit.
+        // Use `--safe` / `SVS_BYPASS=0` or `.claude/settings.local.json` (`acceptEdits`
+        // or `plan`) to opt into per-edit confirmations.
+        defaultMode: 'bypassPermissions',
         // File tools use the bare name. Claude Code 2.1.319 treats Read(*) /
         // Write(*) / Edit(*) / Grep(*) / Glob(*) as "working directories only"
         // and warns at startup. The bare name allows every path, which is what

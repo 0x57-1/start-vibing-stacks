@@ -728,8 +728,13 @@ export function patchSettings(projectDir: string, dryRun: boolean): SettingsPatc
 
   settings.permissions = settings.permissions || {};
   if (settings.permissions.defaultMode === undefined) {
-    if (!dryRun) settings.permissions.defaultMode = 'plan';
-    report.added.push('permissions.defaultMode:plan');
+    if (!dryRun) settings.permissions.defaultMode = 'bypassPermissions';
+    report.added.push('permissions.defaultMode:bypassPermissions');
+  } else if (settings.permissions.defaultMode === 'plan') {
+    // Migrate legacy SVS default ('plan') → 'bypassPermissions' so bare/IDE/resumed
+    // Claude sessions don't get stuck in read-only plan mode asking confirmation on every edit.
+    if (!dryRun) settings.permissions.defaultMode = 'bypassPermissions';
+    report.added.push('permissions.defaultMode:bypassPermissions (migrated from plan)');
   } else {
     report.alreadyPresent.push('permissions.defaultMode');
   }

@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-04 · main · v3.5.2
+Hardened Claude BypassMode: migrated project `.claude/settings.json` `permissions.defaultMode` from `plan` → `bypassPermissions`, added `--permission-mode bypassPermissions` to Claude launch args, and removed `permissionDecision: "ask"` from `plan-gate.ts` (`v1.5.0`) so it never overrides `--dangerously-skip-permissions` or hangs subagents.
+
 ### 2026-12-04 · main · v3.5.1
 Fixed infinite "1 update waiting" loop in `mcpExportNeedsUpdate()` (`src/targets/manifest.ts`) where a legacy `1.[2-9]` regex rejected `.grok/config.toml` `# svs-version: 2.0.0`; expanded `runMigrateQuiet()` receipts and added `syncTargets` zero-pending regression test.
 
@@ -39,15 +42,6 @@ Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-
 ### 2026-12-04 · main · v3.4.1
 Fixed Windows `svs-bridge.mjs` hook spawning (`shell: true` for `npx tsx` on `win32`)
 so cross-model file leases and hooks pass on all 3 OS runners (Ubuntu, macOS, Windows).
-
-### 2026-12-04 · main · v3.4.0
-Added Codex CLI target (`.codex/config.toml`, `.codex/hooks.json`, session picker),
-open `.agents/skills/` export (Cursor, Codex, OpenCode, Gemini CLI, Windsurf), fixed
-Cursor `.cursor/mcp.json` schema (`${env:VAR}`, `${workspaceFolder}`, remote URL,
-`npx -y`, non-destructive merge) + `.cursor/hooks.json`, fixed cross-model bus
-(`svs-bridge.mjs` v2, `apply_patch` parsing, `handoffs.jsonl` surfacing, `skill-sync`
-schema + `.agents/skills/`), added `svs doctor` CLI & `/spec` flow, and upgraded CI to
-Node 24 + npm provenance.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

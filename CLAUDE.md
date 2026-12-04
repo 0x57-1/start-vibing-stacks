@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.5.2
+Hardened Claude BypassMode end-to-end: migrated project `.claude/settings.json` `permissions.defaultMode` from `plan` → `bypassPermissions` (so bare/IDE/resumed sessions and subagents don't start read-only), added `--permission-mode bypassPermissions` to Claude launch args, and removed `permissionDecision: "ask"` from `plan-gate.ts` (`v1.5.0`) so it never overrides `--dangerously-skip-permissions` or hangs background subagents.
+
 ### 2026-12-04 · main · v3.5.1
 Fixed infinite "1 update waiting" loop caused by hardcoded `1.[2-9]` regex in `mcpExportNeedsUpdate()` (`src/targets/manifest.ts`) rejecting `# svs-version: 2.0.0` in `.grok/config.toml`; expanded `runMigrateQuiet()` receipts for MCP/Cursor/`.agents/skills`/Grok agents and added `syncTargets` idempotency regression test.
 
@@ -55,11 +58,6 @@ support (`src/platform.ts` for macOS/Linux/WSL/Windows) and 3-OS GitHub Actions 
 Replaced right-bordered terminal boxes with open-right accent panels (`┃`, `┌─`,
 `│`, `└─`) in `src/ui.ts` and `README.md` so emoji widths never misalign across
 GitHub web or any terminal emulator.
-
-### 2026-12-04 · main · v3.1.0
-Retired unused meta-agents (`knowledge-rag-eval`, `long-session-consistency` → 7
-operational agents across Claude/Grok/Kimi), upgraded `claude-md-compactor` to
-Dec-2026 standards, and shipped cross-CLI long-session compaction optimization.
 
 ---
 

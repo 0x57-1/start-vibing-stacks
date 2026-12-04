@@ -64,10 +64,10 @@ export const LAUNCH_SPECS: TargetLaunchSpec[] = [
     id: 'claude',
     label: 'Claude Code',
     bin: 'claude',
-    // BypassMode — skips per-tool prompts; project settings.json keeps defaultMode: plan for bare runs.
-    args: ['--dangerously-skip-permissions'],
-    safeArgs: [],
-    bypassSummary: '--dangerously-skip-permissions',
+    // BypassMode — passes both flags so resumed sessions previously in plan/auto also enter bypassPermissions.
+    args: ['--dangerously-skip-permissions', '--permission-mode', 'bypassPermissions'],
+    safeArgs: ['--permission-mode', 'acceptEdits'],
+    bypassSummary: '--dangerously-skip-permissions --permission-mode bypassPermissions',
   },
   {
     id: 'kimi',

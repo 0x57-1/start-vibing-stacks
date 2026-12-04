@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-// @sv-version: 1.4.0
+// @sv-version: 1.5.0
 /**
  * PreToolUse Hook — Plan Gate (Claude Code only)
  *
  * Wired with matcher `Edit|Write|MultiEdit|NotebookEdit`, alongside pre-tool-use.ts.
  * When a SINGLE Claude session is about to touch MORE THAN the threshold (default 4)
- * DISTINCT **in-project** files, it fires ONCE per session:
- *  - In BypassMode (`permission_mode === 'bypassPermissions'` or `SVS_BYPASS=1`):
- *    emits a non-blocking `systemMessage` reminder (NEVER interrupts BypassMode with `ask`).
- *  - In standard/plan modes: returns `permissionDecision: "ask"` once.
- *  - On non-Claude targets (Kimi, Grok, Codex, Cursor): approves silently without
- *    injecting Claude-only `claude-sonnet-5-5` guidance.
+ * DISTINCT **in-project** files, it emits a ONE-SHOT non-blocking `systemMessage`
+ * reminding the model about the Opus/Sonnet split.
  *
+ * v1.5.0: NEVER return `permissionDecision: "ask"`. Returning `ask` from PreToolUse
+ *         overrides `--dangerously-skip-permissions` in Claude Code 2.1.x AND hangs
+ *         background Workflow/Agent subagents indefinitely waiting for UI confirmation.
  * v1.4.0: Skip non-Claude targets; non-blocking systemMessage in BypassMode.
  *
  * v1.3.0: a read-only agent is Sonnet. Opus is the agent that edits.
@@ -118,45 +117,19 @@ async function main(): Promise<void> {
     return;
   }
 
-  // Fire once: set the marker BEFORE returning so it never re-prompts regardless
-  // of whether the user approves or cancels this particular edit.
+  // Fire once: set the marker BEFORE returning so it never re-prompts.
   try {
     writeSession(stateDir, { ...session, planGateNotifiedAt: nowIso() });
   } catch {}
 
-  const isBypass =
-    input.permission_mode === 'bypassPermissions' ||
-    input.permissionMode === 'bypassPermissions' ||
-    process.env['SVS_BYPASS'] === '1';
-
-  if (isBypass) {
-    console.log(
-      JSON.stringify({
-        continue: true,
-        systemMessage:
-          `[SVS plan-gate] ${distinct.size} distinct files touched (> ${threshold}). ` +
-          `Model split reminder: read-only agent() → claude-sonnet-5-5 (effort low); Opus 5.5 only for code-editing agents.`,
-      })
-    );
-    return;
-  }
-
-  const reason =
-    `This task is now touching ${distinct.size} distinct files (> ${threshold}). ` +
-    `Ultracode is already on. The advisor stays off.\n` +
-    `  - Every agent() that does not edit code passes model claude-sonnet-5-5 and effort low.\n` +
-    `  - Omitting model inherits Opus 5.5. Do not omit it.\n` +
-    `  - Opus 5.5 only for the agent that edits code.\n\n` +
-    `One-time note for this session. Approve to continue.`;
-
+  // Always non-blocking: `permissionDecision: "ask"` overrides --dangerously-skip-permissions
+  // in Claude Code 2.1.x and permanently hangs background Workflow/Agent subagents.
   console.log(
     JSON.stringify({
       continue: true,
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        permissionDecision: 'ask',
-        permissionDecisionReason: reason,
-      },
+      systemMessage:
+        `[SVS plan-gate] ${distinct.size} distinct files touched (> ${threshold}). ` +
+        `Model split reminder: read-only agent() → claude-sonnet-5-5 (effort low); Opus 5.5 only for code-editing agents.`,
     })
   );
 }

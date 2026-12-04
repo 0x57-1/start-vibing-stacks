@@ -72,7 +72,7 @@ if (FLAGS.help) {
 
   ${chalk.bold('Commands:')}
     (default)         Setup or resume current project (BypassMode ON by default)
-                      Claude: --dangerously-skip-permissions
+                      Claude: --dangerously-skip-permissions --permission-mode bypassPermissions
                       Codex:  --dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust
                       Kimi:   --auto (Never Ask)
                       Grok:   --permission-mode bypassPermissions --always-approve --trust
