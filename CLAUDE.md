@@ -10,6 +10,10 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.2.2
+Re-enabled `auto-release.yml` with `workflow_dispatch`, updated `package.json`
+author social link (`x.com/0x57_1`), and verified public release & 3-OS CI badges.
+
 ### 2026-12-04 · main · v3.2.1
 Fixed Windows CRLF (`\r\n`) frontmatter parsing across `migrate.ts`, target
 exporters, and `test/repo-lint.test.ts` so all 3 OS runners (Ubuntu, macOS,

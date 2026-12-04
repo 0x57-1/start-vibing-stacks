@@ -30,6 +30,10 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-04 · main · v3.2.2
+Re-enabled `auto-release.yml` with `workflow_dispatch`, updated `package.json`
+author social link (`x.com/0x57_1`), and verified public release & 3-OS CI badges.
+
 ### 2026-12-04 · main · v3.2.1
 Fixed Windows CRLF (`\r\n`) frontmatter parsing across `migrate.ts`, target
 exporters, and `test/repo-lint.test.ts` so all 3 OS runners (Ubuntu, macOS,
