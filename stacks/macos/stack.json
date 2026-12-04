@@ -1,0 +1,46 @@
+{
+  "id": "macos",
+  "name": "macOS (SwiftUI + AppKit)",
+  "icon": "🍎",
+  "runtime": "Swift, Xcode already installed",
+  "minVersion": "5.9",
+  "packageManager": "xcodebuild",
+  "extensions": [".swift", ".metal"],
+  "testExtensions": ["*Tests.swift"],
+  "detectFiles": [],
+  "commands": {
+    "test": null,
+    "lint": null,
+    "format": null,
+    "serve": null,
+    "typecheck": null
+  },
+  "qualityGates": [
+    { "name": "AppleEntitlements", "command": "node scripts/check-apple-entitlements.mjs", "required": true, "order": 1, "description": "Static check for dangerous entitlements, ATS bypasses, and hardcoded secrets." }
+  ],
+  "frameworks": [
+    {
+      "id": "swiftui-appkit",
+      "name": "SwiftUI + AppKit / UIKit",
+      "icon": "🍎",
+      "default": true,
+      "skills": ["macos-app", "apple-metal", "apple-ai", "swift-macos", "apple-persistence", "grdb-sqlite", "sqlite-vec", "apple-testing", "apple-distribution"]
+    }
+  ],
+  "databases": [
+    { "id": "swiftdata", "name": "SwiftData (SwiftUI, Mac and iPhone)", "icon": "🗂️", "default": true },
+    { "id": "coredata", "name": "Core Data", "icon": "🗄️" },
+    { "id": "sqlite", "name": "SQLite (GRDB)", "icon": "📁" },
+    { "id": "none", "name": "No database", "icon": "⬜" }
+  ],
+  "frontendOptions": [
+    { "id": "none", "name": "Native windows — no web frontend", "icon": "🍎", "default": true }
+  ],
+  "deployTargets": [
+    { "id": "github", "name": "GitHub (git push)", "icon": "🐙" },
+    { "id": "dmg", "name": "Signed and notarized DMG", "icon": "💿" },
+    { "id": "pkg", "name": "Signed and notarized installer pkg", "icon": "📦" }
+  ],
+  "skills": ["macos-app", "apple-metal", "apple-ai", "swift-macos", "apple-persistence", "grdb-sqlite", "sqlite-vec", "apple-testing", "apple-distribution"],
+  "requirements": []
+}

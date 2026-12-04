@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import {
+  isSystemOrTrivialPrompt,
+  renderRouteDirective,
+  routePrompt,
+} from '../stacks/_shared/hooks/prompt-router.ts';
+
+let failed = 0;
+function test(name: string, fn: () => void): void {
+  try {
+    fn();
+    console.log(`ok   ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.log(`FAIL ${name}\n     ${(err as Error).message}`);
+  }
+}
+
+test('short-circuits system notifications and trivial replies', () => {
+  assert.equal(isSystemOrTrivialPrompt('<task-notification>done</task-notification>'), true);
+  assert.equal(isSystemOrTrivialPrompt('Stop hook feedback: BLOCKED'), true);
+  assert.equal(isSystemOrTrivialPrompt('ONde paramos?'), true);
+  assert.equal(isSystemOrTrivialPrompt('ok'), true);
+  assert.equal(routePrompt('continua'), null);
+});
+
+test('negated ship in PT and EN resolves to do_not_ship', () => {
+  const pt = routePrompt('não publique ainda, só corrige o typecheck do arquivo', 'nodejs')!;
+  assert.equal(pt.kind, 'work');
+  assert.equal(pt.gate, 'do_not_ship');
+
+  const en = routePrompt("don't push yet, just review the diff", 'php')!;
+  assert.equal(en.kind, 'work');
+  assert.equal(en.gate, 'do_not_ship');
+});
+
+test('push notification is NOT confused with git push', () => {
+  const d = routePrompt('implemente push notification via FCM para o app mobile', 'react-native')!;
+  assert.equal(d.kind, 'work');
+  assert.equal(d.gate, 'do_not_ship');
+});
+
+test('ship with failing tests triggers attention gate', () => {
+  const d = routePrompt('pode commitar e fazer push, mas os testes estão falhando no CI', 'php')!;
+  assert.equal(d.kind, 'ship');
+  assert.equal(d.gate, 'attention');
+});
+
+test('clean ship request resolves to safe_ship', () => {
+  const d = routePrompt('pode commitar e publicar a nova versão', 'nodejs')!;
+  assert.equal(d.kind, 'ship');
+  assert.equal(d.gate, 'safe_ship');
+});
+
+test('status question resolves to status', () => {
+  const d = routePrompt('já publicou no npm? passou no ci?', 'nodejs')!;
+  assert.equal(d.kind, 'status');
+  assert.equal(d.gate, 'do_not_ship');
+});
+
+test('file paths with theme do not cause false positives', () => {
+  const d = routePrompt('corrige o bug em scripts/theme-check.mjs e app/theme.ts', 'php')!;
+  assert.equal(d.visualUi, false);
+  assert.ok(!d.matches.some((m) => m.domain === 'visual-ui'));
+});
+
+test('skill authoring prompt routes skill-authoring-sync memory', () => {
+  const pt = routePrompt('crie uma skill para o nosso fluxo de deploy com Docker', 'nodejs')!;
+  assert.equal(pt.skillAuthoring, true);
+  const out = renderRouteDirective(pt, 'claude');
+  assert.ok(out.includes('.claude/memories/skill-authoring-sync.md'), out);
+
+  const en = routePrompt('turn this workflow into a new skill and sync skills across agents', 'php')!;
+  assert.equal(en.skillAuthoring, true);
+});
+
+test('security review routes defensive memory + target-specific skills', () => {
+  const d = routePrompt('faça uma auditoria de segurança OWASP contra SSRF e IDOR nessas rotas', 'php')!;
+  assert.equal(d.securityLane, 'source_review');
+  assert.ok(renderRouteDirective(d, 'grok').includes('.grok/skills/security-baseline/SKILL.md'));
+  assert.ok(renderRouteDirective(d, 'kimi').includes('.kimi-code/skills/security-assessment-ops/SKILL.md'));
+});
+
+test('visual UI routes theme parity on web stacks, skipped on native stacks', () => {
+  const web = routePrompt('ajuste o dark mode e os CSS tokens do botão no Tailwind', 'php')!;
+  assert.equal(web.visualUi, true);
+  assert.ok(renderRouteDirective(web, 'claude').includes('react-theme-parity.md'));
+
+  const mac = routePrompt('ajuste o dark mode no app SwiftUI', 'macos')!;
+  assert.equal(mac.visualUi, false);
+});
+
+test('macOS Metal 4 / MLX / sqlite-vec prompts route native Apple skills', () => {
+  const d = routePrompt('otimize o shader Metal 4 MTLTensor e a busca híbrida sqlite-vec com MLX', 'macos')!;
+  const out = renderRouteDirective(d, 'claude');
+  assert.ok(out.includes('apple-metal/SKILL.md'), out);
+  assert.ok(out.includes('apple-ai/SKILL.md'), out);
+  assert.ok(out.includes('sqlite-vec/SKILL.md'), out);
+});
+
+if (failed > 0) {
+  console.log(`\n${failed} failed`);
+  process.exit(1);
+}
+console.log('\nprompt-router: all passed');

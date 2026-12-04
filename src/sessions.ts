@@ -1,0 +1,487 @@
+/**
+ * Recent sessions for this project, by display name.
+ * Claude, Kimi, and Grok each keep history in their own home folder.
+ *
+ * Fast head+tail reader: inspects huge Claude JSONLs (400 MB–1.3 GB) in < 30 ms
+ * by reading only the first 64 KB + last 2 MB instead of streaming gigabytes.
+ * Title priority (Claude): custom-title (/rename) > agent-name > ai-title >
+ * summary > first real human prompt. Filters synthetic hook/system messages.
+ */
+
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  readSync,
+  statSync,
+} from 'fs';
+import { homedir } from 'os';
+import { join, resolve } from 'path';
+import { claudeProjectSlug } from './platform.js';
+import type { TargetId } from './targets/types.js';
+
+export interface PastSession {
+  id: string;
+  title: string;
+  at: number;
+  started: number;
+  lastPrompt: string;
+  active: boolean;
+}
+
+const LIMIT = 10;
+const CLAUDE_HEAD_BYTES = 64 * 1024;
+const CLAUDE_TAIL_BYTES = 2 * 1024 * 1024;
+const ACTIVE_WINDOW_MS = 180 * 1000;
+
+const SYNTHETIC_PROMPT_RE =
+  /^\s*(Stop hook feedback:|<task-notification|<cross-session-message|<command-|<local-command-|<system-reminder|<ide_|This session is being continued from a previous conversation|Another Claude session sent a message:|\[Request interrupted|The user interrupted the previous|The user sent a message while|Caveat: The messages below were generated|User activated the skill\b)/i;
+
+const SVS_SUBAGENT_SESSION_RE =
+  /^\s*(HEAD=[0-9a-f]{6,}\s+filesTouched=|why=[^\n]{3,}|Stamp\s+[\w.-]+\s+(knowledge|docs)\b|Stamp\s+docs\s+for\s+commit\b|You are the (documenter|domain-updater|security-auditor|tester|commit-manager)\b)/i;
+
+const TRIVIAL_COMMAND_TITLE_RE = /^\/[a-z0-9_-]{1,24}$/i;
+
+export function isSyntheticPrompt(value: string): boolean {
+  const clean = value.replace(/\s+/g, ' ').trim();
+  if (!clean) return true;
+  if (clean.startsWith('<')) return true;
+  return SYNTHETIC_PROMPT_RE.test(clean);
+}
+
+export function cleanPromptText(value: string, maxLen = 72): string {
+  const clean = value.replace(/\s+/g, ' ').trim();
+  if (isSyntheticPrompt(clean)) return '';
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean;
+}
+
+/** Read currently-active session IDs from `.claude/state/sessions/` (heartbeat < 180s). */
+function readLiveSessionState(projectDir: string): Map<string, { active: boolean; at: number; title?: string }> {
+  const out = new Map<string, { active: boolean; at: number; title?: string }>();
+  const dir = join(projectDir, '.claude', 'state', 'sessions');
+  if (!existsSync(dir)) return out;
+  try {
+    for (const file of readdirSync(dir)) {
+      if (!file.endsWith('.json')) continue;
+      try {
+        const rec = JSON.parse(readFileSync(join(dir, file), 'utf8')) as {
+          sessionId?: string;
+          lastSeenAt?: string;
+          title?: string;
+        };
+        if (!rec.sessionId) continue;
+        const at = rec.lastSeenAt ? Date.parse(rec.lastSeenAt) : 0;
+        const active = !Number.isNaN(at) && at > 0 && Date.now() - at < ACTIVE_WINDOW_MS;
+        const safeTitle = rec.title && !isSyntheticPrompt(rec.title) ? rec.title.trim() : undefined;
+        out.set(rec.sessionId, { active, at: Number.isNaN(at) ? 0 : at, title: safeTitle });
+      } catch {
+        /* tolerate corrupt state file */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return out;
+}
+
+export async function listPastSessions(projectDir: string, target: TargetId): Promise<PastSession[]> {
+  try {
+    const abs = resolve(projectDir);
+    const live = readLiveSessionState(abs);
+    let rows: PastSession[];
+    if (target === 'claude') rows = claudeSessions(abs, live);
+    else if (target === 'kimi') rows = kimiSessions(abs, live);
+    else rows = grokSessions(abs, live);
+    return newest(rows);
+  } catch {
+    return [];
+  }
+}
+
+function newest(rows: PastSession[]): PastSession[] {
+  const seen = new Set<string>();
+  const out: PastSession[] = [];
+  for (const row of rows.sort((a, b) => b.at - a.at)) {
+    if (!row.id || seen.has(row.id)) continue;
+    // Drop ghost/empty sessions (opened and closed with zero user content and no title)
+    if (!row.title && !row.lastPrompt) continue;
+    seen.add(row.id);
+    out.push(row);
+    if (out.length >= LIMIT) break;
+  }
+  return out;
+}
+
+function readHeadAndTail(path: string, headBytes: number, tailBytes: number): { head: string; tail: string } {
+  const size = statSync(path).size;
+  if (size <= headBytes + tailBytes) {
+    const all = readFileSync(path, 'utf8');
+    return { head: all, tail: '' };
+  }
+  const fd = openSync(path, 'r');
+  try {
+    const headBuf = Buffer.alloc(headBytes);
+    readSync(fd, headBuf, 0, headBytes, 0);
+    const tailBuf = Buffer.alloc(tailBytes);
+    readSync(fd, tailBuf, 0, tailBytes, size - tailBytes);
+    return { head: headBuf.toString('utf8'), tail: tailBuf.toString('utf8') };
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export function parseClaudeSessionChunks(
+  head: string,
+  tail: string,
+  fallbackAt: number
+): Omit<PastSession, 'id' | 'active'> {
+  let customTitle = '';
+  let agentName = '';
+  let aiTitle = '';
+  let summary = '';
+  let started = 0;
+  let lastEventAt = 0;
+  let firstHumanPrompt = '';
+  let lastHumanPrompt = '';
+  let explicitLastPrompt = '';
+
+  const processLines = (chunk: string, isTail: boolean) => {
+    if (!chunk) return;
+    const lines = chunk.split('\n');
+    for (const line of lines) {
+      if (!line || line[0] !== '{' || line.length > 250_000) continue;
+      let row: {
+        type?: string;
+        customTitle?: unknown;
+        agentName?: unknown;
+        aiTitle?: unknown;
+        summary?: unknown;
+        timestamp?: unknown;
+        lastPrompt?: unknown;
+        isMeta?: unknown;
+        message?: { role?: string; content?: unknown };
+      };
+      try {
+        row = JSON.parse(line);
+      } catch {
+        continue;
+      }
+
+      if (typeof row.timestamp === 'string') {
+        const ts = Date.parse(row.timestamp);
+        if (!Number.isNaN(ts)) {
+          if (!started || (!isTail && ts < started)) started = ts;
+          if (ts > lastEventAt) lastEventAt = ts;
+        }
+      }
+
+      if (row.type === 'custom-title' && typeof row.customTitle === 'string' && row.customTitle.trim()) {
+        customTitle = row.customTitle.trim();
+      } else if (row.type === 'agent-name' && typeof row.agentName === 'string' && row.agentName.trim()) {
+        agentName = row.agentName.trim();
+      } else if (row.type === 'ai-title' && typeof row.aiTitle === 'string' && row.aiTitle.trim()) {
+        aiTitle = row.aiTitle.trim();
+      } else if (row.type === 'summary' && typeof row.summary === 'string' && row.summary.trim()) {
+        summary = row.summary.trim();
+      } else if (row.type === 'last-prompt' && typeof row.lastPrompt === 'string') {
+        const cleaned = cleanPromptText(row.lastPrompt, 120);
+        if (cleaned) explicitLastPrompt = cleaned;
+      } else if (row.type === 'user' && !row.isMeta) {
+        const text = extractUserText(row.message?.content);
+        const cleaned = cleanPromptText(text, 120);
+        if (cleaned) {
+          if (!firstHumanPrompt) firstHumanPrompt = cleaned;
+          lastHumanPrompt = cleaned;
+        }
+      }
+    }
+  };
+
+  processLines(head, false);
+  processLines(tail, true);
+
+  const lastPrompt = cleanPromptText(lastHumanPrompt || explicitLastPrompt, 72);
+  const title = (
+    customTitle ||
+    agentName ||
+    aiTitle ||
+    summary ||
+    cleanPromptText(firstHumanPrompt, 54) ||
+    cleanPromptText(lastPrompt, 54)
+  ).trim();
+
+  const at = lastEventAt > 0 ? Math.max(lastEventAt, fallbackAt) : fallbackAt;
+  return {
+    title,
+    at,
+    started: started || fallbackAt,
+    lastPrompt,
+  };
+}
+
+function extractUserText(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    const parts: string[] = [];
+    for (const block of content) {
+      if (typeof block === 'string') {
+        parts.push(block);
+      } else if (block && typeof block === 'object') {
+        const b = block as { type?: string; text?: unknown };
+        // Skip tool_result / image blocks — keep actual typed human text
+        if (b.type === 'text' && typeof b.text === 'string') parts.push(b.text);
+      }
+    }
+    return parts.join(' ');
+  }
+  return '';
+}
+
+function claudeSessions(
+  projectDir: string,
+  live: Map<string, { active: boolean; at: number; title?: string }>
+): PastSession[] {
+  const dir = join(homedir(), '.claude', 'projects', claudeProjectSlug(projectDir));
+  if (!existsSync(dir)) return [];
+
+  const files = readdirSync(dir)
+    .filter((name) => name.endsWith('.jsonl'))
+    .map((name) => {
+      const path = join(dir, name);
+      try {
+        const st = statSync(path);
+        return { path, id: name.slice(0, -'.jsonl'.length), at: st.mtimeMs, size: st.size };
+      } catch {
+        return null;
+      }
+    })
+    .filter((x): x is { path: string; id: string; at: number; size: number } => Boolean(x && x.size > 0))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 30);
+
+  const rows: PastSession[] = [];
+  for (const file of files) {
+    try {
+      const { head, tail } = readHeadAndTail(file.path, CLAUDE_HEAD_BYTES, CLAUDE_TAIL_BYTES);
+      const detail = parseClaudeSessionChunks(head, tail, file.at);
+      const liveInfo = live.get(file.id);
+      const title = detail.title || liveInfo?.title || '';
+      const at = liveInfo?.at ? Math.max(detail.at, liveInfo.at) : detail.at;
+      rows.push({
+        id: file.id,
+        title,
+        at,
+        started: detail.started,
+        lastPrompt: detail.lastPrompt,
+        active: Boolean(liveInfo?.active),
+      });
+    } catch {
+      /* skip unreadable session */
+    }
+  }
+  return rows;
+}
+
+function kimiSessions(
+  projectDir: string,
+  live: Map<string, { active: boolean; at: number; title?: string }>
+): PastSession[] {
+  const index = join(homedir(), '.kimi-code', 'session_index.jsonl');
+  if (!existsSync(index)) return [];
+  const dirs = new Map<string, string>();
+  for (const line of readFileSync(index, 'utf8').split('\n')) {
+    if (!line.includes(projectDir)) continue;
+    try {
+      const row = JSON.parse(line) as { sessionId?: string; sessionDir?: string; workDir?: string };
+      if (resolve(row.workDir || '') !== projectDir) continue;
+      if (row.sessionId && row.sessionDir) dirs.set(row.sessionId, row.sessionDir);
+    } catch {
+      /* skip broken index line */
+    }
+  }
+  const rows: PastSession[] = [];
+  for (const [id, dir] of dirs) {
+    const statePath = join(dir, 'state.json');
+    if (!existsSync(statePath)) continue;
+    try {
+      const state = JSON.parse(readFileSync(statePath, 'utf8')) as {
+        title?: string;
+        isCustomTitle?: boolean;
+        updatedAt?: string | number;
+        archived?: boolean;
+        createdAt?: string | number;
+      };
+      if (state.archived) continue;
+      const started = timeMs(state.createdAt, statSync(statePath).mtimeMs);
+      const at = timeMs(state.updatedAt, started);
+      const wire = join(dir, 'agents', 'main', 'wire.jsonl');
+      const lastPrompt = cleanPromptText(kimiLastPrompt(wire), 72);
+      const rawTitle = (state.title || '').trim();
+      const goodTitle =
+        rawTitle &&
+        (state.isCustomTitle || (!TRIVIAL_COMMAND_TITLE_RE.test(rawTitle) && !isSyntheticPrompt(rawTitle)))
+          ? rawTitle
+          : '';
+      const liveInfo = live.get(id);
+      rows.push({
+        id,
+        title: goodTitle || cleanPromptText(lastPrompt, 54) || liveInfo?.title || '',
+        at: liveInfo?.at ? Math.max(at, liveInfo.at) : at,
+        started,
+        lastPrompt,
+        active: Boolean(liveInfo?.active),
+      });
+    } catch {
+      /* skip one session */
+    }
+  }
+  return rows;
+}
+
+function grokSessions(
+  projectDir: string,
+  live: Map<string, { active: boolean; at: number; title?: string }>
+): PastSession[] {
+  const dir = join(homedir(), '.grok', 'sessions', encodeURIComponent(projectDir));
+  if (!existsSync(dir)) return [];
+
+  // Pre-sort by summary.json mtime and inspect only the 30 newest to keep picker < 50 ms
+  const candidates = readdirSync(dir)
+    .map((name) => {
+      const summary = join(dir, name, 'summary.json');
+      try {
+        if (!existsSync(summary)) return null;
+        return { name, summary, mtime: statSync(summary).mtimeMs };
+      } catch {
+        return null;
+      }
+    })
+    .filter((x): x is { name: string; summary: string; mtime: number } => Boolean(x))
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(0, 30);
+
+  const rows: PastSession[] = [];
+  for (const { name, summary, mtime } of candidates) {
+    try {
+      const row = JSON.parse(readFileSync(summary, 'utf8')) as {
+        custom_title?: string;
+        title?: string;
+        generated_title?: string;
+        session_summary?: string;
+        created_at?: string | number;
+        updated_at?: string | number;
+        last_turn_summary?: string;
+        last_active_at?: string | number;
+        parent_session_id?: string | null;
+        is_subagent?: boolean;
+      };
+      if (row.parent_session_id || row.is_subagent) continue;
+      const chat = join(dir, name, 'chat_history.jsonl');
+      const rawChatPrompt = grokLastPrompt(chat);
+      const rawTitle = (
+        row.custom_title ||
+        row.title ||
+        row.generated_title ||
+        row.session_summary ||
+        ''
+      )
+        .trim()
+        .split('\n')[0] || '';
+
+      // Skip spawned SVS subagent sessions (documenter / domain-updater / tester)
+      if (SVS_SUBAGENT_SESSION_RE.test(rawTitle) || SVS_SUBAGENT_SESSION_RE.test(rawChatPrompt)) {
+        continue;
+      }
+
+      const lastPrompt = cleanPromptText(rawChatPrompt || row.last_turn_summary || '', 72);
+      const at = timeMs(row.updated_at || row.last_active_at, mtime);
+      const started = timeMs(row.created_at, at);
+      const liveInfo = live.get(name);
+      rows.push({
+        id: name,
+        title: rawTitle || cleanPromptText(lastPrompt, 54) || liveInfo?.title || '',
+        at: liveInfo?.at ? Math.max(at, liveInfo.at) : at,
+        started,
+        lastPrompt,
+        active: Boolean(liveInfo?.active),
+      });
+    } catch {
+      /* skip one session */
+    }
+  }
+  return rows;
+}
+
+function timeMs(value: string | number | undefined, fallback: number): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value < 1e12 ? value * 1000 : value;
+  }
+  if (typeof value === 'string' && value) {
+    const n = Date.parse(value);
+    if (!Number.isNaN(n)) return n;
+    const asNum = Number(value);
+    if (Number.isFinite(asNum)) return asNum < 1e12 ? asNum * 1000 : asNum;
+  }
+  return fallback;
+}
+
+function plain(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(plain).filter(Boolean).join(' ');
+  if (value && typeof value === 'object') {
+    const row = value as { text?: unknown; content?: unknown; input?: unknown };
+    if (typeof row.text === 'string') return row.text;
+    if (typeof row.input === 'string') return row.input;
+    if (row.content !== undefined) return plain(row.content);
+  }
+  return '';
+}
+
+function fileText(path: string): string {
+  if (!existsSync(path)) return '';
+  const size = statSync(path).size;
+  if (size <= 4_000_000) return readFileSync(path, 'utf8');
+  const take = Math.min(size, 400_000);
+  const buf = Buffer.alloc(take);
+  const fd = openSync(path, 'r');
+  try {
+    readSync(fd, buf, 0, take, size - take);
+  } finally {
+    closeSync(fd);
+  }
+  return buf.toString('utf8');
+}
+
+function kimiLastPrompt(path: string): string {
+  let last = '';
+  for (const line of fileText(path).split('\n')) {
+    if (!line.includes('turn.prompt')) continue;
+    try {
+      const row = JSON.parse(line) as { type?: string; input?: unknown };
+      if (row.type !== 'turn.prompt') continue;
+      const text = plain(row.input);
+      if (text && !isSyntheticPrompt(text)) last = text;
+    } catch {
+      /* partial tail line ignored */
+    }
+  }
+  return last;
+}
+
+function grokLastPrompt(path: string): string {
+  let last = '';
+  for (const line of fileText(path).split('\n')) {
+    if (!line.includes('"user"')) continue;
+    try {
+      const row = JSON.parse(line) as { type?: string; content?: unknown };
+      if (row.type !== 'user') continue;
+      const text = plain(row.content);
+      if (text && !isSyntheticPrompt(text)) last = text;
+    } catch {
+      /* partial tail line ignored */
+    }
+  }
+  return last;
+}

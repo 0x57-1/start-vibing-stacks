@@ -1,0 +1,61 @@
+{
+  "$sv-version": "1.1.0",
+  "$comment": "Universal security rules. Agents read active-project.json for stack-specific additions.",
+  "validation": {
+    "requireOnAllRoutes": true
+  },
+  "sensitivePatterns": {
+    "forbidden": [
+      "password:",
+      "passwordHash",
+      "apiKey:",
+      "secret:"
+    ]
+  },
+  "envExposure": {
+    "$comment": "Public-prefixed vars (NEXT_PUBLIC_, VITE_, EXPO_PUBLIC_, NUXT_PUBLIC_, PUBLIC_) are embedded in client bundles. These patterns indicate secrets being exposed to the client.",
+    "forbiddenPublicEnvPatterns": [
+      "(NEXT_PUBLIC|VITE|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_.*SECRET",
+      "(NEXT_PUBLIC|VITE|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_.*TOKEN",
+      "(NEXT_PUBLIC|VITE|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_.*PRIVATE",
+      "(NEXT_PUBLIC|VITE|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_.*PASSWORD",
+      "(NEXT_PUBLIC|VITE|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_.*CREDENTIAL"
+    ],
+    "forbiddenPublicEnvExact": [
+      "NEXT_PUBLIC_OPENAI_KEY",
+      "NEXT_PUBLIC_OPENAI_API_KEY",
+      "NEXT_PUBLIC_STRIPE_SECRET",
+      "NEXT_PUBLIC_STRIPE_SECRET_KEY",
+      "NEXT_PUBLIC_DATABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_SERVICE_KEY",
+      "NEXT_PUBLIC_FIREBASE_ADMIN_KEY",
+      "VITE_OPENAI_API_KEY",
+      "VITE_STRIPE_SECRET_KEY",
+      "EXPO_PUBLIC_OPENAI_API_KEY",
+      "EXPO_PUBLIC_STRIPE_SECRET_KEY"
+    ],
+    "safePublicEnvPatterns": [
+      "(NEXT_PUBLIC|VITE|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_.*URL",
+      "(NEXT_PUBLIC|VITE|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_.*ID",
+      "NEXT_PUBLIC_STRIPE_KEY",
+      "NEXT_PUBLIC_GA_",
+      "NEXT_PUBLIC_SENTRY_DSN"
+    ],
+    "rule": "API keys, secrets, and tokens MUST stay server-side. Use Route Handlers, Server Actions, or your backend API as proxy."
+  },
+  "cookies": {
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "strict"
+  },
+  "owaspChecks": {
+    "a01_brokenAccessControl": true,
+    "a02_cryptographicFailures": true,
+    "a03_injection": true,
+    "a03_supplyChain": true,
+    "a07_authenticationFailures": true,
+    "a08_integrity": true,
+    "a09_securityLogging": true,
+    "a10_exceptionalConditions": true
+  }
+}

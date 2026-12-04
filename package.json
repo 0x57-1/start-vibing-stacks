@@ -1,0 +1,67 @@
+{
+  "name": "start-vibing-stacks",
+  "version": "3.2.1",
+  "description": "One setup for Claude Code, Kimi, Grok, and Cursor. Agents, skills, hooks, and finish rules for PHP, Node.js, Python, Expo, and native macOS.",
+  "type": "module",
+  "bin": {
+    "start-vibing-stacks": "dist/index.js",
+    "svs": "dist/index.js"
+  },
+  "scripts": {
+    "build": "npx -p typescript tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "test": "tsx test/prompt-router.test.ts && tsx test/multi-instance.test.ts && tsx test/repo-lint.test.ts && tsx test/setup-migrate.test.ts && tsx test/sessions-ui.test.ts && tsx test/compaction.test.ts && tsx test/skill-sync-platform.test.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "claude-code",
+    "ai",
+    "coding",
+    "agents",
+    "workflow",
+    "php",
+    "nodejs",
+    "typescript",
+    "react-native",
+    "expo",
+    "vibing",
+    "cursor",
+    "multi-stack"
+  ],
+  "author": "Luis",
+  "email": "washlfilho@gmail.com",
+  "linkedin": "https://www.linkedin.com/in/walui/",
+  "x": "https://x.com/0x57_1",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "files": [
+    "dist/",
+    "stacks/",
+    "templates/",
+    "README.md"
+  ],
+  "dependencies": {
+    "chalk": "^5.3.0",
+    "inquirer": "^9.2.0",
+    "ora": "^7.0.0",
+    "semver": "^7.6.0"
+  },
+  "devDependencies": {
+    "@types/inquirer": "^9.0.9",
+    "@types/node": "^20.19.35",
+    "@types/semver": "^7.7.1",
+    "tsx": "^4.7.0",
+    "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0x57-1/start-vibing-stacks.git"
+  },
+  "homepage": "https://github.com/0x57-1/start-vibing-stacks#readme",
+  "bugs": {
+    "url": "https://github.com/0x57-1/start-vibing-stacks/issues"
+  }
+}

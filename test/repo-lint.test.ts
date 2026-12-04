@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..');
+
+let failed = 0;
+function test(name: string, fn: () => void): void {
+  try {
+    fn();
+    console.log(`ok   ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.log(`FAIL ${name}\n     ${(err as Error).message}`);
+  }
+}
+
+function walk(dir: string, filter: (p: string) => boolean): string[] {
+  let out: string[] = [];
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out = out.concat(walk(p, filter));
+    else if (filter(p)) out.push(p);
+  }
+  return out;
+}
+
+test('all stack.json and package.json files are valid JSON', () => {
+  const files = [
+    'package.json',
+    'stacks/php/stack.json',
+    'stacks/nodejs/stack.json',
+    'stacks/python/stack.json',
+    'stacks/react-native/stack.json',
+    'stacks/macos/stack.json',
+  ];
+  for (const rel of files) {
+    const raw = readFileSync(join(ROOT, rel), 'utf8');
+    const parsed = JSON.parse(raw);
+    assert.ok(parsed && typeof parsed === 'object', rel);
+  }
+});
+
+test('all first-party SKILL.md files have name, description, and version frontmatter', () => {
+  const skills = walk(join(ROOT, 'stacks'), (p) => p.endsWith('SKILL.md')).filter(
+    (p) => !p.replace(/\\/g, '/').includes('/expo-official/upstream/')
+  );
+  assert.ok(skills.length >= 60, `expected >= 60 skills, found ${skills.length}`);
+  const issues: string[] = [];
+  for (const f of skills) {
+    const txt = readFileSync(f, 'utf8');
+    const m = txt.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!m) {
+      issues.push(`${f}: missing frontmatter`);
+      continue;
+    }
+    for (const k of ['name', 'description', 'version']) {
+      if (!new RegExp(`^${k}:`, 'm').test(m[1]!)) issues.push(`${f}: missing ${k}`);
+    }
+  }
+  assert.deepEqual(issues, []);
+});
+
+test('all Claude agents have name, description, and version frontmatter', () => {
+  const agents = readdirSync(join(ROOT, 'stacks/_shared/agents'))
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => join(ROOT, 'stacks/_shared/agents', f));
+  assert.ok(agents.length >= 7);
+  for (const f of agents) {
+    const txt = readFileSync(f, 'utf8');
+    const m = txt.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    assert.ok(m, `${f}: missing frontmatter`);
+    for (const k of ['name', 'description', 'version']) {
+      assert.match(m![1]!, new RegExp(`^${k}:`, 'm'), `${f}: missing ${k}`);
+    }
+  }
+});
+
+test('all shipped stack .mjs scripts pass node --check', () => {
+  const scripts = walk(join(ROOT, 'stacks'), (p) => p.endsWith('.mjs'));
+  assert.ok(scripts.length >= 7);
+  for (const s of scripts) {
+    execFileSync(process.execPath, ['--check', s], { stdio: 'pipe' });
+  }
+});
+
+test('retired remote jev-judge files are gone', () => {
+  assert.equal(existsSync(join(ROOT, 'stacks/_shared/hooks/jev-judge.ts')), false);
+  assert.equal(existsSync(join(ROOT, 'src/jev-notice.ts')), false);
+  assert.equal(existsSync(join(ROOT, 'stacks/_shared/hooks/prompt-router.ts')), true);
+});
+
+test('react-native and macos ship both CI/security workflows and static security scripts', () => {
+  assert.equal(existsSync(join(ROOT, 'stacks/react-native/workflows/security.yml')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/react-native/scripts/check-expo-public-secrets.mjs')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/macos/workflows/ci.yml')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/macos/workflows/security.yml')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/macos/scripts/check-apple-entitlements.mjs')), true);
+});
+
+if (failed > 0) {
+  console.log(`\n${failed} failed`);
+  process.exit(1);
+}
+console.log('\nrepo-lint: all passed');

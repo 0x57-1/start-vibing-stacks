@@ -1,0 +1,37 @@
+name: Apple Native CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode & Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Swift Package tests (when Package.swift exists)
+        if: hashFiles('Package.swift') != ''
+        run: swift test --enable-code-coverage
+
+      - name: Xcode project build & test (when *.xcodeproj or *.xcworkspace exists)
+        run: |
+          if ls *.xcworkspace 1>/dev/null 2>&1; then
+            WS=$(ls -d *.xcworkspace | head -n1)
+            SCHEME=$(xcodebuild -list -json -workspace "$WS" | python3 -c "import json,sys; s=json.load(sys.stdin)['workspace']['schemes']; print(s[0])")
+            xcodebuild test -workspace "$WS" -scheme "$SCHEME" -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
+          elif ls *.xcodeproj 1>/dev/null 2>&1; then
+            PROJ=$(ls -d *.xcodeproj | head -n1)
+            SCHEME=$(xcodebuild -list -json -project "$PROJ" | python3 -c "import json,sys; s=json.load(sys.stdin)['project']['schemes']; print(s[0])")
+            xcodebuild test -project "$PROJ" -scheme "$SCHEME" -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
+          fi
