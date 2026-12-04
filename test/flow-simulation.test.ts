@@ -21,6 +21,9 @@ import {
 } from '../src/targets/launch.js';
 import { exportCursorCliConfig, CURSOR_CLI_CONFIG_REL } from '../src/targets/cursor-rules.js';
 import { exportKimiLocal, KIMI_LOCAL_REL } from '../src/targets/kimi-local.js';
+import { mcpExportNeedsUpdate } from '../src/targets/manifest.js';
+import { countPendingTargetUpdates } from '../src/targets/status.js';
+import { syncTargets } from '../src/targets/sync.js';
 import {
   ensureStateDirs,
   getStateDir,
@@ -727,6 +730,51 @@ test('exportCursorCliConfig merges non-destructively and exportKimiLocal v1.6.0 
     assert.match(kimiToml, /default_plan_mode = false/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 11. Regression: syncTargets leaves zero pending target updates (no stuck "1 update waiting")
+// ---------------------------------------------------------------------------
+test('syncTargets clears mcpExportNeedsUpdate (2.0.0) and countPendingTargetUpdates to 0', () => {
+  const dir = makeProject('sync-idempotent');
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'svs-sync-home-'));
+  const prevHome = process.env['HOME'];
+  try {
+    process.env['HOME'] = tmpHome;
+    fs.mkdirSync(path.join(dir, '.claude', 'config'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '.claude', 'skills', 'design-system'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.claude', 'skills', 'design-system', 'SKILL.md'),
+      '---\nname: design-system\ndescription: test\nversion: 1.0.0\n---\n',
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(dir, '.claude', 'config', 'active-project.json'),
+      JSON.stringify({ name: 'demo', stack: 'php', frontend: 'react-api' }),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(dir, '.claude', 'config', 'mcp-active.json'),
+      JSON.stringify({ context7: { command: 'npx', args: ['-y', '@upstash/context7-mcp'] } }),
+      'utf8',
+    );
+
+    syncTargets(dir, { updateIfNeeded: true });
+
+    const mcpNeed = mcpExportNeedsUpdate(dir);
+    assert.equal(mcpNeed.missing, false, 'MCP side-cars must exist after syncTargets');
+    assert.equal(mcpNeed.outdated, false, 'MCP side-cars v2.0.0 must NOT be flagged outdated in a loop');
+    assert.equal(
+      countPendingTargetUpdates(dir),
+      0,
+      'countPendingTargetUpdates must reach 0 right after syncTargets',
+    );
+  } finally {
+    if (prevHome === undefined) delete process.env['HOME'];
+    else process.env['HOME'] = prevHome;
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(tmpHome, { recursive: true, force: true });
   }
 });
 

@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-04 · main · v3.5.1
+Fixed infinite "1 update waiting" loop in `mcpExportNeedsUpdate()` (`src/targets/manifest.ts`) where a legacy `1.[2-9]` regex rejected `.grok/config.toml` `# svs-version: 2.0.0`; expanded `runMigrateQuiet()` receipts and added `syncTargets` zero-pending regression test.
+
 ### 2026-12-04 · main · v3.5.0
 Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), Claude (`--dangerously-skip-permissions`), and Cursor CLI (`.cursor/cli.json`), plus `--safe` / `SVS_BYPASS=0` toggle, hook fixes (`plan-gate`, `stop-validator`, `user-prompt-submit`), and 9th test suite (`flow-simulation.test.ts`).
 
@@ -45,11 +48,6 @@ Cursor `.cursor/mcp.json` schema (`${env:VAR}`, `${workspaceFolder}`, remote URL
 (`svs-bridge.mjs` v2, `apply_patch` parsing, `handoffs.jsonl` surfacing, `skill-sync`
 schema + `.agents/skills/`), added `svs doctor` CLI & `/spec` flow, and upgraded CI to
 Node 24 + npm provenance.
-
-### 2026-12-04 · main · v3.3.0
-Added post-quantum cryptography (`crypto-post-quantum` v1.0.0) and `apple-security`
-(v1.0.0) skills, updated 2026 crypto/JWT CVEs, hardened all 5 stacks' crypto rules,
-and added on-demand crypto routing in `prompt-router.ts`.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.5.1
+Fixed infinite "1 update waiting" loop caused by hardcoded `1.[2-9]` regex in `mcpExportNeedsUpdate()` (`src/targets/manifest.ts`) rejecting `# svs-version: 2.0.0` in `.grok/config.toml`; expanded `runMigrateQuiet()` receipts for MCP/Cursor/`.agents/skills`/Grok agents and added `syncTargets` idempotency regression test.
+
 ### 2026-12-04 · main · v3.5.0
 Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), Claude (`--dangerously-skip-permissions`), and Cursor CLI (`.cursor/cli.json`), plus `--safe` / `SVS_BYPASS=0` toggle, `plan-gate` & `stop-validator`/`user-prompt-submit` fixes, and 9th test suite (`flow-simulation.test.ts`).
 
@@ -57,11 +60,6 @@ GitHub web or any terminal emulator.
 Retired unused meta-agents (`knowledge-rag-eval`, `long-session-consistency` → 7
 operational agents across Claude/Grok/Kimi), upgraded `claude-md-compactor` to
 Dec-2026 standards, and shipped cross-CLI long-session compaction optimization.
-
-### 2026-12-04 · main · v3.0.0
-Major milestone release consolidating zero-latency `prompt-router.ts`, lean boot
-memories, cross-model multi-instance leases/handoffs, 5-stack Dec 2026 architecture
-& security baselines, rebuilt ~100 ms CLI/session picker UX, and full README overhaul.
 
 ---
 

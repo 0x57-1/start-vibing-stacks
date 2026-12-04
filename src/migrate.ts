@@ -131,12 +131,24 @@ export async function runMigrateQuiet(
     if (/targets: wrote AGENTS\.md/.test(text)) {
       result.targets++;
       push('AGENTS.md');
+    } else if (/targets: MCP export/.test(text)) {
+      result.targets++;
+      push('MCP side-cars');
+    } else if (/targets: wrote \.cursor\/rules/.test(text)) {
+      result.targets++;
+      push('Cursor rules + cli.json');
+    } else if (/targets: \.agents\/skills/.test(text)) {
+      result.targets++;
+      push('.agents/skills');
     } else if (/targets: Kimi /.test(text)) {
       result.targets++;
       push('Kimi');
     } else if (/targets: Grok skills/.test(text)) {
       result.targets++;
-      push('Grok');
+      push('Grok skills');
+    } else if (/targets: \.grok\/agents/.test(text)) {
+      result.targets++;
+      push('Grok agents');
     } else if (/targets: hooks/.test(text)) {
       result.targets++;
       push('hooks');

@@ -126,12 +126,19 @@ export function mcpExportNeedsUpdate(projectDir: string): {
   if (existsSync(grokPath)) {
     try {
       const grok = readFileSync(grokPath, 'utf8');
+      const grokVerMatch = /# svs-version:\s*([0-9]+\.[0-9]+\.[0-9]+)/.exec(grok);
+      const grokMcpVer = grokVerMatch?.[1] ?? null;
+      const grokMcpOutdated =
+        /# SVS:MCP:START/.test(grok) &&
+        (!grokMcpVer ||
+          compareSemver(grokMcpVer, '1.2.0') < 0 ||
+          compareSemver(grokMcpVer, MCP_EXPORT_VERSION) < 0);
       if (
         /# SVS:SKILLS:START/.test(grok) ||
         /# SVS:COMPAT:START/.test(grok) ||
-        (!/# svs-version: 1\.[2-9]/.test(grok) && /# SVS:MCP:START/.test(grok))
+        grokMcpOutdated
       ) {
-        return { missing: false, outdated: true, installedVersion: installedVersion ?? '0.0.0' };
+        return { missing: false, outdated: true, installedVersion: grokMcpVer ?? installedVersion ?? '0.0.0' };
       }
     } catch {
       /* ignore */
