@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.33.0
+// @sv-version: 1.34.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -599,6 +599,7 @@ async function main(): Promise<void> {
     const label = target === 'codex' ? 'CODEX' : 'CURSOR';
     const systemMessage =
       `${label} WORKFLOW (Stack: ${stackName}): Follow AGENTS.md + .agents/skills/. ` +
+      `Planning: plan internally when needed; ask ONE confirmation ONLY before large/high-impact/destructive changes or real ambiguity — during execution, replan tactical errors, self-validate, and keep moving without asking per file. ` +
       `Quality gates: ${qualityCmd}. ` +
       `Multi-instance safe: NEVER \`git add -A\` — commit only this session's files via ` +
       `\`npx tsx .claude/hooks/scope.ts commit "<type>: <summary>"\` and PREPEND a \`### ${today} · <branch> · <ver>\` entry under \`CLAUDE.md ## Recent Changes\` after source edits.` +
@@ -630,7 +631,7 @@ async function main(): Promise<void> {
         ? `GROK SHIP (Stack: ${stackName}): C1 HEREDOC (no --push) → ONE documenter (why= slug= gotcha= if any; stamps codebase-knowledge + RC + one Attention crumb). Do not spawn domain-updater. Do not say Read svs-document. Parent-inline if ≤5 files. C2 --push on main. Never git add -A.`
         : grokMode === 'attention'
           ? `GROK ATTENTION (Stack: ${stackName}): do NOT commit or push. Tests, typecheck, or the build were described as failing. Ask Risk / Evidence / Options (proceed | fix first | abort). Dirty tree is OK — answer the user.`
-          : `GROK WORK (Stack: ${stackName}): do the asked work. No todo list. Do not Read CLAUDE.md/AGENTS.md first. Do not finalize unless asked to commit/ship. Dirty tree is OK — answer the user. Claim-done / Stop still need svs-finalize.`;
+          : `GROK WORK (Stack: ${stackName}): do the asked work. No todo list. Do not Read CLAUDE.md/AGENTS.md first. Ask confirmation ONLY before large/high-impact/destructive plans or real ambiguity; during execution, replan tactical errors and self-validate autonomously. Do not finalize unless asked to commit/ship. Dirty tree is OK — answer the user. Claim-done / Stop still need svs-finalize.`;
     const systemMessage =
       head +
       recoveryBlock +
@@ -648,10 +649,12 @@ async function main(): Promise<void> {
 
 0. READ both CLAUDE.md and .claude/config/active-project.json before changes.
 
-1. CREATE a detailed todo-list breaking down the request.
-   Include "Update CLAUDE.md" as final task.
+1. PLAN CALIBRATED TO IMPACT (memory: autonomous-planning):
+   - Small/medium clear tasks: plan briefly, execute without asking per-file confirmation.
+   - Large / high-impact / destructive / ambiguous plans: present a compact plan and ask ONE upfront confirmation, then execute end-to-end.
+   - Mid-flight tactical errors or approach adjustments (same contract & risk): replan on your own, validate with tests/checks, and continue autonomously.
 
-2. WORK through each item sequentially.
+2. WORK through each item sequentially; include "Update CLAUDE.md" as final task.
 
 3. DEAD-CODE HYGIENE — after replacements/refactors, delete unused legacy/inert paths
    in the same change (skill: dead-code-hygiene). Evidence via grep + typecheck/tests;

@@ -46,7 +46,7 @@ npx --yes start-vibing-stacks@latest
 > ```
 
 ```text
-  ┃ ⚡ START VIBING STACKS  v3.5.0
+  ┃ ⚡ START VIBING STACKS  v3.6.0
   ┃ 🐘 PHP · 📦 Node · 🐍 Python · 📱 Expo · 🍎 macOS
   ┃ workflow for your stack
 
@@ -73,7 +73,7 @@ npx --yes start-vibing-stacks@latest
 
 | Pillar | What changed in v3.x |
 |---|---|
-| ⚡ **Unified BypassMode (all 5 models)** | Launches Claude (`--dangerously-skip-permissions`), Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` folder trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), and Cursor CLI (`.cursor/cli.json` allowlist + secret deny guardrails) without confirmation fatigue. Toggle Safe mode anytime via `--safe`, `SVS_BYPASS=0`, or the launcher menu. |
+| ⚡ **Unified BypassMode + Calibrated Planning (all 5 models)** | Launches Claude (`--dangerously-skip-permissions --permission-mode bypassPermissions`), Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` folder trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), and Cursor CLI (`.cursor/cli.json` allowlist + secret deny guardrails). Ships `autonomous-planning.md` across all targets: agents plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans, and replan tactical errors mid-flight autonomously. Toggle Safe mode anytime via `--safe`, `SVS_BYPASS=0`, or the launcher menu. |
 | 🟢 **Codex CLI + `.agents/skills/` + Native Cursor** | Exports stack-scoped skills to the open `.agents/skills/` standard (natively discovered by Cursor, Codex CLI, OpenCode, Gemini CLI, Windsurf, Goose). Fixes Cursor `.cursor/mcp.json` (`${env:VAR}`, `${workspaceFolder}`, remote URL schema, `npx -y`, non-destructive merge), writes `.codex/config.toml` + `.codex/hooks.json` + `.cursor/hooks.json`, and supports Codex `apply_patch` file leases. |
 | 🩺 **`svs doctor` & `/spec` Flow** | Offline health/drift CLI (`svs doctor [--ci] [--strict] [--json]`) auditing `CLAUDE.md` size budget, skills spec, Cursor/Codex/Kimi/Grok MCP schemas, multi-instance bus integrity, and Dec 2026 CVE floors. Ships lightweight `/spec` (`spec-driven-flow` skill) for `docs/specs/<slug>.md` + RED-GREEN TDD. |
 | 🔐 **Post-Quantum Crypto & Apple Security** | Added `crypto-post-quantum` (hybrid TLS 1.3 `X25519MLKEM768`, ML-KEM, ML-DSA, SLH-DSA, Argon2id 64 MiB, 256-bit AEAD, keyed blind indexes) and `apple-security` skills across all 5 stacks. |

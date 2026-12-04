@@ -1,7 +1,7 @@
 ---
 name: spec
 description: Lightweight spec-driven workflow (brainstorm → short spec → atomic plan → RED-GREEN TDD) integrated with decision-records and codebase-knowledge.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # /spec — Lightweight Spec-Driven Feature Flow
@@ -43,9 +43,11 @@ Write a concise spec before editing source files:
 
 If this introduces a durable architectural trade-off (new dependency, DB schema pattern, auth mechanism), also record a short ADR via `decision-records`.
 
-## 3. Atomic Plan
+## 3. Atomic Plan & Confirmation Gate
 
-Break the spec into small ordered tasks (≤ 5 files per step), listing exact files to create/modify and the verification command for each step. Wait for user confirmation only if scope or risk is high.
+Break the spec into small ordered tasks (≤ 5 files per step), listing exact files to create/modify and the verification command for each step.
+- **Large / high-impact / destructive / ambiguous plans:** present the plan and ask for **one upfront confirmation** before editing.
+- **Routine steps & mid-flight tactical replans:** once approved (or for well-scoped tasks), execute autonomously — if you hit a specific error or need to adjust an internal approach without adding risk or breaking contracts, replan on your own, validate with tests, and continue without pausing to ask.
 
 ## 4. RED → GREEN → Refactor (TDD) & Ship
 

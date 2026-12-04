@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.6.0
+Added calibrated autonomous planning across all 5 models (`autonomous-planning.md` v1.0.0, `policy-pack.md` v2.3.0, `spec-driven-flow` & `/spec` v1.1.0, `user-prompt-submit.ts` v1.34.0): agents plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans or real ambiguity, and replan tactical errors mid-flight autonomously.
+
 ### 2026-12-04 · main · v3.5.2
 Hardened Claude BypassMode end-to-end: migrated project `.claude/settings.json` `permissions.defaultMode` from `plan` → `bypassPermissions` (so bare/IDE/resumed sessions and subagents don't start read-only), added `--permission-mode bypassPermissions` to Claude launch args, and removed `permissionDecision: "ask"` from `plan-gate.ts` (`v1.5.0`) so it never overrides `--dangerously-skip-permissions` or hangs background subagents.
 
@@ -53,11 +56,6 @@ Removed personal/niche packs & memories and scrubbed all private host/project na
 added `skill-authoring-sync.md` + automatic bidirectional custom skill mirroring
 (`skill-sync.ts` via `post-tool-use.ts`) across Claude/Grok/Kimi; added cross-OS
 support (`src/platform.ts` for macOS/Linux/WSL/Windows) and 3-OS GitHub Actions CI + test gate.
-
-### 2026-12-04 · main · v3.1.1
-Replaced right-bordered terminal boxes with open-right accent panels (`┃`, `┌─`,
-`│`, `└─`) in `src/ui.ts` and `README.md` so emoji widths never misalign across
-GitHub web or any terminal emulator.
 
 ---
 

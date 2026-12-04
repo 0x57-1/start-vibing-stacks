@@ -1,12 +1,12 @@
 ---
 name: spec-driven-flow
 description: Lightweight spec-driven workflow (clarify → short docs/specs/<slug>.md → atomic plan → RED-GREEN TDD) integrated with decision-records and codebase-knowledge. Use when starting a non-trivial feature, API redesign, or multi-file refactor across Claude, Codex CLI, Cursor, Grok, or Kimi.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Spec-Driven Flow (Lightweight)
 
-> **Critical rule (top — post-compact safe):** Never write a 500-line ceremony doc. Keep `docs/specs/<slug>.md` ≤ 80 lines, tie every acceptance criterion to a test, and finish via `scope.ts commit` + `documenter`.
+> **Critical rule (top — post-compact safe):** Never write a 500-line ceremony doc. Keep `docs/specs/<slug>.md` ≤ 80 lines, tie every acceptance criterion to a test, **validate ONCE before large/high-impact plans**, and **replan tactical hurdles autonomously** during execution without asking permission per file. Finish via `scope.ts commit` + `documenter`.
 
 ## When to use
 
@@ -29,8 +29,11 @@ Include only 5 tight sections:
 
 For lasting architectural choices, link an ADR under `docs/decisions/` (see `decision-records`).
 
-### 3. Atomic Plan
+### 3. Atomic Plan & Calibrated Confirmation
 List ordered steps with exact file paths and the test/check that proves each step.
+- **Ask for ONE upfront confirmation** only when the plan is **large / high-impact** (cross-domain architecture, major schema/API contract change, destructive/irreversible/production/auth/crypto/billing impact, or genuinely ambiguous business rules).
+- **Once approved (or for small/medium well-scoped tasks):** execute end-to-end autonomously. Do **not** ask confirmation to create/edit individual files.
+- **Mid-flight tactical replanning:** if an error, edge case, or cleaner internal path shows up during execution while keeping the same contract and risk profile, replan on your own, verify with tests, and keep going. Pause to confirm only if a **new high-impact risk or breaking scope change** appears.
 
 ### 4. RED → GREEN → Refactor → Ship
 1. Write failing unit/integration tests for the acceptance criteria (**RED**).

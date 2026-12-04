@@ -1,5 +1,5 @@
 ---
-svs-version: 2.2.0
+svs-version: 2.3.0
 generated-by: start-vibing-stacks
 targets: kimi, grok, codex, cursor
 ---
@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-04 · main · v3.6.0
+Added calibrated autonomous planning across all 5 models (`autonomous-planning.md` v1.0.0, `policy-pack.md` v2.3.0, `spec-driven-flow` & `/spec` v1.1.0, `user-prompt-submit.ts` v1.34.0): plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans or real ambiguity, and replan tactical errors mid-flight autonomously.
+
 ### 2026-12-04 · main · v3.5.2
 Hardened Claude BypassMode: migrated project `.claude/settings.json` `permissions.defaultMode` from `plan` → `bypassPermissions`, added `--permission-mode bypassPermissions` to Claude launch args, and removed `permissionDecision: "ask"` from `plan-gate.ts` (`v1.5.0`) so it never overrides `--dangerously-skip-permissions` or hangs subagents.
 
@@ -38,10 +41,6 @@ Fixed infinite "1 update waiting" loop in `mcpExportNeedsUpdate()` (`src/targets
 
 ### 2026-12-04 · main · v3.5.0
 Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), Claude (`--dangerously-skip-permissions`), and Cursor CLI (`.cursor/cli.json`), plus `--safe` / `SVS_BYPASS=0` toggle, hook fixes (`plan-gate`, `stop-validator`, `user-prompt-submit`), and 9th test suite (`flow-simulation.test.ts`).
-
-### 2026-12-04 · main · v3.4.1
-Fixed Windows `svs-bridge.mjs` hook spawning (`shell: true` for `npx tsx` on `win32`)
-so cross-model file leases and hooks pass on all 3 OS runners (Ubuntu, macOS, Windows).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)
@@ -61,6 +60,7 @@ Condensed always-on engineering rules from `start-vibing-stacks` memories. Claud
 ## Engineering rules
 
 - **Verify before claiming:** read/grep files and run checks before asserting pass/fail; execute all parts of multi-part requests without stalling.
+- **Calibrated autonomous planning (all models):** plan internally whenever structure helps, but **avoid confirmation fatigue**. Ask for **one upfront plan validation** ONLY before large/high-impact plans (cross-domain architecture, major DB/API contract changes, destructive/irreversible/production/billing/auth/crypto actions, or genuinely ambiguous business rules). For well-scoped work — and **during execution of an approved larger plan** — replan tactical hurdles or specific errors on your own, self-validate with tests/checks, and keep moving without asking to create/edit each file; pause mid-flight only if a new high-impact risk or breaking scope change emerges.
 - **Multi-instance & main-only ship:** multiple CLIs/IDEs share one working tree and HEAD. Stay on `main` for releases; commit only your session's files via `scope.ts commit` (never `git add -A`). Use `/svs-peers` (`peers.ts list|locks|notify|handoff`) and `.claude/state/handoffs.jsonl` to coordinate across Claude, Grok, Kimi, Codex CLI, and Cursor.
 - **Lightweight spec flow (`/spec`):** for non-trivial features or multi-file refactors, follow `spec-driven-flow` (clarify → short `docs/specs/<slug>.md` ≤ 80 lines → atomic plan → RED-GREEN TDD).
 - **Custom project skills (auto-synced across CLIs):** when the user asks to save a reusable pattern/workflow as a skill — or after solving a recurring project-specific task worth capturing — create `.claude/skills/<slug>/SKILL.md` (or `.agents/skills/<slug>/SKILL.md` / `.grok/skills/<slug>/SKILL.md` / `.kimi-code/skills/<slug>/SKILL.md`) with valid YAML frontmatter (`name`, narrow `description`, `version: 1.0.0`) and critical rules at the **top** (post-compact safe). The SVS `post-tool-use` hook automatically mirrors the skill directory across Claude, `.agents/skills/` (Cursor/Codex/OpenCode/Gemini), Grok, and Kimi and logs a peer handoff so parallel sessions immediately pick it up. Never delete user-created skills on migrate.

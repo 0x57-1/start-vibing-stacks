@@ -30,6 +30,7 @@ test('memoryFilesForStack loads only lean critical set + stack memory (no condit
   const php = memoryFilesForStack('php', 'react-api');
   assert.ok(php.includes('.claude/memories/laravel-page-layout.md'));
   assert.ok(php.includes('.claude/memories/verify-before-claim.md'));
+  assert.ok(php.includes('.claude/memories/autonomous-planning.md'));
   assert.ok(!php.includes('.claude/memories/advertising-optimization-authorization.md'));
   assert.ok(!php.includes('.claude/memories/react-theme-parity.md'));
   assert.ok(php.length <= CRITICAL_MEMORY_FILES.length + 2);

@@ -26,6 +26,7 @@ export const CRITICAL_MEMORY_FILES = [
   '.claude/memories/model-split.md',
   '.claude/memories/memory-optimization.md',
   '.claude/memories/claude-permission-modes.md',
+  '.claude/memories/autonomous-planning.md',
   '.claude/memories/project-design-system.md',
   '.claude/memories/skill-authoring-sync.md',
 ] as const;
