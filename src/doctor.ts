@@ -628,22 +628,28 @@ interface CveRule {
 
 const JS_CVE_RULES: CveRule[] = [
   { pkg: 'react', minVersion: '19.3.1', advisory: 'React RSC CVE floor (>= 19.3.1)' },
-  { pkg: 'axios', minVersion: '1.21.0', advisory: 'Axios SSRF/header floor (>= 1.21.0)' },
+  { pkg: 'axios', minVersion: '1.21.0', advisory: 'Axios Nov 2026 wave floor (>= 1.21.0)' },
   { pkg: 'next', majorMin: { 16: '16.4.5', 15: '15.5.29' }, advisory: 'Next.js Dec 2026 security floor' },
-  { pkg: '@fastify/jwt', minVersion: '10.1.0', advisory: '@fastify/jwt GHSA-j4cx/9x4w/f5gh (>= 10.1.0)' },
-  { pkg: 'expo-jwt', banned: true, advisory: 'expo-jwt CVE-2026-143977 (use jose or server-side verify)' },
+  { pkg: 'react-router', majorMin: { 7: '7.13.2' }, advisory: 'react-router 7 XSS floor (>= 7.13.2)' },
+  { pkg: 'react-router-dom', majorMin: { 7: '7.13.2' }, advisory: 'react-router-dom 7 XSS floor (>= 7.13.2)' },
+  { pkg: 'vite', majorMin: { 6: '6.3.4' }, advisory: 'Vite 6 dev-server fs.deny floor (>= 6.3.4)' },
+  { pkg: '@fastify/jwt', minVersion: '10.2.5', advisory: '@fastify/jwt GHSA-j4cx/9x4w/f5gh (>= 10.2.5)' },
+  { pkg: 'expo-jwt', banned: true, advisory: 'expo-jwt CVE-2026-143977 (never enforce authz client-side; pin >= 1.8.3 if decoding)' },
 ];
 
 const PHP_CVE_RULES: CveRule[] = [
-  { pkg: 'laravel/framework', majorMin: { 13: '13.43.0' }, advisory: 'Laravel 13 security floor (>= 13.43.0)' },
+  { pkg: 'laravel/framework', majorMin: { 13: '13.43.0', 12: '12.73.0' }, advisory: 'Laravel Nov 2026 security floor' },
+  { pkg: 'laravel/passport', majorMin: { 13: '13.7.1' }, advisory: 'Laravel Passport CVE-2026-39976 (>= 13.7.1)' },
+  { pkg: 'livewire/livewire', majorMin: { 3: '3.8.3', 4: '4.3.4' }, advisory: 'Livewire CVE-2026-81887 DOM XSS floor' },
 ];
 
 const PY_CVE_RULES: CveRule[] = [
-  { pkg: 'fastapi', minVersion: '0.163.2', advisory: 'FastAPI Dec 2026 floor (>= 0.163.2)' },
-  { pkg: 'django', majorMin: { 6: '6.1.4', 5: '5.2.20' }, advisory: 'Django Dec 2026 floor' },
-  { pkg: 'pyjwt', minVersion: '2.12.2', advisory: 'PyJWT CVE-2026-102268 (>= 2.12.2)' },
-  { pkg: 'cryptography', minVersion: '51.0.0', advisory: 'cryptography GHSA-537c-gmf6-5ccf (>= 51.0.0)' },
-  { pkg: 'python-jose', banned: true, advisory: 'python-jose CVE-2026-120459 (unmaintained; migrate to PyJWT >= 2.12.2)' },
+  { pkg: 'fastapi', minVersion: '0.163.2', advisory: 'FastAPI GHSA-f56c-v883-vx8r (>= 0.163.2)' },
+  { pkg: 'starlette', minVersion: '1.3.1', advisory: 'Starlette floor (>= 1.3.1)' },
+  { pkg: 'django', majorMin: { 6: '6.1.4', 5: '5.2.20' }, advisory: 'Django Dec 2026 security floor' },
+  { pkg: 'pyjwt', minVersion: '2.14.0', advisory: 'PyJWT CVE-2026-102268 (>= 2.14.0)' },
+  { pkg: 'cryptography', minVersion: '51.0.0', advisory: 'cryptography GHSA-537c-gmf6-5ccf + PQC (>= 51.0.0)' },
+  { pkg: 'python-jose', banned: true, advisory: 'python-jose CVE-2026-120459 (unmaintained; migrate to PyJWT >= 2.14.0)' },
 ];
 
 function evaluateVersionAgainstRule(versionRaw: string, rule: CveRule): string | null {
@@ -728,7 +734,8 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
     } catch {}
   }
 
-  // Python (requirements.txt)
+  // Python (requirements.txt and pyproject.toml)
+  const pyDeps: Array<{ name: string; ver: string }> = [];
   const reqTxt = join(projectDir, 'requirements.txt');
   if (existsSync(reqTxt)) {
     try {
@@ -736,16 +743,41 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
       for (const rawLine of lines) {
         const line = rawLine.split('#')[0]?.trim() || '';
         if (!line) continue;
-        const m = /^([A-Za-z0-9_.-]+)\s*(?:==|>=|~=)?\s*([0-9][^\s,;]*)/.exec(line);
-        if (!m?.[1]) continue;
-        const name = m[1].toLowerCase().replace(/_/g, '-');
-        const ver = m[2] || '0.0.0';
-        const rule = PY_CVE_RULES.find((r) => r.pkg === name);
-        if (!rule) continue;
-        const hit = evaluateVersionAgainstRule(ver, rule);
-        if (hit) hits.push(hit);
+        const m = /^([A-Za-z0-9_.-]+)(?:\[[^\]]*\])?\s*(?:==|>=|~=)\s*([0-9][^\s,;]*)/.exec(line);
+        if (m?.[1]) {
+          pyDeps.push({ name: m[1].toLowerCase().replace(/_/g, '-'), ver: m[2] || '0.0.0' });
+        } else {
+          const bare = /^([A-Za-z0-9_.-]+)\s*$/.exec(line);
+          if (bare?.[1]) pyDeps.push({ name: bare[1].toLowerCase().replace(/_/g, '-'), ver: '0.0.0' });
+        }
       }
     } catch {}
+  }
+  const pyprojectToml = join(projectDir, 'pyproject.toml');
+  if (existsSync(pyprojectToml)) {
+    try {
+      const raw = readFileSync(pyprojectToml, 'utf8');
+      const depRe = /["']([A-Za-z0-9_.-]+)(?:\[[^\]]*\])?\s*(?:(==|>=|~=)\s*([0-9][^"',;\s]*))?["']/g;
+      let m: RegExpExecArray | null;
+      while ((m = depRe.exec(raw)) !== null) {
+        if (!m[1]) continue;
+        pyDeps.push({
+          name: m[1].toLowerCase().replace(/_/g, '-'),
+          ver: m[3] || '0.0.0',
+        });
+      }
+    } catch {}
+  }
+  const seenPyHits = new Set<string>();
+  for (const dep of pyDeps) {
+    const rule = PY_CVE_RULES.find((r) => r.pkg === dep.name);
+    if (!rule) continue;
+    if (!rule.banned && dep.ver === '0.0.0') continue;
+    const hit = evaluateVersionAgainstRule(dep.ver, rule);
+    if (hit && !seenPyHits.has(hit)) {
+      seenPyHits.add(hit);
+      hits.push(hit);
+    }
   }
 
   if (hits.length > 0) {

@@ -9,14 +9,17 @@
   "testExtensions": ["*Tests.swift"],
   "detectFiles": ["Package.swift"],
   "commands": {
-    "test": null,
-    "lint": null,
-    "format": null,
-    "serve": null,
-    "typecheck": null
+    "test": "node scripts/macos-dev.mjs test",
+    "lint": "node scripts/macos-dev.mjs lint",
+    "format": "node scripts/macos-dev.mjs format",
+    "serve": "node scripts/macos-dev.mjs run",
+    "build": "node scripts/macos-dev.mjs build",
+    "typecheck": "node scripts/macos-dev.mjs build"
   },
   "qualityGates": [
-    { "name": "AppleEntitlements", "command": "node scripts/check-apple-entitlements.mjs", "required": true, "order": 1, "description": "Static check for dangerous entitlements, ATS bypasses, and hardcoded secrets." }
+    { "name": "AppleEntitlements", "command": "node scripts/check-apple-entitlements.mjs", "required": true, "order": 1, "description": "Static check for dangerous entitlements, ATS bypasses, UserDefaults secrets, Process shell-c, 128-bit keys, and hardcoded secrets." },
+    { "name": "SwiftLint", "command": "node scripts/macos-dev.mjs lint", "required": false, "order": 2, "description": "Runs swiftlint or swift-format lint when installed." },
+    { "name": "XcodeOrSwiftTest", "command": "node scripts/macos-dev.mjs test", "required": true, "order": 3, "description": "Auto-detects .xcworkspace/.xcodeproj/Package.swift and runs xcodebuild test or swift test." }
   ],
   "frameworks": [
     {

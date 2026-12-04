@@ -424,4 +424,40 @@ test('runDoctor flags broken Cursor MCP placeholders, remote type, missing -y, a
   }
 });
 
+test('runDoctor enforces Dec 2026 CVE floors across pyproject.toml, @fastify/jwt, react-router, and vite', () => {
+  const dir = makeTempDir('doctor-cve-dec26');
+  try {
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Test\n', 'utf-8');
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# Agents\n', 'utf-8');
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-dec26',
+        dependencies: {
+          '@fastify/jwt': '10.2.0',
+          'react-router-dom': '7.13.0',
+        },
+        devDependencies: {
+          vite: '6.3.0',
+        },
+      }),
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'pyproject.toml'),
+      '[project]\nname = "auto"\ndependencies = [\n  "pyjwt==2.13.0",\n  "starlette>=1.2.0",\n  "python-jose>=3.3.0",\n]\n',
+      'utf-8',
+    );
+
+    const report = runDoctor(dir);
+    const cve = report.checks.find((c) => c.id === 'security.cve-watchlist');
+    assert.ok(cve && cve.severity === 'fail', `Expected CVE fail, got ${JSON.stringify(cve)}`);
+    for (const needle of ['@fastify/jwt', 'react-router-dom', 'vite', 'pyjwt', 'starlette', 'python-jose']) {
+      assert.ok(cve.message.includes(needle), `Expected ${needle} in ${cve.message}`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 console.log(`\n${passed} passed`);

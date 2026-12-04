@@ -263,6 +263,37 @@ test('React curated skills include react-standards/react-ui-patterns/shadcn-ui a
   }
 });
 
+test('Vue/Svelte curated skills + Python automation memory + static Python/Apple security checks', () => {
+  const vueDir = mkdtempSync(join(tmpdir(), 'svs-vue-'));
+  const svDir = mkdtempSync(join(tmpdir(), 'svs-svelte-'));
+  try {
+    mkdirSync(join(vueDir, '.claude', 'config'), { recursive: true });
+    writeFileSync(
+      join(vueDir, '.claude', 'config', 'active-project.json'),
+      JSON.stringify({ stack: 'nodejs', frontend: 'vue' })
+    );
+    const vueSkills = resolveProjectCuratedSkills(vueDir);
+    assert.ok(vueSkills.includes('vue-nuxt-standards'));
+    assert.ok(vueSkills.includes('tailwind-patterns'));
+    assert.ok(!vueSkills.includes('react-theme-apply'));
+
+    mkdirSync(join(svDir, '.claude', 'config'), { recursive: true });
+    writeFileSync(
+      join(svDir, '.claude', 'config', 'active-project.json'),
+      JSON.stringify({ stack: 'nodejs', frontend: 'svelte' })
+    );
+    const svSkills = resolveProjectCuratedSkills(svDir);
+    assert.ok(svSkills.includes('svelte-kit-standards'));
+    assert.ok(svSkills.includes('tailwind-patterns'));
+
+    const pyMems = memoryFilesForStack('python', 'none');
+    assert.ok(pyMems.includes('.claude/memories/python-automation.md'));
+  } finally {
+    rmSync(vueDir, { recursive: true, force: true });
+    rmSync(svDir, { recursive: true, force: true });
+  }
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

@@ -1,17 +1,20 @@
 #!/usr/bin/env node
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
  * Static security gate for macOS / iOS Apple projects:
- *  - Flags dangerous entitlements (disable-library-validation, get-task-allow in release,
- *    allow-unsigned-executable-memory, allow-dyld-environment-variables).
+ *  - Flags dangerous entitlements (disable-library-validation, allow-dyld-environment-variables,
+ *    allow-unsigned-executable-memory, disable-executable-page-protection).
  *  - Flags ATS bypasses (NSAllowsArbitraryLoads = true) in Info.plist.
- *  - Flags hardcoded API secrets / private keys in Info.plist or Swift sources.
+ *  - Flags hardcoded API secrets / private keys in plist or Swift sources.
+ *  - Flags insecure Swift patterns: UserDefaults/@AppStorage storing tokens/secrets,
+ *    Process() calling /bin/sh -c or /bin/zsh -c, 128-bit SymmetricKey, unsafe
+ *    NSKeyedUnarchiver, and Logger logging secrets with privacy: .public.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const ROOT = process.argv[2] ? resolve(process.cwd(), process.argv[2]) : process.cwd();
-const SKIP_DIRS = new Set(['.git', '.build', 'DerivedData', 'Pods', 'Carthage', 'node_modules', '.claude']);
+const SKIP_DIRS = new Set(['.git', '.build', '.build-xcode', 'DerivedData', 'Pods', 'Carthage', 'node_modules', '.claude']);
 
 const DANGEROUS_ENTITLEMENTS = [
   'com.apple.security.cs.disable-library-validation',
@@ -22,6 +25,42 @@ const DANGEROUS_ENTITLEMENTS = [
 
 const SECRET_VALUE_RE =
   /(sk-(?:proj-|ant-api\d+-|live_|test_)[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/;
+
+const SWIFT_ERROR_RULES = [
+  {
+    id: 'userdefaults-secret',
+    re: /(?:UserDefaults\.standard\.set|@AppStorage)\s*\([^)]*(?:token|secret|password|api[_-]?key|refresh|credential)/i,
+    msg: 'secrets/tokens stored in UserDefaults/@AppStorage (CWE-922) — use Apple Keychain',
+  },
+  {
+    id: 'process-shell-c',
+    re: /\/bin\/(?:ba|z)?sh["'][\s\S]{0,120}["']-c["']/,
+    msg: 'Process() invoking shell with -c (CWE-78) — pass executableURL and argument array directly',
+  },
+  {
+    id: 'symmetric-128',
+    re: /SymmetricKey\s*\(\s*size:\s*\.bits128\s*\)/,
+    msg: '128-bit SymmetricKey (weak post-quantum margin) — use SymmetricKey(size: .bits256)',
+  },
+];
+
+const SWIFT_WARN_RULES = [
+  {
+    id: 'tls-bypass',
+    re: /allowInvalidCertificates|ServerTrustEvaluating\s*==\s*nil/i,
+    msg: 'possible TLS validation bypass',
+  },
+  {
+    id: 'logger-public-secret',
+    re: /logger\.\w+\s*\([^\n]*(?:token|secret|password|apiKey|credential)[^\n]*privacy:\s*\.public/i,
+    msg: 'possible secret logged with privacy: .public (CWE-532)',
+  },
+  {
+    id: 'unarchiver-insecure',
+    re: /NSKeyedUnarchiver\.unarchiveObject\s*\(/,
+    msg: 'legacy NSKeyedUnarchiver without requiresSecureCoding (CWE-502) — use Codable or unarchivedObject(ofClass:from:)',
+  },
+];
 
 const errors = [];
 const warnings = [];
@@ -36,6 +75,8 @@ function walk(dir) {
       continue;
     }
     const rel = relative(ROOT, p);
+    const isTest = /(^|\/)(Tests?|[^/]+Tests\.swift)$/.test(rel.replace(/\\/g, '/'));
+
     if (ent.name.endsWith('.entitlements')) {
       const txt = readFileSync(p, 'utf8');
       for (const key of DANGEROUS_ENTITLEMENTS) {
@@ -57,8 +98,16 @@ function walk(dir) {
       if (SECRET_VALUE_RE.test(txt)) {
         errors.push(`${rel}: hardcoded secret detected in Swift source`);
       }
-      if (/allowInvalidCertificates|ServerTrustEvaluating\s*==\s*nil/i.test(txt)) {
-        warnings.push(`${rel}: possible TLS validation bypass`);
+      for (const rule of SWIFT_ERROR_RULES) {
+        if (rule.re.test(txt)) {
+          if (isTest) warnings.push(`${rel}: [${rule.id}] ${rule.msg}`);
+          else errors.push(`${rel}: [${rule.id}] ${rule.msg}`);
+        }
+      }
+      for (const rule of SWIFT_WARN_RULES) {
+        if (rule.re.test(txt)) {
+          warnings.push(`${rel}: [${rule.id}] ${rule.msg}`);
+        }
       }
     }
   }

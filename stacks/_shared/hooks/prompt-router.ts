@@ -1,4 +1,4 @@
-// @sv-version: 2.2.0
+// @sv-version: 2.3.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -153,15 +153,25 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     });
   }
 
-  // 4. Visual UI / Theme Parity (Web React; ignore CLI script mentions)
+  // 4. Visual UI / Theme Parity (Web React; ignore CLI script mentions and non-React tracks)
   const isCliScript = /\b(cli\s+script|node\s+scripts\/|bash\s+script)\b/i.test(clean);
   const mentionsAngular =
     /\b(angular|@angular|angular\s+material|angular\s+cdk|spartan\s+ui|ng\s+serve|zoneless|rxresource|@defer|ngoptimizedimage)\b/i.test(
       clean
     );
+  const mentionsVue =
+    /\b(vue\s*3?|nuxt\s*[34]?|pinia|composables?|nitro\s+route|usefetch|useasyncdata|v-html|defineprops)\b/i.test(
+      clean
+    );
+  const mentionsSvelte =
+    /\b(svelte\s*5?|sveltekit|\$state\b|\$derived\b|\$effect\b|\$props\b|\+page\.server|\+layout\.server|form\s+actions?)\b/i.test(
+      clean
+    );
   const visualUi =
     !isNativeStack &&
     !mentionsAngular &&
+    !mentionsVue &&
+    !mentionsSvelte &&
     !isCliScript &&
     /\b(dark\s*mode|light\s*mode|tema\s+(claro|escuro)|design[- ]system|preline|tailwind|css\s+tokens?|button\s+variant|layout\s+da\s+p[aá]gina|estiliza[cç][aã]o|visual\s+ui|componentes?\s+ui|shadcn)\b/i.test(
       clean
@@ -174,7 +184,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     });
   }
 
-  // 4b. Angular Web UI / Standards
+  // 4b. Angular / Vue / Svelte Web UI & Standards
   if (!isNativeStack && !isCliScript && mentionsAngular) {
     addMatch({
       domain: 'angular-ui',
@@ -182,8 +192,22 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
       skills: ['angular-standards', 'angular-ui-patterns', 'tailwind-patterns'],
     });
   }
+  if (!isNativeStack && !isCliScript && mentionsVue) {
+    addMatch({
+      domain: 'vue-nuxt-ui',
+      memories: [],
+      skills: ['vue-nuxt-standards', 'tailwind-patterns'],
+    });
+  }
+  if (!isNativeStack && !isCliScript && mentionsSvelte) {
+    addMatch({
+      domain: 'svelte-kit-ui',
+      memories: [],
+      skills: ['svelte-kit-standards', 'tailwind-patterns'],
+    });
+  }
 
-  // 4c. Native UI Routing (React Native / Expo & macOS SwiftUI/AppKit)
+  // 4c. Native UI & Apple AI Routing (React Native / Expo & macOS SwiftUI/AppKit/AI)
   if (
     stackNorm === 'react-native' &&
     /\b(dark\s*mode|light\s*mode|tema\s+(claro|escuro)|design[- ]system|nativewind|uniwind|safe\s*area|edge[- ]to[- ]edge|reanimated|flashlist|flatlist|expo[- ]ui|maestro|dynamic\s+type|tela|screen|layout|navega[cç][aã]o|bottom\s+tab|a11y|acessibilidade)\b/i.test(
@@ -208,6 +232,19 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     });
   }
 
+  if (
+    stackNorm === 'macos' &&
+    /\b(foundation\s*models|languagemodelsession|@generable|@guide|mlx\s*swift|mlxllm|core\s*ml|mltensor|speechanalyzer|speechtranscriber|recognizedocumentsrequest|nlcontextualembedding|translationsession|app\s*intents|apple\s+intelligence|on[- ]device\s+(llm|ai|model))\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'apple-ai',
+      memories: [],
+      skills: ['apple-ai'],
+    });
+  }
+
   // 4d. Axios / HTTP Client Hardening
   if (
     stackNorm !== 'macos' &&
@@ -225,6 +262,47 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
       domain: 'http-axios',
       memories: [],
       skills: [httpSkill],
+    });
+  }
+
+  // 4e. Node.js ORM & Hono / Python Automations & SQLAlchemy (on-demand)
+  if (
+    stackNorm === 'nodejs' &&
+    /\b(drizzle|drizzle-orm|prisma|@prisma\/client|prisma\.config|sql\.raw|\$queryraw)\b/i.test(clean)
+  ) {
+    addMatch({
+      domain: 'node-orm',
+      memories: [],
+      skills: ['drizzle-prisma-orm'],
+    });
+  }
+  if (stackNorm === 'nodejs' && /\b(hono|@hono\/zod-validator|hono\/client|hc<)\b/i.test(clean)) {
+    addMatch({
+      domain: 'hono-api',
+      memories: [],
+      skills: ['hono-api'],
+    });
+  }
+  if (
+    stackNorm === 'python' &&
+    /\b(uv\s+run|pep\s*723|typer|httpx|automa[cç][aã]o|automations?|rotina\s+local|cron|launchd|systemd|flock|batch\s+script|scraper|etl|cli\s+python)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'python-automation',
+      memories: [],
+      skills: ['scripting-automation'],
+    });
+  }
+  if (
+    stackNorm === 'python' &&
+    /\b(sqlalchemy|alembic|async_sessionmaker|selectinload|asyncsession|declarativebase)\b/i.test(clean)
+  ) {
+    addMatch({
+      domain: 'python-orm',
+      memories: [],
+      skills: ['sqlalchemy-alembic'],
     });
   }
 

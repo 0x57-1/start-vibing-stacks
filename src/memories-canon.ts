@@ -75,6 +75,7 @@ export const DESIGN_SYSTEM_MEMORY = '.claude/memories/project-design-system.md';
 /** Copied from `stacks/{id}/memories/` and auto-loaded only on that stack. */
 export const STACK_MEMORY_FILES: Record<string, readonly string[]> = {
   php: ['.claude/memories/laravel-page-layout.md'],
+  python: ['.claude/memories/python-automation.md'],
   macos: ['.claude/memories/macos-native.md'],
   'react-native': [
     '.claude/memories/react-native-authorization.md',

@@ -178,8 +178,8 @@ export async function setupProject(
         );
       }
 
-      // Angular projects share tailwind-patterns without duplicating the skill in stacks/frontend/angular
-      if (frontendId === 'angular') {
+      // Angular, Vue, and Svelte projects share tailwind-patterns without duplicating the skill folder
+      if (frontendId === 'angular' || frontendId === 'vue' || frontendId === 'svelte') {
         const twSrc = join(PACKAGE_ROOT, 'stacks', 'frontend', 'react', 'skills', 'tailwind-patterns');
         if (existsSync(twSrc)) {
           feSkillCount += copyDirRecursive(

@@ -164,9 +164,9 @@ export function detectNodeFramework(projectDir: string): string | null {
   )
     return 'nextjs';
   if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
-  if (existsSync(join(projectDir, 'nuxt.config.ts'))) return 'nuxt';
+  if (existsSync(join(projectDir, 'nuxt.config.ts')) || existsSync(join(projectDir, 'nuxt.config.js'))) return 'nuxt';
   if (existsSync(join(projectDir, 'astro.config.mjs')) || existsSync(join(projectDir, 'astro.config.ts'))) return 'astro';
-  if (existsSync(join(projectDir, 'svelte.config.js')) || existsSync(join(projectDir, 'svelte.config.ts'))) return 'svelte';
+  if (existsSync(join(projectDir, 'svelte.config.js')) || existsSync(join(projectDir, 'svelte.config.ts'))) return 'sveltekit';
 
   const pkgPath = join(projectDir, 'package.json');
   if (existsSync(pkgPath)) {
@@ -174,9 +174,11 @@ export function detectNodeFramework(projectDir: string): string | null {
       const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
       const deps = { ...pkg.dependencies, ...pkg.devDependencies };
       if (deps['@angular/core']) return 'angular';
-      if (deps['express']) return 'express';
-      if (deps['fastify']) return 'fastify';
+      if (deps['nuxt']) return 'nuxt';
+      if (deps['@sveltejs/kit']) return 'sveltekit';
       if (deps['hono']) return 'hono';
+      if (deps['fastify']) return 'fastify';
+      if (deps['express']) return 'express';
     } catch {
       // ignore parse errors
     }
@@ -190,6 +192,8 @@ export function detectFrontend(projectDir: string, stack?: string): string | nul
   if (stack === 'react-native') return 'native';
   if (stack === 'macos') return 'none';
   if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
+  if (existsSync(join(projectDir, 'nuxt.config.ts')) || existsSync(join(projectDir, 'nuxt.config.js'))) return 'vue';
+  if (existsSync(join(projectDir, 'svelte.config.js')) || existsSync(join(projectDir, 'svelte.config.ts'))) return 'svelte';
 
   const pkgPath = join(projectDir, 'package.json');
   if (existsSync(pkgPath)) {

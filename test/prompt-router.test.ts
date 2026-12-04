@@ -138,6 +138,33 @@ test('Angular, React Native, macOS UI, and Axios prompts route stack-specific sk
   assert.ok(renderRouteDirective(axRn, 'claude').includes('.claude/skills/react-native-http/SKILL.md'));
 });
 
+test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, and Apple AI route cleanly', () => {
+  const vue = routePrompt('crie um composable Nuxt 4 com Pinia e Tailwind', 'nodejs')!;
+  assert.equal(vue.visualUi, false);
+  const vueOut = renderRouteDirective(vue, 'claude');
+  assert.ok(vueOut.includes('.claude/skills/vue-nuxt-standards/SKILL.md'), vueOut);
+  assert.ok(vueOut.includes('.claude/skills/tailwind-patterns/SKILL.md'), vueOut);
+
+  const sv = routePrompt('corrija a form action em +page.server.ts no SvelteKit 2 com $state', 'nodejs')!;
+  assert.equal(sv.visualUi, false);
+  const svOut = renderRouteDirective(sv, 'codex');
+  assert.ok(svOut.includes('.agents/skills/svelte-kit-standards/SKILL.md'), svOut);
+
+  const orm = routePrompt('migre a query Drizzle ORM e valide a rota Hono com @hono/zod-validator', 'nodejs')!;
+  const ormOut = renderRouteDirective(orm, 'claude');
+  assert.ok(ormOut.includes('.claude/skills/drizzle-prisma-orm/SKILL.md'), ormOut);
+  assert.ok(ormOut.includes('.claude/skills/hono-api/SKILL.md'), ormOut);
+
+  const pyAuto = routePrompt('crie uma automação local em Python com uv run PEP 723, Typer e httpx', 'python')!;
+  assert.ok(renderRouteDirective(pyAuto, 'claude').includes('.claude/skills/scripting-automation/SKILL.md'));
+
+  const pyOrm = routePrompt('adicione uma migration Alembic com SQLAlchemy async_sessionmaker e selectinload', 'python')!;
+  assert.ok(renderRouteDirective(pyOrm, 'claude').includes('.claude/skills/sqlalchemy-alembic/SKILL.md'));
+
+  const appleAi = routePrompt('integre FoundationModels @Generable e SpeechAnalyzer no app macOS', 'macos')!;
+  assert.ok(renderRouteDirective(appleAi, 'claude').includes('.claude/skills/apple-ai/SKILL.md'));
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

@@ -115,6 +115,28 @@ test('frontend Angular, hardened Axios, and macOS HIG skills ship in proper stac
   assert.equal(existsSync(join(ROOT, 'stacks/_shared/skills/swift-macos/SKILL.md')), false);
 });
 
+test('v3.8.0 Vue/Svelte, Node ORM/Hono, Python automation/security, RN CI & macOS dev scripts ship properly', () => {
+  assert.equal(existsSync(join(ROOT, 'stacks/frontend/vue/skills/vue-nuxt-standards/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/frontend/svelte/skills/svelte-kit-standards/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/nodejs/skills/drizzle-prisma-orm/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/nodejs/skills/hono-api/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/python/skills/sqlalchemy-alembic/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/python/memories/python-automation.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/python/scripts/check-python-security.mjs')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/react-native/workflows/ci.yml')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/macos/scripts/macos-dev.mjs')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/php/skills/inertia-react/SKILL.md')), false);
+
+  // Verify macos stack.json wires macos-dev.mjs commands & qualityGates
+  const macStack = JSON.parse(readFileSync(join(ROOT, 'stacks/macos/stack.json'), 'utf8')) as {
+    commands: Record<string, string>;
+    qualityGates: Array<{ name: string }>;
+  };
+  assert.ok(macStack.commands.build?.includes('macos-dev.mjs'));
+  assert.ok(macStack.commands.test?.includes('macos-dev.mjs'));
+  assert.ok(macStack.qualityGates.length >= 3);
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

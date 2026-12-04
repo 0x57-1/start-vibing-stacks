@@ -57,7 +57,7 @@ export interface SvsManifest {
 }
 
 /** Keep ≥ policy-pack svs-version so bundledAgentsMdVersion() does not stale-loop. */
-export const AGENTS_MD_GENERATOR_VERSION = '2.4.0';
+export const AGENTS_MD_GENERATOR_VERSION = '2.5.0';
 
 export const LAUNCH_SPECS: TargetLaunchSpec[] = [
   {

@@ -1,346 +1,203 @@
 ---
 name: scripting-automation
-version: 2.0.0
-description: "Local Python scripts and automation tooling for Python 3.13/3.14 with uv as the default package + project manager (uv init / uv add / uv run / uv tool — Astral, acquired by OpenAI Mar 2026, ~75M monthly downloads vs Poetry 66M, 10–100× faster than pip). Covers project layout for ETL/CLI/cron jobs, Pydantic Settings (.env), reusable httpx + tenacity client, WordPress REST integration, MariaDB/Postgres direct access (no ORM), structured CLI with argparse + match/case + rich, structured logging, and uv single-file scripts via PEP 723 inline metadata. Use for WordPress, ad-platform automation, ETL, scrapers, batch jobs."
+version: 2.1.0
+description: >-
+  Fast local Python 3.13-3.15 automations AND clean scale-up to modular
+  pipelines with uv (PEP 723 single-file `uv run --script`, Typer/argparse +
+  Rich, httpx sync/async with Semaphore + tenacity + SSRF guard, SQLite WAL
+  idempotent checkpoints, flock/PID single-instance lock, macOS launchd /
+  systemd / cron scheduling, Pydantic Settings, and clean scale-up path to
+  FastAPI + SQLAlchemy 2.0 + Alembic). Invoke for local scripts, ETL, cron
+  jobs, scrapers, API integrations, or multi-step Python automations.
 ---
 
-# Local Scripts & Automation — Python 3.13/3.14 with uv
+# Fast Local Python Automations & Pipelines (Python 3.13–3.15 + `uv`)
 
-**ALWAYS invoke when building local scripts, CLI tools, scrapers, ad-platform automation, ETL, or cron-style jobs.**
+**ALWAYS invoke when building local Python automations, CLIs, scrapers, ETL
+jobs, scheduled tasks, or deciding how to structure a Python automation.**
 
-## When to use
+## Pick the Right Tier (Fastest Path First)
 
-- WordPress REST automation (posts, media, taxonomies)
-- Ad-platform automation (Google Ads, Meta, TikTok, LinkedIn APIs)
-- ETL / CSV / Excel pipelines
-- Web scraping & data extraction
-- Database sync, batch processing
-- Scheduled tasks (cron, GitHub Actions cron, Vercel cron, systemd timers)
-- "API integrations without a web framework"
+| Scope | Structure | Command |
+|---|---|---|
+| **Quick single-task automation** (≤ 250 lines, 1–5 deps) | **Single-file PEP 723 script** (`scripts/<name>.py`) | `uv run --script scripts/<name>.py --dry-run` |
+| **Multi-command local suite / ETL** (shared config, state, tests) | **`uv init` modular project** (`src/` + `pyproject.toml` + `uv.lock`) | `uv run python -m app.cli <cmd>` |
+| **Long-lived API / multi-worker service** | **FastAPI + SQLAlchemy 2.0 async + Alembic** (`fastapi-patterns`, `sqlalchemy-alembic`) | `uv run uvicorn app.main:app --reload` |
 
-## Toolchain (2026)
+Never over-engineer a 1-file cron script into a framework — and never let a growing 1,000-line script stay without `pyproject.toml`, `uv.lock`, and `pytest`.
 
-| Tool | Why |
-|---|---|
-| **`uv`** (Astral) | Project + package + Python-version manager. 10–100× faster than pip; surpassed Poetry in monthly downloads in early 2026. Astral was acquired by OpenAI in March 2026 with public commitment to keep `uv` open source. |
-| `ruff` | Lint + format in one Rust binary |
-| `pyright` | Type checking (correctness); `ty` (Astral) when speed matters |
-| `httpx` + `tenacity` | HTTP with retries |
-| `pydantic-settings` | Typed env config |
-| `rich` | Terminal output, tables, progress bars, tracebacks |
-| `tomllib` (3.11+ stdlib) | TOML reading — drop `tomli`/`toml` from deps |
+## 1. Zero-Setup Single-File Automation (PEP 723 + Typer + Rich)
 
-## Project Layout
-
-```
-project/
-├── pyproject.toml         # Project + tool config (uv, ruff, pyright, pytest)
-├── uv.lock                # Universal lockfile — commit this
-├── .env                   # Secrets — NEVER commit
-├── .env.example           # Safe template
-├── README.md
-├── main.py                # CLI entry
-├── scripts/
-│   ├── __init__.py
-│   ├── wordpress.py       # WordPress automation
-│   ├── ads_manager.py     # Ad campaigns
-│   └── data_sync.py       # DB sync
-├── lib/
-│   ├── __init__.py
-│   ├── http_client.py     # Reusable httpx client
-│   ├── config.py          # Pydantic Settings
-│   ├── logger.py          # rich/structlog
-│   └── retry.py           # Retry helpers
-├── data/                  # I/O files
-├── logs/
-└── tests/
-    └── test_scripts.py
-```
-
-## uv quickstart
-
-```bash
-# Install once (mac/linux)
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Bootstrap a project
-uv init my-script && cd my-script
-uv python pin 3.13                            # writes .python-version
-uv add httpx pydantic-settings tenacity rich
-uv add --dev pytest ruff pyright
-
-# Run anything inside the project venv
-uv run python main.py
-uv run pytest
-
-# Install a global CLI tool, isolated
-uv tool install ruff                          # works like pipx, just faster
-```
-
-`uv` reads/writes `pyproject.toml` and produces a single universal `uv.lock` that resolves consistently across macOS/Linux/Windows. Commit the lockfile.
-
-## `pyproject.toml` (uv-native)
-
-```toml
-[project]
-name = "my-script"
-version = "0.1.0"
-requires-python = ">=3.13"
-dependencies = [
-    "httpx>=0.27",
-    "pydantic-settings>=2.5",
-    "tenacity>=9.0",
-    "rich>=13.7",
-]
-
-[dependency-groups]
-dev = ["pytest>=9.0", "ruff>=0.5", "pyright>=1.1"]
-ads = ["google-ads>=24.0", "facebook-business>=19.0"]
-
-[tool.ruff]
-line-length = 100
-target-version = "py313"
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "N", "S", "RUF"]
-```
-
-## Single-file scripts — PEP 723 inline metadata
-
-For one-off scripts you want runnable without `pip install`:
+Runs anywhere `uv` is installed with isolated dependencies, zero manual venv setup:
 
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["httpx>=0.27", "rich>=13.7"]
+# dependencies = ["httpx>=0.28", "typer>=0.15", "rich>=13.9", "tenacity>=9.0"]
 # ///
 
-import httpx
-from rich import print
+from pathlib import Path
+import typer
+from rich.console import Console
 
-r = httpx.get("https://api.example.com/status", timeout=5)
-print(r.json())
+app = typer.Typer(no_args_is_help=True)
+console = Console()
+
+@app.command()
+def sync(
+    dry_run: bool = typer.Option(False, help="Preview changes without writing"),
+    limit: int = typer.Option(100, min=1, max=5000, help="Max items to process"),
+    state_db: Path = typer.Option(Path("data/state.sqlite3"), help="Checkpoint DB"),
+) -> None:
+    """Idempotent local sync job with preview & limit flags."""
+    if dry_run:
+        console.print(f"[yellow]DRY RUN[/yellow] — would process up to {limit} items")
+        return
+    console.print(f"[green]Running sync[/green] (limit={limit}, db={state_db})")
+
+if __name__ == "__main__":
+    app()
 ```
 
-`uv run script.py` reads the inline metadata, builds an isolated venv, runs the script. Killer for cron jobs, GitHub Actions one-liners, throwaway helpers.
+Every destructive or external-writing automation MUST support `--dry-run` and `--limit`.
 
-## Configuration (Pydantic Settings)
+## 2. Fast Concurrent HTTP (`httpx.AsyncClient` + Semaphore + Retry)
+
+Use `httpx` (never `requests`). Cap concurrency with `asyncio.Semaphore` and retry ONLY transient transport / `429` / `5xx` errors with exponential backoff + jitter:
 
 ```python
-from pydantic import Field
+import asyncio
+import httpx
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential_jitter
+
+def _is_retryable(exc: BaseException) -> bool:
+    if isinstance(exc, httpx.TransportError):
+        return True
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in {429, 502, 503, 504}
+    return False
+
+async def fetch_batch(urls: list[str], max_concurrency: int = 8) -> list[dict]:
+    sem = asyncio.Semaphore(max_concurrency)
+    limits = httpx.Limits(max_connections=max_concurrency, max_keepalive_connections=max_concurrency)
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(connect=5.0, read=25.0, write=15.0, pool=5.0),
+        limits=limits,
+        follow_redirects=False,  # explicit redirect policy prevents SSRF / auth-header leaks
+        headers={"User-Agent": "LocalAutomation/1.0"},
+    ) as client:
+        @retry(
+            stop=stop_after_attempt(3),
+            wait=wait_exponential_jitter(initial=0.5, max=10.0),
+            retry=retry_if_exception(_is_retryable),
+            reraise=True,
+        )
+        async def _one(url: str) -> dict:
+            async with sem:
+                resp = await client.get(url)
+                resp.raise_for_status()
+                return resp.json()
+
+        return await asyncio.gather(*(_one(u) for u in urls))
+```
+
+## 3. Idempotent Local State (SQLite WAL + Single-Instance Lock)
+
+Local automations fail midway on Wi-Fi drops or rate limits. Keep a tiny **SQLite WAL** checkpoint file so re-runs resume cleanly without duplicates:
+
+```python
+import fcntl
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+@contextmanager
+def single_instance_lock(lock_path: Path):
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fp = lock_path.open("w")
+    try:
+        fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    except BlockingIOError:
+        raise SystemExit(f"Already running (lock held: {lock_path})")
+    finally:
+        fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+        fp.close()
+
+def open_state_db(path: Path) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS processed ("
+        "  key TEXT PRIMARY KEY,"
+        "  status TEXT NOT NULL,"
+        "  updated_at TEXT NOT NULL DEFAULT (datetime('now'))"
+        ")"
+    )
+    conn.commit()
+    return conn
+```
+
+- Always parameterize SQL (`conn.execute("INSERT OR REPLACE INTO processed(key, status) VALUES (?, ?)", (k, "ok"))`).
+- Write output files atomically (`tmp.write_text(...); tmp.replace(dest)`) so crashed runs never leave half-written CSV/JSON files.
+
+## 4. Typed Config & Secrets (`pydantic-settings`)
+
+```python
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="forbid")
-
-    WP_URL:          str
-    WP_USER:         str
-    WP_APP_PASSWORD: str = Field(min_length=10)
-
-    GOOGLE_ADS_DEVELOPER_TOKEN: str = ""
-    FACEBOOK_ACCESS_TOKEN:      str = ""
-    TIKTOK_ACCESS_TOKEN:        str = ""
-
-    DB_HOST:     str = "localhost"
-    DB_PORT:     int = 3306
-    DB_NAME:     str
-    DB_USER:     str
-    DB_PASSWORD: str
-
-    LOG_LEVEL: str  = "INFO"
-    DRY_RUN:   bool = False
-
-settings = Settings()                          # validated at import
+    API_BASE_URL: str
+    API_TOKEN: SecretStr
+    LOG_LEVEL: str = "INFO"
+    DRY_RUN: bool = False
 ```
 
-## HTTP Client (reusable, retried)
+`SecretStr` masks tokens automatically in tracebacks and `repr()`. Keep `.env` gitignored and ship `.env.example`.
 
-```python
-import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+## 5. Local Scheduling (macOS `launchd` / Linux `systemd` / Cron)
 
-class ApiClient:
-    def __init__(self, base_url: str, auth: tuple[str, str] | None = None):
-        self.client = httpx.Client(
-            base_url=base_url,
-            auth=auth,
-            timeout=httpx.Timeout(connect=5, read=30, write=30, pool=5),
-            headers={"User-Agent": "AutomationScript/1.0"},
-        )
+- **macOS:** use a `~/Library/LaunchAgents/<label>.plist` calling `/opt/homebrew/bin/uv` (or `~/.local/bin/uv`) with `run --script` and `StandardOutPath` / `StandardErrorPath` under `~/Library/Logs/`.
+- **Linux:** prefer a `systemd --user` `.service` + `.timer` with `Persistent=true` and `RandomizedDelaySec=60`.
+- Always pair scheduled runs with `single_instance_lock()` so overlapping ticks exit cleanly instead of colliding.
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(min=1, max=10),
-        retry=retry_if_exception_type((httpx.TransportError, httpx.HTTPStatusError)),
-        reraise=True,
-    )
-    def get(self, path: str, **kw) -> dict:
-        r = self.client.get(path, **kw)
-        r.raise_for_status()
-        return r.json()
+## 6. Modular Project & Scale-Up Path
 
-    @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10), reraise=True)
-    def post(self, path: str, **kw) -> dict:
-        r = self.client.post(path, **kw)
-        r.raise_for_status()
-        return r.json()
+When a script grows past one file or needs scheduled workers / shared DB:
 
-    def close(self) -> None:
-        self.client.close()
+```bash
+uv init my-automation && cd my-automation
+uv python pin 3.13
+uv add httpx pydantic-settings tenacity typer rich
+uv add --dev pytest ruff pyright
 ```
 
-## WordPress REST API pattern
-
-```python
-from lib.http_client import ApiClient
-from lib.config       import settings
-
-wp = ApiClient(
-    base_url=f"{settings.WP_URL}/wp-json/wp/v2",
-    auth=(settings.WP_USER, settings.WP_APP_PASSWORD),
-)
-
-def create_post(title: str, content: str, status: str = "draft") -> dict:
-    return wp.post("/posts", json={"title": title, "content": content, "status": status})
-
-def update_post(post_id: int, **fields) -> dict:
-    return wp.post(f"/posts/{post_id}", json=fields)
-```
-
-## Database access — direct, no ORM
-
-```python
-import mariadb
-from contextlib import contextmanager
-from lib.config import settings
-
-@contextmanager
-def get_connection():
-    conn = mariadb.connect(
-        host=settings.DB_HOST,
-        port=settings.DB_PORT,
-        user=settings.DB_USER,
-        password=settings.DB_PASSWORD,
-        database=settings.DB_NAME,
-    )
-    try:
-        yield conn
-    finally:
-        conn.close()
-
-def fetch_all(query: str, params: tuple = ()) -> list[dict]:
-    with get_connection() as conn:
-        cur = conn.cursor(dictionary=True)
-        cur.execute(query, params)               # parameterised — never f-string
-        return cur.fetchall()
-
-def execute(query: str, params: tuple = ()) -> int:
-    with get_connection() as conn:
-        cur = conn.cursor()
-        cur.execute(query, params)
-        conn.commit()
-        return cur.rowcount
-```
-
-For PostgreSQL prefer `psycopg[binary]` (psycopg 3) over psycopg2.
-
-## CLI Entry — argparse + match/case
-
-```python
-import argparse
-import logging
-from rich.logging import RichHandler
-
-from lib.config import settings
-
-logging.basicConfig(
-    level=getattr(logging, settings.LOG_LEVEL),
-    format="%(message)s",
-    handlers=[RichHandler(rich_tracebacks=True)],
-)
-logger = logging.getLogger(__name__)
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Automation Scripts")
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    sub.add_parser("wp-sync",    help="Sync WordPress posts")
-    sub.add_parser("ads-report", help="Generate ads performance report")
-    sub.add_parser("db-migrate", help="Run data migration")
-
-    args = parser.parse_args()
-
-    if settings.DRY_RUN:
-        logger.warning("DRY RUN — no changes will be persisted")
-
-    match args.command:
-        case "wp-sync":
-            from scripts.wordpress import sync_posts
-            sync_posts()
-        case "ads-report":
-            from scripts.ads_manager import generate_report
-            generate_report()
-        case "db-migrate":
-            from scripts.data_sync import run_migration
-            run_migration()
-        case _:
-            parser.print_help()
-            return 2
-    return 0
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-```
-
-## Logging (structured, prod-ready)
-
-```python
-import logging
-from rich.logging import RichHandler
-
-logging.basicConfig(
-    level="INFO",
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    handlers=[
-        RichHandler(rich_tracebacks=True, show_time=False),
-        logging.FileHandler("logs/script.log"),
-    ],
-)
-
-# For real prod observability use structlog + JSON formatter — see _shared/observability
-```
-
-## Reading TOML/JSON configs
-
-```python
-# 3.11+ — stdlib, no extra dep
-import tomllib
-with open("pyproject.toml", "rb") as f:
-    data = tomllib.load(f)
-```
-
-Drop `tomli` / `toml` from `dependencies` for Python 3.11+ projects.
+- For Postgres/MySQL/SQLite schemas and migrations → use `sqlalchemy-alembic` (SQLAlchemy 2.0 async + Alembic) or `psycopg` 3 parameterized queries.
+- For webhook receivers / local dashboards → expose a minimal FastAPI service (`fastapi-patterns` + `api-security-python`).
+- Run `node scripts/check-python-security.mjs` + `uv run ruff check .` + `uv run pytest` before shipping.
 
 ## FORBIDDEN
 
 | Anti-pattern | Reason |
 |---|---|
-| Hardcoded credentials | Use `.env` + `BaseSettings(extra="forbid")` |
-| No retry on flaky API | Use `tenacity` with exponential backoff + jitter |
-| `print()` for output | Use `logging` + `rich` (machine-readable + human-readable) |
-| `requests` library | Use `httpx` (sync + async, http/2, modern API) |
-| `pip install` in new projects | Use `uv add` (Astral's `uv` is the 2026 default) |
-| Missing `uv.lock` in repo | Builds become non-reproducible |
-| f-string interpolation in SQL | SQL injection — always parameterise |
-| No `--dry-run` on destructive scripts | Always provide a safe preview mode |
-| No `.env.example` | Onboarding nightmare |
-| Per-tool config files (`.flake8`, `.isort.cfg`, `pyproject` for black + isort + ruff) | Consolidate under `[tool.ruff]` + `[tool.pyright]` in `pyproject.toml` |
-| `tomli` / `toml` deps for 3.11+ | Use stdlib `tomllib` |
+| `pip install` / global site-packages pollution | Use `uv run --script` or `uv add` + `uv.lock` |
+| `requests` library in new automations | Use `httpx` (sync + async + HTTP/2 + explicit timeouts) |
+| `subprocess.run(..., shell=True)` with dynamic args | Command injection (CWE-78) — pass list args |
+| `yaml.load(...)` without `SafeLoader` / `pickle.loads(...)` | Arbitrary code execution (CWE-502) |
+| `verify=False` on TLS | MITM exposure (CWE-295) |
+| Unbounded `asyncio.gather` on 10k URLs | File-descriptor exhaustion & bans — always use `Semaphore` |
+| No `--dry-run`, no atomic file write, no lockfile on cron | Corrupts data on retries or overlapping schedules |
+| `tomli` / `toml` deps on Python 3.11+ | Use stdlib `tomllib` |
 
 ## See Also
 
-- `python-patterns` — version policy, framework selection
-- `async-patterns` — when to switch from `httpx.Client` to `AsyncClient`
-- `pydantic-validation` — `BaseSettings(extra="forbid")` pattern
-- `_shared/skills/secrets-management` — `.env` discipline + 3-layer gitleaks
-- `_shared/skills/observability` — structlog + OpenTelemetry for prod scripts
+- `sqlalchemy-alembic` — SQLAlchemy 2.0 async + Alembic for complex DB-backed workflows
+- `fastapi-patterns` — when the automation needs an HTTP API or webhook receiver
+- `async-patterns` — advanced `asyncio.TaskGroup`, queues, backpressure
+- `api-security-python` — OWASP/PQC security overlay & PyJWT/cryptography floors
+- `pytest-testing` — mocking `httpx` with `respx` and testing CLI flows

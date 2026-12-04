@@ -43,10 +43,17 @@
     },
     {
       "id": "nuxt",
-      "name": "Nuxt",
+      "name": "Nuxt 3/4 (Vue 3.5+ + Tailwind 4)",
       "icon": "💚",
-      "detectFiles": ["nuxt.config.ts"],
-      "skills": []
+      "detectFiles": ["nuxt.config.ts", "nuxt.config.js"],
+      "skills": ["vue-nuxt-standards", "tailwind-patterns", "axios-http-client"]
+    },
+    {
+      "id": "sveltekit",
+      "name": "SvelteKit 2 (Svelte 5 Runes + Tailwind 4)",
+      "icon": "🔥",
+      "detectFiles": ["svelte.config.js", "svelte.config.ts"],
+      "skills": ["svelte-kit-standards", "tailwind-patterns", "axios-http-client"]
     },
     {
       "id": "astro",
@@ -56,16 +63,22 @@
       "skills": []
     },
     {
+      "id": "hono",
+      "name": "Hono (Edge / Bun / Node.js)",
+      "icon": "🔥",
+      "skills": ["hono-api", "drizzle-prisma-orm", "openapi-design"]
+    },
+    {
       "id": "express",
       "name": "Express",
       "icon": "⚡",
-      "skills": ["trpc-api"]
+      "skills": ["trpc-api", "drizzle-prisma-orm"]
     },
     {
       "id": "fastify",
       "name": "Fastify",
       "icon": "🏎️",
-      "skills": ["fastify-api", "openapi-design", "trpc-api"]
+      "skills": ["fastify-api", "drizzle-prisma-orm", "openapi-design", "trpc-api"]
     },
     {
       "id": "vanilla",
@@ -76,9 +89,9 @@
   ],
   "databases": [
     { "id": "mongodb", "name": "MongoDB", "icon": "🍃", "skills": ["mongoose-patterns"] },
-    { "id": "postgresql", "name": "PostgreSQL", "icon": "🐘", "skills": ["postgres-patterns"] },
-    { "id": "mysql", "name": "MySQL / MariaDB", "icon": "🐬", "default": true },
-    { "id": "sqlite", "name": "SQLite (Turso / libSQL)", "icon": "📁" },
+    { "id": "postgresql", "name": "PostgreSQL", "icon": "🐘", "skills": ["postgres-patterns", "drizzle-prisma-orm"] },
+    { "id": "mysql", "name": "MySQL / MariaDB", "icon": "🐬", "default": true, "skills": ["drizzle-prisma-orm"] },
+    { "id": "sqlite", "name": "SQLite (Turso / libSQL)", "icon": "📁", "skills": ["drizzle-prisma-orm"] },
     { "id": "redis", "name": "Redis (Upstash)", "icon": "🔴" },
     { "id": "none", "name": "None", "icon": "❌" }
   ],
@@ -89,7 +102,7 @@
       "icon": "⚛️",
       "skillsDir": "react",
       "default": true,
-      "frameworks": ["nextjs", "express", "fastify", "vanilla"],
+      "frameworks": ["nextjs", "express", "fastify", "hono", "vanilla"],
       "skills": ["react-server-components"]
     },
     {
@@ -97,20 +110,24 @@
       "name": "Angular 19–21 / TailwindCSS 4+",
       "icon": "🅰️",
       "skillsDir": "angular",
-      "frameworks": ["angular", "express", "fastify", "vanilla"],
+      "frameworks": ["angular", "express", "fastify", "hono", "vanilla"],
       "skills": ["angular-standards", "angular-ui-patterns", "angular-testing", "tailwind-patterns"]
     },
     {
       "id": "vue",
-      "name": "Vue.js / Nuxt",
+      "name": "Vue 3.5+ / Nuxt 4 + TailwindCSS 4+",
       "icon": "💚",
-      "frameworks": ["nuxt"]
+      "skillsDir": "vue",
+      "frameworks": ["nuxt", "express", "fastify", "hono", "vanilla"],
+      "skills": ["vue-nuxt-standards", "tailwind-patterns"]
     },
     {
       "id": "svelte",
-      "name": "Svelte / SvelteKit",
+      "name": "Svelte 5 / SvelteKit 2 + TailwindCSS 4+",
       "icon": "🔥",
-      "frameworks": ["astro", "vanilla"]
+      "skillsDir": "svelte",
+      "frameworks": ["sveltekit", "astro", "express", "fastify", "hono", "vanilla"],
+      "skills": ["svelte-kit-standards", "tailwind-patterns"]
     },
     {
       "id": "none",
@@ -125,6 +142,8 @@
     "typescript-strict",
     "bun-runtime",
     "zod-validation",
+    "drizzle-prisma-orm",
+    "hono-api",
     "axios-http-client",
     "api-security-node",
     "openapi-design",

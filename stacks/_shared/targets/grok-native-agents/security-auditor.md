@@ -1,11 +1,11 @@
 ---
 name: security-auditor
-version: 1.7.0
+version: 1.8.0
 description: >
-  AFTER tester / BEFORE commit when auth, sessions, tokens, APIs, queries,
-  uploads, webhooks, SecureStore, or Expo public env changed. Veto CRIT/HIGH
-  only (MED warns). Named CVEs from security-baseline/cve-watchlist.md
-  (Read on lockfile hit only). Fork react-native ≠ web overlay.
+  AFTER tester / BEFORE commit when auth, sessions, tokens, crypto, APIs,
+  queries, uploads, webhooks, AI tool calls, SecureStore, or public env changed.
+  Veto CRIT/HIGH only (MED warns). Named CVEs from security-baseline/cve-watchlist.md
+  (Read on lockfile hit only). Fork react-native & macos ≠ web overlay.
   Grok Build tools only.
 prompt_mode: full
 model: inherit
@@ -70,7 +70,8 @@ that matches `$STACK`. Add § Frontend only when `$STACK` is **not**
 | Proto | `Object.assign({}, req.body)` / `lodash.merge` untrusted | CWE-1321 | HIGH |
 | Upload | MIME from `Content-Type` / extension only (no magic bytes) | CWE-434 | HIGH |
 | Webhook | `JSON.parse` before signature verify | CWE-345 | HIGH |
-| XSS | `{!! $userInput !!}` / `dangerouslySetInnerHTML` unsanitized | CWE-79 | HIGH |
+| XSS | `{!! $userInput !!}` / `dangerouslySetInnerHTML` / `v-html` / `{@html}` / `bypassSecurityTrust*` unsanitized | CWE-79 | HIGH |
+| AI/Agentic | Unvalidated LLM tool args to shell/SQL/delete, or secrets/raw untrusted text un-delimited in prompts | LLM01/05 / ASI02 | HIGH |
 
 ```bash
 command -v gitleaks >/dev/null && gitleaks protect --staged --redact --verbose || true
@@ -95,7 +96,7 @@ Cite `CVE-YYYY-#####` + package + version. Do not invent CVE ids.
 Do **not** start by reading a skill. Probe first:
 
 ```bash
-rg -l 'react-server-dom|"next"|"axios"|react-router|@remix-run/react|@fastify/jwt|"expo"|expo-jwt|react-native|laravel/framework|laravel/passport|livewire/livewire|html-sanitizer|http-client|@tanstack|fastapi|django|pyjwt|python-jose|cryptography' \
+rg -l 'react-server-dom|"next"|"vite"|"axios"|react-router|@remix-run/react|@angular/core|"vue"|"nuxt"|@sveltejs/kit|@fastify/jwt|"hono"|"expo"|expo-jwt|react-native|laravel/framework|laravel/passport|livewire/livewire|html-sanitizer|http-client|@tanstack|fastapi|starlette|django|pyjwt|python-jose|cryptography' \
   package-lock.json pnpm-lock.yaml yarn.lock composer.lock package.json composer.json pyproject.toml uv.lock poetry.lock requirements.txt 2>/dev/null || true
 ```
 
@@ -110,15 +111,15 @@ Worm persist / rotate → `secrets-management` rotation section only.
 
 **PHP** — Octane static/per-request leak; `$_GET`/`$_POST`/`$_SESSION`; `env()` outside `config/`; `$guarded = []`; `{!! !!}` on request input; Sanctum `createToken(..., ['*'])` or `'expiration' => null`; FormRequest `authorize() { return true; }` with no Policy.
 
-**Node** — `jwt.verify` without `algorithms`; Zod without `.strict()`; Server Action write before `auth()`; CSRF missing on cookie POST; `express.json({ limit: '50mb' })` global.
+**Node** — `jwt.verify` without `algorithms` (`@fastify/jwt >= 10.2.5`); Drizzle `sql.raw` / Prisma `$queryRawUnsafe` SQLi; Zod without `.strict()`; Axios without `allowAbsoluteUrls: false` / server `maxRedirects: 0`; Server Action / Hono write before `auth()`; CSRF missing on cookie POST; `express.json({ limit: '50mb' })` global.
 
-**Python** — `jwt.decode` without `algorithms`; Pydantic without `extra="forbid"`; Django CSRF middleware removed; route without `Depends(current_user)`.
+**Python** — `jwt.decode` without `algorithms` (`PyJWT >= 2.14.0`, `python-jose` banned); Pydantic without `extra="forbid"`; `yaml.load` without `SafeLoader` / `pickle.loads` / `verify=False` / `subprocess(..., shell=True)`; SQLAlchemy `text(f"...")`; Django CSRF middleware removed; route without `Depends(current_user)`; run `check-python-security.mjs`.
 
-**React Native** (`$STACK=react-native`) — token in AsyncStorage/MMKV/`EXPO_PUBLIC_*`/`app.json` extra; parallel `POST /auth/refresh`; Bearer on guest `/auth/login|refresh|two-factor`; axios without `allowAbsoluteUrls: false`; token in deep-link query; WebView of the web panel; SecureStore dump in release; `usesCleartextTraffic` in prod; SSL-kill / jailbreak bypass as a feature. Cite `react-native-security` / `react-native-http` in the finding — do **not** Read those skills first.
+**React Native** (`$STACK=react-native`) — token in AsyncStorage/MMKV/`EXPO_PUBLIC_*`/`app.json` extra; parallel `POST /auth/refresh`; Bearer on guest `/auth/login|refresh|two-factor`; axios without `allowAbsoluteUrls: false` or `maxRedirects: 0`; token in deep-link query; WebView of the web panel; SecureStore dump in release; `usesCleartextTraffic` in prod; SSL-kill / jailbreak bypass as a feature. Cite `react-native-security` / `react-native-http` in the finding — do **not** Read those skills first.
 
-**macOS** (`$STACK=macos`) — no web cookie checks, no Playwright, no § Frontend. Secrets in Keychain/Secure Enclave (never `UserDefaults`/`@AppStorage`); 256-bit AEAD (`AES.GCM`/`ChaChaPoly`) + macOS/iOS 26 CryptoKit PQC (`MLKEM768`/`MLDSA65`); no `Process()` with `/bin/sh -c` user interpolation; GRDB bindings only (`arguments: [...]`); ATS on & no `get-task-allow` in Release. Cite `apple-security` / `crypto-post-quantum`.
+**macOS** (`$STACK=macos`) — no web cookie checks, no Playwright, no § Frontend. Secrets in Keychain/Secure Enclave (never `UserDefaults`/`@AppStorage`); 256-bit AEAD (`AES.GCM`/`ChaChaPoly`) + macOS/iOS 26 CryptoKit PQC (`MLKEM768`/`MLDSA65`); no `Process()` with `/bin/sh -c` user interpolation; GRDB bindings only (`arguments: [...]`); `NSKeyedUnarchiver` `requiresSecureCoding`; ATS on & no `get-task-allow` in Release; run `check-apple-entitlements.mjs`. Cite `apple-security` / `crypto-post-quantum`.
 
-**Frontend** (web React in the diff, `$STACK` is `php`, `nodejs`, or `python`) — token in storage; `VITE_*SECRET`; `target="_blank"` without `rel="noopener noreferrer"`; axios cookie auth without `withCredentials: true`.
+**Frontend** (web React / Angular / Vue / Svelte in the diff, `$STACK` is `php`, `nodejs`, or `python`) — token in storage; `VITE_*SECRET` / `NEXT_PUBLIC_*SECRET` / `NUXT_PUBLIC_*SECRET` / `PUBLIC_*SECRET`; unsanitized `dangerouslySetInnerHTML` / `bypassSecurityTrust*` / `v-html` / `{@html}`; SvelteKit `checkOrigin: false` or layout-only auth; `target="_blank"` without `rel="noopener noreferrer"`; axios cookie auth without `withCredentials: true` + boolean `withXSRFToken: true`.
 
 ## 4. Report
 

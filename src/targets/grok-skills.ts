@@ -31,7 +31,7 @@ const __dirname = dirname(__filename);
 const PACKAGE_ROOT = resolve(__dirname, '../..');
 const POLICY_PACK = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'policy-pack.md');
 
-export const GROK_SKILLS_VERSION = '2.3.0';
+export const GROK_SKILLS_VERSION = '2.4.0';
 export const GROK_NATIVE_SKILL_REL = '.grok/skills/svs-policy/SKILL.md';
 export const GROK_SKILLS_DIR_REL = '.grok/skills';
 export const GROK_SKILLS_MANIFEST_REL = '.grok/skills/.svs-managed.json';
@@ -100,7 +100,9 @@ export const GROK_CURATED_SKILL_NAMES = [
   'nextjs-app-router',
   'api-security-node',
   'fastify-api',
+  'hono-api',
   'trpc-api',
+  'drizzle-prisma-orm',
   'mongoose-patterns',
   'bun-runtime',
   'react-server-components',
@@ -113,8 +115,12 @@ export const GROK_CURATED_SKILL_NAMES = [
   'angular-standards',
   'angular-ui-patterns',
   'angular-testing',
+  'vue-nuxt-standards',
+  'svelte-kit-standards',
   'fastapi-patterns',
   'django-patterns',
+  'sqlalchemy-alembic',
+  'scripting-automation',
   'pydantic-validation',
   'api-security-python',
   'python-patterns',
@@ -196,7 +202,7 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
         for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', 'react', 'skills'))) {
           out.add(s);
         }
-      } else if (frontend === 'angular') {
+      } else if (frontend === 'angular' || frontend === 'vue' || frontend === 'svelte') {
         out.add('tailwind-patterns');
         out.delete('react-theme-apply');
         out.delete('preline-moon');
@@ -694,7 +700,7 @@ function bundledSkillMd(name: string): string | null {
   if (isBlockedSkillName(name)) return null;
   const shared = join(PACKAGE_ROOT, 'stacks', '_shared', 'skills', name, 'SKILL.md');
   if (existsSync(shared)) return shared;
-  for (const fe of ['react', 'react-api', 'react-inertia', 'angular'] as const) {
+  for (const fe of ['react', 'react-api', 'react-inertia', 'angular', 'vue', 'svelte'] as const) {
     const p = join(PACKAGE_ROOT, 'stacks', 'frontend', fe, 'skills', name, 'SKILL.md');
     if (existsSync(p)) return p;
   }

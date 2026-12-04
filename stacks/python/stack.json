@@ -19,7 +19,8 @@
     { "name": "mypy", "command": "mypy .", "required": true, "order": 1 },
     { "name": "ruff", "command": "ruff check .", "required": true, "order": 2 },
     { "name": "pytest", "command": "pytest --tb=short", "required": true, "order": 3 },
-    { "name": "security", "command": "pip-audit --strict", "required": false, "order": 4, "description": "Local dependency vulnerability audit (OWASP 2025-A03 supply chain). Non-blocking: needs network + pip-audit installed. CI security.yml runs the full SAST/secret/SBOM suite." }
+    { "name": "PythonSecurity", "command": "node scripts/check-python-security.mjs", "required": true, "order": 4, "description": "Static Python security check (pickle/yaml.load/shell=True/verify=False/Fernet/python-jose/PyJWT < 2.14.0)." },
+    { "name": "security", "command": "pip-audit --strict", "required": false, "order": 5, "description": "Local dependency vulnerability audit (OWASP 2025-A03 supply chain). Non-blocking: needs network + pip-audit installed. CI security.yml runs the full SAST/secret/SBOM suite." }
   ],
   "frameworks": [
     {
@@ -28,7 +29,7 @@
       "icon": "⚡",
       "detectFiles": ["app/main.py"],
       "default": true,
-      "skills": ["fastapi-patterns", "async-patterns", "openapi-design"]
+      "skills": ["fastapi-patterns", "async-patterns", "sqlalchemy-alembic", "openapi-design"]
     },
     {
       "id": "django",
@@ -42,13 +43,13 @@
       "name": "Flask",
       "icon": "🧪",
       "detectFiles": ["app.py", "wsgi.py"],
-      "skills": ["openapi-design"]
+      "skills": ["sqlalchemy-alembic", "openapi-design"]
     },
     {
       "id": "scripts",
-      "name": "Local Scripts / Automation",
+      "name": "Local Scripts / Automation (uv)",
       "icon": "🤖",
-      "skills": ["scripting-automation"]
+      "skills": ["scripting-automation", "async-patterns"]
     }
   ],
   "databases": [
@@ -69,6 +70,8 @@
   ],
   "skills": [
     "python-patterns",
+    "scripting-automation",
+    "sqlalchemy-alembic",
     "pydantic-validation",
     "pytest-testing",
     "python-performance",
