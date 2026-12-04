@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 1.6.0
+version: 1.7.0
 description: >
   AFTER tester / BEFORE commit when auth, sessions, tokens, APIs, queries,
   uploads, webhooks, SecureStore, or Expo public env changed. Veto CRIT/HIGH
@@ -43,10 +43,13 @@ that matches `$STACK`. Add § Frontend only when `$STACK` is **not**
 |---|---|---|---|
 | Authn | Protected write/read with no server auth | CWE-306 | CRIT |
 | Authn | User / owner id from body (`req.body.userId`, `$request->input('user_id')`) | CWE-639 | HIGH |
-| Authn | JWT verify/decode without pinned `algorithms` | CWE-347 | HIGH |
+| Authn | JWT verify/decode without pinned single `algorithms` (or mixing HS + RS/ES) | CWE-347 | HIGH |
 | Authn | Token in `localStorage` / `AsyncStorage` / JS-readable cookie | CWE-922 | HIGH |
 | Authn | Login/logout without session regenerate | CWE-384 | HIGH |
 | Authn | Password via md5/sha1/sha256 or `bcryptjs` | CWE-916 | MED |
+| Crypto | AES-128 (`Fernet`, `aes-128-*`, `.bits128`), ECB, unauthenticated CBC, or nonce reuse | CWE-327 / 329 | HIGH |
+| Crypto | Non-constant-time `===`/`==` on MAC/token/webhook sig, or `Math.random()`/`random` for secrets | CWE-208 / 338 | HIGH |
+| Crypto | Unkeyed `sha256(email)` blind index; `ecdhCurve` pinning classical curve blocking `X25519MLKEM768` | CWE-328 / 326 | MED |
 | Authz | `find(id)` without owner/policy | CWE-639 | HIGH |
 | Authz | Role check only in UI / Inertia prop | CWE-285 | HIGH |
 | Mass assign | `create(req.body)` / `$request->all()` / no Zod `.strict()` / no Pydantic `extra=forbid` | CWE-915 | HIGH |
@@ -92,7 +95,7 @@ Cite `CVE-YYYY-#####` + package + version. Do not invent CVE ids.
 Do **not** start by reading a skill. Probe first:
 
 ```bash
-rg -l 'react-server-dom|"next"|"axios"|react-router|@remix-run/react|"expo"|react-native|laravel/framework|laravel/passport|livewire/livewire|html-sanitizer|http-client|@tanstack|fastapi|django' \
+rg -l 'react-server-dom|"next"|"axios"|react-router|@remix-run/react|@fastify/jwt|"expo"|expo-jwt|react-native|laravel/framework|laravel/passport|livewire/livewire|html-sanitizer|http-client|@tanstack|fastapi|django|pyjwt|python-jose|cryptography' \
   package-lock.json pnpm-lock.yaml yarn.lock composer.lock package.json composer.json pyproject.toml uv.lock poetry.lock requirements.txt 2>/dev/null || true
 ```
 
@@ -113,7 +116,7 @@ Worm persist / rotate → `secrets-management` rotation section only.
 
 **React Native** (`$STACK=react-native`) — token in AsyncStorage/MMKV/`EXPO_PUBLIC_*`/`app.json` extra; parallel `POST /auth/refresh`; Bearer on guest `/auth/login|refresh|two-factor`; axios without `allowAbsoluteUrls: false`; token in deep-link query; WebView of the web panel; SecureStore dump in release; `usesCleartextTraffic` in prod; SSL-kill / jailbreak bypass as a feature. Cite `react-native-security` / `react-native-http` in the finding — do **not** Read those skills first.
 
-**macOS** (`$STACK=macos`) — no web cookie checks, no Playwright, no § Frontend. Secrets in Keychain (never `UserDefaults`/`@AppStorage`); no `Process()` with `/bin/sh -c` user interpolation; GRDB bindings only (`arguments: [...]`); ATS on & no `get-task-allow` in Release. Apple's security skill stays in the Xcode plugin.
+**macOS** (`$STACK=macos`) — no web cookie checks, no Playwright, no § Frontend. Secrets in Keychain/Secure Enclave (never `UserDefaults`/`@AppStorage`); 256-bit AEAD (`AES.GCM`/`ChaChaPoly`) + macOS/iOS 26 CryptoKit PQC (`MLKEM768`/`MLDSA65`); no `Process()` with `/bin/sh -c` user interpolation; GRDB bindings only (`arguments: [...]`); ATS on & no `get-task-allow` in Release. Cite `apple-security` / `crypto-post-quantum`.
 
 **Frontend** (web React in the diff, `$STACK` is `php`, `nodejs`, or `python`) — token in storage; `VITE_*SECRET`; `target="_blank"` without `rel="noopener noreferrer"`; axios cookie auth without `withCredentials: true`.
 

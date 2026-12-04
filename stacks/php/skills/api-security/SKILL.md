@@ -1,11 +1,13 @@
 ---
 name: api-security
-version: 2.2.0
+version: 2.3.0
 description: Laravel 13 + Sanctum + Octane API hardening — cookie-based SPA auth
   by default, token auth for mobile/3rd-party, CORS/CSRF/HSTS/CSP, rate limiting,
-  brute-force protection, audit logging, encryption at rest. Use when building
-  any auth endpoint, public API, or handling user input. Pairs with
-  `laravel-api-architecture` and `axios-laravel-api`.
+  brute-force protection, audit logging, encryption at rest, Argon2id hashing,
+  and Post-Quantum Cryptography (OpenSSL 3.5+ X25519MLKEM768 TLS, PHP 8.6
+  libsodium X-Wing KEM, crypto-agile key rotation). Use when building any auth
+  endpoint, public API, crypto/encryption code, or handling user input. Pairs
+  with `laravel-api-architecture`, `axios-laravel-api`, and `crypto-post-quantum`.
 ---
 
 # API Security — NSA-Level Hardening for Laravel 13 + Octane
@@ -346,15 +348,16 @@ class User extends Authenticatable
 }
 ```
 
-## 7. Encryption at Rest
+## 7. Encryption at Rest & Post-Quantum Readiness (Dec 2026)
+
+- **Symmetric at rest (256-bit quantum-safe):** Laravel `Crypt` (`AES-256-GCM` in `config/app.php` or default `AES-256-CBC`+HMAC-SHA256) + `APP_PREVIOUS_KEYS` for zero-downtime key rotation.
+- **Passwords:** set `HASH_DRIVER=argon2id` (`memory >= 65536`, `time >= 3`, `threads = 1`) — Laravel still defaults `config/hashing.php` to `bcrypt`.
+- **TLS 1.3 PQ Hybrid:** run Nginx/Caddy/FrankenPHP + PHP on **OpenSSL ≥ 3.5.10** (Ubuntu 26.04 / Debian 13) and remove legacy `ssl_ecdh_curve` overrides so `X25519MLKEM768` negotiates automatically.
+- **Asymmetric KEM / JWT:** avoid `openssl_seal()`/`openssl_public_encrypt()` (RSA). On **PHP 8.6 + libsodium ≥ 1.0.22**, use **X-Wing** (`sodium_crypto_kem_enc`/`dec`) + `XChaCha20-Poly1305`. For asymmetric PQC JWTs use `web-token/jwt-framework` ≥ 4.3 (`ML-DSA-65/87`), or prefer Sanctum stateful cookies / opaque SHA-256 tokens.
 
 ```php
-// Encrypt sensitive data in database
-use Illuminate\Database\Eloquent\Casts\Attribute;
-
 class ApiCredential extends Model
 {
-    // Laravel encrypted cast (AES-256-CBC)
     protected $casts = [
         'api_key' => 'encrypted',
         'api_secret' => 'encrypted',
@@ -362,21 +365,25 @@ class ApiCredential extends Model
     ];
 }
 
-// For searchable encrypted fields
+// Searchable encrypted fields — KEYED blind index (dedicated BLIND_INDEX_KEY, NEVER unkeyed sha256!)
 use Illuminate\Support\Facades\Crypt;
 
 class Lead extends Model
 {
-    // Store hash for lookup, encrypted value for display
     protected static function booted(): void
     {
-        static::creating(function ($lead) {
-            $lead->email_hash = hash('sha256', strtolower($lead->email));
-            $lead->email_encrypted = Crypt::encryptString($lead->email);
+        static::saving(function ($lead) {
+            if ($lead->isDirty('email')) {
+                $normalized = mb_strtolower(trim($lead->email));
+                $lead->email_hash = hash_hmac('sha256', $normalized, config('app.blind_index_key'));
+                $lead->email_encrypted = Crypt::encryptString($lead->email);
+            }
         });
     }
 }
 ```
+
+> Compare tokens/MACs/webhooks with `hash_equals()` and generate tokens with `random_bytes(32)`. See `crypto-post-quantum`.
 
 ## 8. Audit Logging
 

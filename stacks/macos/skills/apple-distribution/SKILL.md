@@ -1,6 +1,6 @@
 ---
 name: apple-distribution
-version: 1.0.0
+version: 1.1.0
 description: >
   Signing, Hardened Runtime, notarization (notarytool), DMG / PKG / Sparkle
   updates, App Store Connect uploads, and Background Assets for large local
@@ -43,10 +43,15 @@ xcrun stapler validate build/export/MyApp.app
 ## 3. Delivering Large Local AI Models (MLX / Core ML)
 
 - **Never bake multi-GB `.safetensors` / `.mlpackage` weights inside the `.app` bundle** (bloats updates, breaks App Store size limits, slows notarization).
-- Use **Apple Background Assets** (App Store / TestFlight) or a signed manifest with **SHA-256 verification** into `Application Support/<BundleID>/Models/` (marked `isExcludedFromBackup = true` so Time Machine / iCloud don't upload gigabytes of regenerable weights).
-- Always verify model file checksums before loading into MLX or Core ML.
+- Use **Apple Background Assets** (App Store / TestFlight) or a signed manifest (ML-DSA-65 / EdDSA) with **SHA-384 / SHA-256 verification** into `Application Support/<BundleID>/Models/` (marked `isExcludedFromBackup = true` so Time Machine / iCloud don't upload gigabytes of regenerable weights).
+- Always verify model file checksums and manifest signatures before loading into MLX or Core ML.
 
 ## 4. Auto-Updates (Direct macOS)
 
-- For outside-App-Store distribution, use **Sparkle 2** with EdDSA (`edSignature`) keys stored in Keychain/CI secrets and HTTPS-only appcasts.
+- For outside-App-Store distribution, use **Sparkle 2** with EdDSA (`edSignature`) keys stored in Keychain/CI secrets and HTTPS-only appcasts (TLS 1.3 PQ hybrid via OpenSSL 3.5+ / CDN).
 - For Mac App Store / iOS App Store, distribute via `xcrun altool` / App Store Connect API (`asc` / Xcode Cloud).
+
+## See Also
+
+- `apple-security` — macOS/iOS 26 CryptoKit PQC, Keychain/Secure Enclave, ATS, entitlements
+- `crypto-post-quantum` — cross-stack PQC & crypto-agility standards

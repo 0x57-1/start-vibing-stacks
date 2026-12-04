@@ -1,9 +1,10 @@
 ---
 name: react-native-security
-version: 1.0.0
+version: 1.1.0
 description: >-
-  Defensive storage and session security for Expo/React Native apps. Use when
-  adding login, refresh tokens, tenant headers, biometric lock, or deep links.
+  Defensive storage, session, and Post-Quantum TLS/crypto security for
+  Expo/React Native apps. Use when adding login, refresh tokens, tenant
+  headers, biometric lock, offline encryption, TLS pinning, or deep links.
   Not for bypassing SSL, root, or store DRM.
 ---
 
@@ -37,6 +38,13 @@ Allowlist scheme + host. Do not pass tokens in query strings.
 Exclude token stores from auto-backup. SecureStore defaults are safer than
 files in `DocumentDirectory`.
 
+## Post-Quantum TLS & Mobile Cryptography (Dec 2026)
+
+- **TLS 1.3 PQ Hybrid (`X25519MLKEM768`):** enabled automatically by native OS stacks (**iOS 26 `URLSession`** and modern **Android BoringSSL / Cronet**) when talking to an OpenSSL 3.5+ / Cloudflare server. Keep ATS enabled and never force TLS 1.2 or legacy cipher lists.
+- **Certificate pinning (if used):** pin **backup / intermediate SPKI hashes**, never a single classical leaf cert — otherwise PQC certificate rotation bricks deployed mobile builds.
+- **JWT handling:** never trust client-side JWT signature verification for authorization; if decoding claims with `expo-jwt`, require **`expo-jwt >= 1.8.3`** (`CVE-2026-143977` `alg: none` bypass).
+- **Offline / E2EE encryption:** store 256-bit keys in `expo-secure-store` (Keychain/Keystore hardware-backed); use **AES-256-GCM** or **XChaCha20-Poly1305** with `expo-crypto` CSPRNG nonces and AAD — never AES-128, ECB, unauthenticated CBC, or `Math.random()`.
+
 ## Forbidden
 
 | Action | Why |
@@ -45,12 +53,14 @@ files in `DocumentDirectory`.
 | Log `Authorization` or refresh body | Leak |
 | Certificate-pinning **bypass** / user-CA trust for prod | Weakens TLS |
 | Root/jailbreak **bypass** as a product feature | Policy |
+| `expo-jwt < 1.8.3` or client-side JWT authz | `CVE-2026-143977` (`alg: none`) |
 
-Pinning (optional hardening) is allowlisted hashes in **your** app, not
+Pinning (optional hardening) is allowlisted SPKI hashes with backup pins in **your** app, not
 disabling TLS checks.
 
 ## See Also
 
+- `crypto-post-quantum` — cross-stack PQC & 256-bit AEAD standards
 - `react-native-secure-coding` — MASVS coding rules
 - `react-native-http` — interceptor + refresh queue
 - memory `react-native-authorization`

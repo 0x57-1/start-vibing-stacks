@@ -1,4 +1,4 @@
-// @sv-version: 2.0.0
+// @sv-version: 2.1.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -135,6 +135,21 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
       domain: 'security-lane',
       memories: ['defensive-security-review.md'],
       skills: ['security-baseline', 'security-assessment-ops'],
+    });
+  }
+
+  // 3b. Cryptography & Post-Quantum Readiness (on-demand)
+  if (
+    /\b(criptograf|cryptograph|p[oó]s[- ]qu[aâ]ntic|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
+      clean
+    )
+  ) {
+    const cryptoSkills = ['crypto-post-quantum'];
+    if (stackNorm === 'macos') cryptoSkills.push('apple-security');
+    addMatch({
+      domain: 'cryptography',
+      memories: [],
+      skills: cryptoSkills,
     });
   }
 

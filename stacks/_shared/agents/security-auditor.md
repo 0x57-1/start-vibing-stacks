@@ -1,10 +1,10 @@
 ---
 name: security-auditor
-version: 2.3.1
-description: "AUTOMATICALLY invoke when code touches auth, sessions, user data, passwords, tokens, API routes, database queries, cookies, env vars, file uploads, SSRF surface, deserialization, webhook handlers, SecureStore, or Expo public env. Stack-aware: forks into PHP/Laravel+Octane+Sanctum, Node.js (Next.js/Fastify/Express), Python (FastAPI/Django), React Native/Expo, or macOS/Swift. VETO POWER — blocks insecure code with CWE-mapped findings. Named CVEs: Read security-baseline/cve-watchlist.md on lockfile hit only (not in skills:). Runs AFTER tester, BEFORE quality-gate."
+version: 2.4.0
+description: "AUTOMATICALLY invoke when code touches auth, sessions, user data, passwords, tokens, cryptography/encryption/signing/TLS, API routes, database queries, cookies, env vars, file uploads, SSRF surface, deserialization, webhook handlers, SecureStore, or Expo public env. Stack-aware: forks into PHP/Laravel+Octane+Sanctum, Node.js (Next.js/Fastify/Express), Python (FastAPI/Django), React Native/Expo, or macOS/Swift. VETO POWER — blocks insecure code with CWE-mapped findings (including weak/non-PQC crypto & AI-exploitable crypto flaws). Named CVEs: Read security-baseline/cve-watchlist.md on lockfile hit only (not in skills:). Runs AFTER tester, BEFORE quality-gate."
 model: claude-opus-5-5
 tools: Read, Grep, Glob, Bash
-skills: security-baseline, secrets-management, observability, api-security-node, api-security-python, api-security, security-scan-php, react-native-security, react-native-secure-coding, react-native-http
+skills: security-baseline, crypto-post-quantum, secrets-management, observability, api-security-node, api-security-python, api-security, security-scan-php, react-native-security, react-native-secure-coding, react-native-http, apple-security
 ---
 
 # Security Auditor (v2.3.0 — stack-aware, adversarial)
@@ -35,7 +35,7 @@ echo "Stack: $STACK"
 | `nodejs` | same | `api-security-node` | §4.NODE |
 | `python` | same | `api-security-python` | §4.PY |
 | `react-native` | same | `react-native-security`, `react-native-secure-coding`, `react-native-http` | §4.RN |
-| `macos` | `security-baseline` | Apple's security skill in the Xcode plugin + `macos-app` / `grdb-sqlite` | §4.MACOS (no §5, no Playwright) |
+| `macos` | `security-baseline`, `crypto-post-quantum` | `apple-security` + `macos-app` / `grdb-sqlite` / `apple-distribution` | §4.MACOS (no §5, no Playwright) |
 
 If a **web** frontend is present (`react`, `react-api`, `react-inertia` in `.claude/config/active-project.json`), also apply §5.Frontend overlay.
 
@@ -64,10 +64,21 @@ One violation = block. Each finding cites the **skill section** where the fix li
 |---|---|---|
 | User ID from session, never body | `req.body.userId`, `request.json()["user_id"]`, `$request->input('user_id')` used for ownership | CWE-639 |
 | Auth gate on every protected route | Route handler with no `auth()` / `Depends(current_user)` / `auth:sanctum` | CWE-306 |
-| JWT algorithm pinned | `jwt.verify(token)` / `jwt.decode(token)` without `algorithms` | CWE-347 |
+| JWT algorithm pinned (single alg) | `jwt.verify(token)` / `jwt.decode(token)` without `algorithms`, OR mixing symmetric + asymmetric in `algorithms` | CWE-347 |
 | No tokens in JS-readable storage | `localStorage.setItem('token', ...)`, `AsyncStorage.setItem('token', ...)`, token rendered into HTML, `document.cookie` set without HttpOnly | CWE-922 |
 | Session regenerated on auth state change | login/logout/role change without `regenerate()` / `request.session.cycle_key()` / equivalent | CWE-384 |
-| Passwords with modern KDF | `md5`/`sha1`/`hash('sha256', $pw)` for password storage; bare `bcryptjs` | CWE-916 |
+| Passwords with modern KDF | `md5`/`sha1`/`hash('sha256', $pw)` for password storage; bare `bcryptjs`; new `bcrypt` instead of Argon2id | CWE-916 |
+
+### A2. Cryptography & Post-Quantum Readiness — `security-baseline §A02`, `crypto-post-quantum`
+
+| Check | Failing pattern | CWE |
+|---|---|---|
+| 256-bit AEAD only (no AES-128/ECB/bare CBC) | Python `Fernet` (AES-128), `aes-128-*`, `aes-*-ecb`, AES-CBC without Encrypt-then-MAC, `SymmetricKey(size: .bits128)` | CWE-327 |
+| No nonce/IV reuse in AEAD | Hardcoded/zero IV, counter reset on restart, or AES-GCM random IV without key derivation/rotation | CWE-329 |
+| Constant-time comparison for MACs/tokens | `===` / `==` / `!=` on HMACs, webhook signatures, CSRF tokens instead of `timingSafeEqual` / `secrets.compare_digest` / `hash_equals` | CWE-208 |
+| CSPRNG for secrets/tokens/IVs | `Math.random()`, Python `random.*`, PHP `rand()`/`mt_rand()`, UUIDv4 for high-entropy secrets | CWE-338 |
+| Keyed blind indexes (no raw `sha256(pii)`) | `hash('sha256', $email)` / `hashlib.sha256(email)` without HMAC secret key (`BLIND_INDEX_KEY`) | CWE-328 |
+| PQC / Hybrid TLS & no new bare RSA/ECC | Pinning `ecdhCurve: 'P-256'` / `ssl_ecdh_curve` blocking `X25519MLKEM768`; `openssl_public_encrypt` / new RSA-2048 for long-lived confidentiality | CWE-326 |
 
 ### B. Authorization (object-level) — `security-baseline §A01`
 
@@ -279,9 +290,10 @@ Treat any CVE rated HIGH or CRITICAL as a blocking finding unless the path is un
 If the lockfile / manifest (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`,
 `composer.lock`, `package.json`, `composer.json`, `pyproject.toml`, `uv.lock`,
 `poetry.lock`, `requirements.txt`) mentions `react`, `react-server-dom`, `next`,
-`axios`, `react-router`, `@remix-run/react`, `expo`, `react-native`,
-`laravel/framework`, `laravel/passport`, `livewire/livewire`, `html-sanitizer`,
-`http-client`, `@tanstack`, `fastapi`, or `django` — or you see `preinstall` →
+`axios`, `react-router`, `@remix-run/react`, `@fastify/jwt`, `expo`, `expo-jwt`,
+`react-native`, `laravel/framework`, `laravel/passport`, `livewire/livewire`,
+`html-sanitizer`, `http-client`, `@tanstack`, `fastapi`, `django`, `pyjwt`,
+`python-jose`, or `cryptography` — or you see `preinstall` →
 `setup.mjs` / unexpected `.claude/settings.json` hooks:
 
 Read `.claude/skills/security-baseline/cve-watchlist.md`. Any row hit = block.
@@ -351,13 +363,15 @@ CRITICAL and HIGH always block. MEDIUM blocks. LOW warns and allows.
 
 - `security-baseline` — universal OWASP Top 10 (2021 + 2025 deltas)
 - `security-baseline/cve-watchlist.md` — named 2025–2026 CVEs (Read on lockfile hit)
+- `crypto-post-quantum` — NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA), PQ TLS 1.3, 256-bit AEAD, crypto-agility
 - `secrets-management` — env hygiene, gitleaks, rotation playbook
 - `observability` — structured logging + PII redaction
-- `api-security` (PHP, v2.0.0) — Laravel 13 + Sanctum + Octane hardening
+- `api-security` (PHP, v2.3.0) — Laravel 13 + Sanctum + Octane + PQC hardening
 - `security-scan-php` — Laravel-specific OWASP cheats + Octane safety
-- `api-security-node` — Node.js (Next.js / Fastify / Express) hardening
-- `api-security-python` — FastAPI / Django / Flask hardening
-- `react-native-security` — SecureStore, refresh queue, deep links (Expo)
+- `api-security-node` — Node.js (Next.js / Fastify / Express) + PQC hardening
+- `api-security-python` — FastAPI / Django / Flask + PQC hardening
+- `react-native-security` — SecureStore, refresh queue, deep links, mobile PQC (Expo)
 - `react-native-secure-coding` — MASVS-style app source (no exploit PoCs)
 - `react-native-http` — axios instance, guest routes, tenant header
+- `apple-security` — macOS/iOS 26 CryptoKit PQC, Keychain/Secure Enclave, ATS, entitlements
 - `laravel-api-architecture` — Route → Controller → FormRequest → Policy → Service → Resource (PHP only)

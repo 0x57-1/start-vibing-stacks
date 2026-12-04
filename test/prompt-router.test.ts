@@ -98,6 +98,17 @@ test('macOS Metal 4 / MLX / sqlite-vec prompts route native Apple skills', () =>
   assert.ok(out.includes('sqlite-vec/SKILL.md'), out);
 });
 
+test('cryptography / post-quantum prompts route crypto-post-quantum (+ apple-security on macOS)', () => {
+  const node = routePrompt('vamos migrar a criptografia para ML-KEM pós-quântica e Argon2id', 'nodejs')!;
+  const nodeOut = renderRouteDirective(node, 'claude');
+  assert.ok(nodeOut.includes('.claude/skills/crypto-post-quantum/SKILL.md'), nodeOut);
+
+  const mac = routePrompt('armazene a chave no Keychain e assine com CryptoKit ML-DSA', 'macos')!;
+  const macOut = renderRouteDirective(mac, 'grok');
+  assert.ok(macOut.includes('.grok/skills/crypto-post-quantum/SKILL.md'), macOut);
+  assert.ok(macOut.includes('.grok/skills/apple-security/SKILL.md'), macOut);
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

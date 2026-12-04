@@ -1,5 +1,5 @@
 ---
-svs-version: 2.0.0
+svs-version: 2.1.0
 ---
 
 # Shared policy pack (Kimi / Grok / Cursor)
@@ -25,7 +25,7 @@ Condensed always-on engineering rules from `start-vibing-stacks` memories. Claud
 - **React / Laravel UI:** read project `design-system` first (copy per target — never symlink, never delete on migrate). Apply CSS-first tokens → recipe `.js` → `<Button variant size>`. On Laravel, prefer a **precompiled Vite React SPA** fetching async data via Axios from secured `routes/api.php` endpoints (no Inertia SSR server; client-side `Inertia::render` optional). Keep services and jobs under `app/Services/<Domain>/` and `app/Jobs/<Domain>/`, and run `node scripts/check-laravel-layout.mjs`. Current floors: React ≥ 19.3.1, Tailwind ≥ 4.3, Axios ≥ 1.21.0 (`allowAbsoluteUrls: false`).
 - **Expo / React Native:** native `View`/`Text`, Expo Router, SecureStore, TanStack Query, Zod, Jest + RNTL. No secrets in `EXPO_PUBLIC_*`.
 - **macOS / Apple:** SwiftUI + AppKit/UIKit, SwiftData/GRDB + `sqlite-vec` + FTS5, Metal 4, MLX Swift / FoundationModels, `xcodebuild` tests, entitlement checks.
-- **Security review:** defensive OWASP/CWE review of owned code only. Check `security-baseline/cve-watchlist.md` on lockfile hit. `security-auditor` VETO applies to CRIT/HIGH findings.
+- **Security review & Post-Quantum Crypto:** defensive OWASP/CWE review of owned code only. Check `security-baseline/cve-watchlist.md` on lockfile hit. Prefer hybrid PQC (TLS 1.3 `X25519MLKEM768`, `ML-KEM`/`ML-DSA`/`SLH-DSA`, 256-bit AEAD, Argon2id, crypto-agile envelopes — see `crypto-post-quantum`); forbid AES-128 (`Fernet`), unkeyed blind indexes, and non-constant-time MAC compares. `security-auditor` VETO applies to CRIT/HIGH findings.
 - **Grok finalize & subagents:** one `documenter` spawn (`why=` `slug=` `gotcha=` if any) stamps `codebase-knowledge` domains + prepends `CLAUDE.md ## Recent Changes` + Attention crumb. `capability_mode: all`, `background: true`, `isolation: none`, do not pass `reasoning_effort` or `model` on spawn; writer roles pin `low`. Parent-inline when ≤ 5 files. Do not `--push` C1 before documenter; push after C2 on `main`.
 
 ## MCP discovery & migration (Kimi / Grok / Cursor)

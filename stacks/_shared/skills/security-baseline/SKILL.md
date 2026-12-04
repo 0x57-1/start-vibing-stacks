@@ -1,6 +1,6 @@
 ---
 name: security-baseline
-version: 2.5.0
+version: 2.6.0
 description: "Universal OWASP Top 10 baseline with stack-aware examples. Covers BOTH OWASP 2021 (numbering kept stable for security-auditor §A01–§A10 cross-references) AND OWASP 2025 deltas (Software Supply Chain Failures new at A03, Mishandling Exceptional Conditions new at A10, SSRF demoted into Broken Access Control). A07 includes phishing-resistant Passkeys/WebAuthn (FIDO2). Named CVEs live in companion cve-watchlist.md (Read on lockfile hit only — do not inline in agents). Invoke before designing or reviewing any feature that touches user data, auth, persistence, supply chain, or external IO."
 ---
 
@@ -83,18 +83,24 @@ $this->authorize('view', $order);
 
 ## A02 — Cryptographic Failures
 
-- **Never** use MD5/SHA1 for passwords. Use bcrypt/argon2/scrypt.
-- **TLS everywhere**. HSTS header in production.
-- **Cookies**: `HttpOnly`, `Secure`, `SameSite=Strict|Lax`.
-- **Secrets** never in code, never in logs, never in URLs.
-- **JWT**: short expiry (15m access, 7d refresh), rotate refresh tokens, signed with strong secret.
+- **Transport (TLS 1.3 + Post-Quantum Hybrid):** enforce TLS 1.3 + HSTS (`max-age=63072000; includeSubDomains; preload`). Run **OpenSSL ≥ 3.5.10** (or cloud edge PQ TLS) so **`X25519MLKEM768`** (RFC 10024) negotiates by default — never pin legacy classical curves alone (`ecdhCurve: 'P-256'`, `ssl_ecdh_curve`).
+- **Data at rest (256-bit AEAD only):** use **`AES-256-GCM`**, **`XChaCha20-Poly1305`**, or **`AEGIS-256`** with **AAD** (context binding) and unique nonces (or per-message HKDF-SHA384 keys). **Never** AES-128 (including Python `Fernet`!), AES-ECB, or unauthenticated AES-CBC.
+- **Post-Quantum Asymmetric & Crypto-Agility (Dec 2026):** for new key encapsulation / E2EE use **ML-KEM-768/1024** (FIPS 203) or hybrid **X-Wing** (`X25519 + ML-KEM-768`); for new digital signatures use **ML-DSA-65/87** (FIPS 204) or **SLH-DSA** (FIPS 205, hash-based fallback for roots/firmware). Version every encrypted envelope (`{ v, alg, kid }`) so algorithms can rotate without data loss.
+- **Passwords:** **Argon2id** (`memoryCost: 65536` [64 MiB], `timeCost: 3`, `parallelism: 1`; OWASP absolute floor `19456` / `t=2`). Never MD5/SHA1/SHA256, never `bcryptjs`, avoid `bcrypt` on new systems (72-byte silent truncation).
+- **Blind indexes & comparisons:** compute searchable hashes with **keyed HMAC-SHA256/SHA384** using a dedicated `BLIND_INDEX_KEY` (never unkeyed `sha256(email)`). Compare MACs, CSRF tokens, and webhook signatures in **constant time** (`timingSafeEqual` / `secrets.compare_digest` / `hash_equals`).
+- **CSPRNG & Tokens:** generate secrets/nonces/tokens with a CSPRNG (≥ 256 bits / 32 random bytes — never `Math.random()`, Python `random`, or UUIDv4 for secrets).
+- **Cookies:** `HttpOnly`, `Secure`, `SameSite=Strict|Lax`.
+- **Secrets:** never in code, never in logs, never in URLs.
+- **JWT:** short expiry (≤ 15m access, ≤ 7d rotated refresh), pin **one** algorithm (never mix symmetric + asymmetric in `algorithms`), validate `iss`/`aud`/`jti`, ≥ 256-bit secret.
 
 ```ts
-// Node.js password hashing
+// Node.js password hashing (Argon2id — 2026 recommended profile)
 import { hash, verify } from '@node-rs/argon2';
-const hashed = await hash(password, { memoryCost: 19456, timeCost: 2 });
+const hashed = await hash(password, { memoryCost: 65536, timeCost: 3, parallelism: 1 });
 const ok = await verify(hashed, attempt);
 ```
+
+> Full PQC snippets (Node 24.8+, Python `cryptography >= 51`, PHP 8.5/8.6 + libsodium X-Wing, Apple CryptoKit macOS/iOS 26) and anti-pattern catalog: Read `crypto-post-quantum`.
 
 ---
 
@@ -329,7 +335,8 @@ No exceptions for "trusted" sources. Internal services drift, queues replay malf
 ## See Also
 
 - `cve-watchlist.md` (this folder) — named 2025–2026 CVEs (React2Shell, Next PPR,
-  Passport, Symfony, Shai-Hulud). Agents Read **only** on lockfile / worm hit.
+  Passport, Symfony, Shai-Hulud, PyJWT, python-jose, `@fastify/jwt`, `expo-jwt`, `cryptography`). Agents Read **only** on lockfile / worm hit.
+- `crypto-post-quantum` — NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA), RFC 10024 PQ/T hybrid TLS 1.3, 256-bit AEAD, crypto-agility envelopes
 - `secrets-management` — env hygiene, gitleaks, OIDC federation
 - `observability` — log redaction, PII handling
 - `error-handling` — fail-closed patterns (2025-A10)

@@ -100,6 +100,11 @@ test('react-native and macos ship both CI/security workflows and static security
   assert.equal(existsSync(join(ROOT, 'stacks/macos/scripts/check-apple-entitlements.mjs')), true);
 });
 
+test('post-quantum cryptography and apple-security skills ship with valid frontmatter', () => {
+  assert.equal(existsSync(join(ROOT, 'stacks/_shared/skills/crypto-post-quantum/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/macos/skills/apple-security/SKILL.md')), true);
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

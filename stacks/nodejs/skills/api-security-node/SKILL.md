@@ -1,7 +1,7 @@
 ---
 name: api-security-node
-version: 2.1.0
-description: "Node.js (Express / Fastify / Next.js Route Handlers / Server Actions) overlay on _shared/security-baseline v2 (OWASP Top 10:2025). Production hardening: helmet/CSP headers, strict CORS allowlist, rate limiting (express-rate-limit / @upstash/ratelimit), HttpOnly+Secure+SameSite cookies, JWT with pinned algorithms + jti via jose, CSRF double-submit, Zod .strict() against mass-assignment, magic-byte upload sniffing, Argon2id, SSRF guard for outbound fetches, and 2025-A03 (Software Supply Chain) + 2025-A10 (Exceptional Conditions) deltas."
+version: 2.2.0
+description: "Node.js (Express / Fastify / Next.js Route Handlers / Server Actions) overlay on _shared/security-baseline v2.6 + crypto-post-quantum (OWASP Top 10:2025 + Dec 2026 PQC). Production hardening: helmet/CSP headers, strict CORS allowlist, rate limiting, HttpOnly+Secure+SameSite cookies, JWT with single-algorithm pinning + iss/aud/jti via jose (and @fastify/jwt >= 10.2.5), CSRF double-submit with 256-bit randomBytes, Zod .strict(), magic-byte upload sniffing, Argon2id (64 MiB), Node 24.8+/26 native ML-KEM/ML-DSA/SLH-DSA & PQ TLS 1.3 (X25519MLKEM768), SSRF guard, and 2025-A03/A10 deltas."
 ---
 
 # API Security — Node.js
@@ -143,29 +143,36 @@ For sensitive ops, also set a CSRF token cookie (readable) + require it in `X-CS
 ## 5. JWT / Session Tokens
 
 ```ts
+import crypto from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 
+// Minimum 256-bit (32-byte) high-entropy secret; prefer HS384/HS512 for symmetric or ML-DSA-65 (node:crypto) for asymmetric PQC
 const SECRET = new TextEncoder().encode(process.env['JWT_SECRET']);
+if (SECRET.byteLength < 32) throw new Error('JWT_SECRET must be at least 32 bytes');
 
 // Issue access token (short-lived) + refresh token (rotated)
 const accessToken = await new SignJWT({ sub: user.id, role: user.role })
-  .setProtectedHeader({ alg: 'HS256' })
+  .setProtectedHeader({ alg: 'HS384' })
+  .setIssuer(process.env['JWT_ISSUER']!)
+  .setAudience(process.env['JWT_AUDIENCE']!)
   .setIssuedAt()
   .setExpirationTime('15m')
-  .setJti(crypto.randomUUID())
+  .setJti(crypto.randomBytes(16).toString('base64url'))
   .sign(SECRET);
 
-// Verify
+// Verify — ALWAYS pin ONE single algorithm (never mix symmetric + asymmetric)
 const { payload } = await jwtVerify(token, SECRET, {
-  algorithms: ['HS256'],   // pin algorithm — never accept 'none'
+  algorithms: ['HS384'],
+  issuer: process.env['JWT_ISSUER']!,
+  audience: process.env['JWT_AUDIENCE']!,
   clockTolerance: 5,
 });
 ```
 
 Rules:
-- Access tokens: ≤ 15 min. Refresh tokens: rotate on use, store hash in DB, revocable.
-- Pin algorithm. The `alg: 'none'` and key-confusion attacks are real.
-- Include `jti` for revocation lists.
+- Access tokens: ≤ 15 min. Refresh tokens: rotate on use, store **keyed HMAC-SHA256 hash** in DB, revocable.
+- Pin **one** algorithm (never mix symmetric + asymmetric in `algorithms`). If using `@fastify/jwt`, require **`≥ 10.2.5`** (`GHSA-j4cx-787j-xjqg`, `GHSA-f5gh-84pj-v2pg`).
+- Always validate `iss`, `aud`, `exp`, and `jti` (revocation list).
 
 ---
 
@@ -188,7 +195,7 @@ function safeEqual(a: string, b: string): boolean {
 export function proxy(req: NextRequest) {
   const res = NextResponse.next();
   if (!req.cookies.get('csrf-token')) {
-    res.cookies.set('csrf-token', crypto.randomUUID(), {
+    res.cookies.set('csrf-token', crypto.randomBytes(32).toString('base64url'), {
       sameSite: 'lax', secure: process.env['NODE_ENV'] === 'production', path: '/',
     });
   }
@@ -243,15 +250,18 @@ if (!ft || !['image/jpeg', 'image/png', 'image/webp'].includes(ft.mime)) {
 
 ---
 
-## 9. Password Hashing
+## 9. Password Hashing & Post-Quantum Cryptography (Node 24.8+ / 26.x)
 
 ```ts
 import { hash, verify } from '@node-rs/argon2';
-const hashed = await hash(password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+const hashed = await hash(password, { memoryCost: 65536, timeCost: 3, parallelism: 1 });
 const ok = await verify(hashed, attempt);   // constant-time
 ```
 
-Never use `bcryptjs` (pure JS, slow); prefer native `bcrypt` or `argon2`. Argon2id is the modern default.
+- Never use `bcryptjs` (pure JS, slow) or `bcrypt` on new systems (72-byte silent truncation); Argon2id (`≥ 64 MiB` target, `≥ 19 MiB` floor) is the default.
+- **TLS 1.3 PQ Hybrid:** Node.js **24.8+ LTS / 26.x** bundles OpenSSL 3.5+ with `X25519MLKEM768` enabled by default — **never** override `tls.DEFAULT_ECDH_CURVE` or `ecdhCurve` to classical-only curves (`P-256`/`X25519`).
+- **PQC KEM & Signatures:** use native `node:crypto` `crypto.encapsulate()`/`decapsulate()` (`'ml-kem-768'`/`'ml-kem-1024'`) and `crypto.sign(null, data, key)` (`'ml-dsa-65'`/`'ml-dsa-87'`, or hash-based `'slh-dsa-sha2-128s'` for root/release artifacts).
+- **Symmetric at rest:** `aes-256-gcm` with per-message `crypto.hkdfSync('sha384', ...)` key + `setAAD()` (or `XChaCha20-Poly1305`), wrapped in a versioned `{ v, alg, kid }` envelope. Always compare MACs/tokens with `crypto.timingSafeEqual()`. See `crypto-post-quantum`.
 
 ---
 
@@ -389,6 +399,7 @@ try {
 ## See Also
 
 - `security-baseline` — OWASP Top 10 (2021 + 2025 deltas)
+- `crypto-post-quantum` — Node 24.8+/26 ML-KEM, ML-DSA, SLH-DSA, X25519MLKEM768 TLS, 256-bit AEAD envelopes
 - `ai-llm-security` — if the API calls an LLM/agent (prompt injection, output handling, SSRF via tools)
 - `secrets-management` — env vars, rotation, supply-chain audit
 - `zod-validation` — schema patterns

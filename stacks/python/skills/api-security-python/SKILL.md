@@ -1,7 +1,7 @@
 ---
 name: api-security-python
-version: 2.1.0
-description: "Python (FastAPI / Django / Flask) overlay on top of _shared/security-baseline v2 (OWASP Top 10:2025). Production-grade hardening: security headers via Starlette middleware and SECURE_* settings, strict CORS allowlist, rate limiting (slowapi / django-ratelimit), HttpOnly+Secure+SameSite cookies, JWT with algorithms=[ALG] pinning + jti for revocation using PyJWT (python-jose is unmaintained as of 2025), CSRF built-in for Django and double-submit cookie for FastAPI, Pydantic V2 extra='forbid' against mass-assignment, file-upload magic-byte sniffing, Argon2id passwords, parameterised SQL/ORM. Cross-references 2025-A03 (Software Supply Chain Failures) and 2025-A10 (Mishandling Exceptional Conditions)."
+version: 2.2.0
+description: "Python (FastAPI / Django / Flask) overlay on top of _shared/security-baseline v2.6 + crypto-post-quantum (OWASP Top 10:2025 + Dec 2026 PQC). Production-grade hardening: security headers, strict CORS allowlist, rate limiting, HttpOnly+Secure+SameSite cookies, JWT with single-algorithm pinning + jti via PyJWT >= 2.14.0 (CVE-2026-102268; python-jose forbidden due to CVE-2026-120459), CSRF, Pydantic V2 extra='forbid', magic-byte upload sniffing, Argon2id (64 MiB), pyca/cryptography >= 51.0.0 ML-KEM/ML-DSA & 256-bit AESGCM (never Fernet/AES-128 for PQ secrets), parameterized SQL/ORM, and 2025-A03/A10 deltas."
 ---
 
 # API Security — Python (FastAPI / Django / Flask)
@@ -136,16 +136,18 @@ response.set_cookie(
 
 ## 5. JWT / OAuth2 — FastAPI
 
-> **Library choice (2026):** Use **PyJWT** (`pyjwt[crypto]`) or **authlib** for OAuth2/OIDC flows. `python-jose` has been effectively unmaintained since 2024 and should be removed from dependencies. For the resource-server side that just verifies tokens, PyJWT is enough.
+> **Library choice (Dec 2026):** Pin **`PyJWT >= 2.14.0`** (`pyjwt[crypto]`) — earlier releases (`<= 2.13.0`) suffer `CVE-2026-102268` (PEM whitespace/line-ending confusion bypass). **Never use `python-jose`** — unmaintained and vulnerable to `CVE-2026-120459` (CVSS 9.1 empty HMAC key forgery). Always pass a **single** algorithm in `algorithms=[ALG]` (never mix HMAC and asymmetric).
 
 ```python
 from datetime import datetime, timedelta, timezone
-import os, uuid
+import os, secrets
 import jwt
 from jwt import InvalidTokenError
 
 SECRET = os.environ["JWT_SECRET"]
-ALG = "HS256"                    # use RS256/EdDSA when verifying tokens minted elsewhere
+if len(SECRET.encode()) < 32:
+    raise RuntimeError("JWT_SECRET must be at least 32 bytes (256 bits)")
+ALG = "HS384"                    # pin ONE algorithm; prefer HS384/HS512 or ML-DSA-65 for asymmetric PQC
 
 def issue_access_token(user_id: str, role: str) -> str:
     now = datetime.now(timezone.utc)
@@ -156,7 +158,7 @@ def issue_access_token(user_id: str, role: str) -> str:
             "iat": now,
             "nbf": now,
             "exp": now + timedelta(minutes=15),
-            "jti": str(uuid.uuid4()),
+            "jti": secrets.token_urlsafe(16),
             "iss": os.environ["JWT_ISSUER"],
             "aud": os.environ["JWT_AUDIENCE"],
         },
@@ -207,8 +209,6 @@ from fastapi import Request, HTTPException
 CSRF_COOKIE = "csrf-token"
 CSRF_HEADER = "x-csrf-token"
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
-
-import secrets
 
 @app.middleware("http")
 async def csrf(request: Request, call_next):
@@ -264,11 +264,12 @@ async def upload(file: UploadFile = File(...)):
 
 ---
 
-## 9. Password Hashing
+## 9. Password Hashing & Post-Quantum Cryptography (`cryptography >= 51.0.0`)
 
 ```python
+import argon2
 from argon2 import PasswordHasher
-ph = PasswordHasher(memory_cost=19_456, time_cost=2, parallelism=1)
+ph = PasswordHasher(memory_cost=65_536, time_cost=3, parallelism=1)
 
 hashed = ph.hash(password)
 try:
@@ -280,7 +281,10 @@ if ph.check_needs_rehash(hashed):    # transparent upgrade
     user.password = ph.hash(attempt)
 ```
 
-Argon2id is the modern default. Avoid bare `hashlib`. For Django, the framework handles this — don't reinvent it.
+- **Argon2id (`≥ 64 MiB` target, `≥ 19 MiB` floor)** is the default. Avoid bare `hashlib`; in Django, configure `Argon2PasswordHasher` first in `PASSWORD_HASHERS`.
+- **Pin `cryptography >= 48.0.1`** (`GHSA-537c-gmf6-5ccf` vulnerable bundled OpenSSL in older wheels); prefer **`cryptography >= 51.0.0`** which ships OpenSSL 3.5+ wheels with native **`mlkem.MLKEM768PrivateKey` / `MLKEM1024PrivateKey`** (FIPS 203), **`mldsa.MLDSA65PrivateKey` / `MLDSA87PrivateKey`** (FIPS 204), and X.509 ML-DSA verification.
+- **256-bit AEAD only — NEVER use `cryptography.fernet.Fernet` for long-term/PQ-sensitive data** (`Fernet` uses **AES-128-CBC**, only ~64-bit Grover post-quantum margin!). Use `AESGCM(key_32_bytes)` with `aad` + unique nonce (or per-message `HKDF(SHA384)`) or `ChaCha20Poly1305` wrapped in a `{ v, alg, kid }` envelope.
+- Always compare tokens/MACs with `secrets.compare_digest()` and generate secrets with `secrets.token_bytes(32)` / `secrets.token_urlsafe(32)`. See `_shared/skills/crypto-post-quantum`.
 
 ---
 
@@ -419,7 +423,8 @@ Bare `except Exception:` (or worse, `except:`) is now an explicit OWASP pattern 
 
 ## See Also
 
-- `_shared/skills/security-baseline` v2 — OWASP Top 10:2025 (§A01–§A10 anchors)
+- `_shared/skills/security-baseline` v2.6 — OWASP Top 10:2025 (§A01–§A10 anchors)
+- `_shared/skills/crypto-post-quantum` — Python `cryptography >= 51` ML-KEM + X25519 hybrid, ML-DSA, 256-bit AEAD, crypto-agility
 - `_shared/skills/secrets-management` v2 — OIDC federation, gitleaks 3-layer, SOPS+age
 - `_shared/skills/observability` v2 — structured logs without PII, GenAI semconv 1.41+
 - `pydantic-validation` v2 — `extra="forbid"` against mass-assignment

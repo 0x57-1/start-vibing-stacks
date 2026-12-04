@@ -10,6 +10,13 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.3.0
+Added post-quantum cryptography (`crypto-post-quantum` v1.0.0) and `apple-security`
+(v1.0.0) skills, updated 2026 crypto/JWT CVEs (`PyJWT`, `python-jose`, `cryptography`,
+`@fastify/jwt`, `expo-jwt`, OpenSSL 3.5.10+), hardened all 5 stacks' crypto rules
+(keyed blind indexes, 256-bit AEAD, Argon2id 64 MiB, PQ TLS 1.3 `X25519MLKEM768`,
+ML-KEM/ML-DSA/SLH-DSA), and added on-demand crypto routing in `prompt-router.ts`.
+
 ### 2026-12-04 · main · v3.2.2
 Re-enabled `auto-release.yml` with `workflow_dispatch`, updated `package.json`
 author social link (`x.com/0x57_1`), and verified public release & 3-OS CI badges.
@@ -61,22 +68,6 @@ React SPA + secured async Axios API (no Inertia SSR server; client-side Inertia
 optional) + Octane/Auditable/CORS/CSP fixes; Node/Next 16 (`proxy.ts`, `'use cache'`,
 Tailwind v4 dark mode, auth'd actions); Python SSRF/IDOR/Django 6/argon2 fixes;
 Apple/Expo AI + vector DBs (Metal 4, MLX Swift, sqlite-vec+FTS5, UIKit/AppKit, SDK 58).
-
-### 2026-12-04 · main · v2.131.0
-Security floors refreshed for Dec 2026: React RSC ≥ 19.3.1, Axios ≥ 1.21.0,
-Next.js ≥ 16.4.5 (16.5.0) / 15.5.29, Laravel ≥ 13.43.0 (13.44.1), FastAPI ≥
-0.163.2, Django ≥ 6.1.4 / 5.2.20. Added OWASP Agentic Top 10 (2026) and
-cleaned up `security-auditor` (macOS checks + full watchlist triggers).
-
-### 2026-12-04 · main · v2.130.0
-A PHP or React page is a headless walk on 127.0.0.1. The tester starts
-artisan and Vite and does not ask. macOS stays on xcodebuild. Expo stays
-on Jest.
-
-### 2026-12-04 · main · v2.129.0
-On-device vectors on Mac and iPhone are sqlite-vec in the GRDB file.
-The update list stays on screen. A session shows when it started and
-its last prompt. React theme memory loads only for a React UI.
 
 ---
 

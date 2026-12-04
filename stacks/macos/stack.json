@@ -24,7 +24,7 @@
       "name": "SwiftUI + AppKit / UIKit",
       "icon": "🍎",
       "default": true,
-      "skills": ["macos-app", "apple-metal", "apple-ai", "swift-macos", "apple-persistence", "grdb-sqlite", "sqlite-vec", "apple-testing", "apple-distribution"]
+      "skills": ["macos-app", "apple-security", "apple-metal", "apple-ai", "swift-macos", "apple-persistence", "grdb-sqlite", "sqlite-vec", "apple-testing", "apple-distribution"]
     }
   ],
   "databases": [
@@ -41,6 +41,6 @@
     { "id": "dmg", "name": "Signed and notarized DMG", "icon": "💿" },
     { "id": "pkg", "name": "Signed and notarized installer pkg", "icon": "📦" }
   ],
-  "skills": ["macos-app", "apple-metal", "apple-ai", "swift-macos", "apple-persistence", "grdb-sqlite", "sqlite-vec", "apple-testing", "apple-distribution"],
+  "skills": ["macos-app", "apple-security", "apple-metal", "apple-ai", "swift-macos", "apple-persistence", "grdb-sqlite", "sqlite-vec", "apple-testing", "apple-distribution"],
   "requirements": []
 }

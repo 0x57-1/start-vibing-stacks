@@ -1,7 +1,7 @@
 ---
 name: security-scan-php
-version: 2.0.0
-description: "Laravel-specific security overlay on top of `security-baseline` (OWASP 2021 + 2025 deltas). Mass assignment, Sanctum/policies, Blade XSS, env() pitfalls in Octane, file upload validation, signed URLs, password hashing (Argon2id default since L10), CSRF on web routes, role-aware scoping, supply-chain hardening (composer audit + Roave Security Advisories + gitleaks 3-layer). Cross-references stay aligned with `security-baseline` §A01–§A10 anchors so the security-auditor agent can match. Invoke when reviewing any Laravel feature touching user data, auth, persistence, file IO, or external calls."
+version: 2.1.0
+description: "Laravel-specific security overlay on top of `security-baseline` (OWASP 2021 + 2025 deltas) and `crypto-post-quantum`. Mass assignment, Sanctum/policies, Blade XSS, env() pitfalls in Octane, file upload validation, signed URLs, password hashing (explicitly enable Argon2id — Laravel still defaults to bcrypt), keyed blind indexes, constant-time `hash_equals`, OpenSSL 3.5+ PQ TLS & PHP 8.6 X-Wing KEM, CSRF on web routes, role-aware scoping, supply-chain hardening (composer audit + Roave Security Advisories + gitleaks 3-layer). Cross-references stay aligned with `security-baseline` §A01–§A10 anchors so the security-auditor agent can match. Invoke when reviewing any Laravel feature touching user data, auth, crypto, persistence, file IO, or external calls."
 ---
 
 # Laravel Security Scan (overlay on `security-baseline`)
@@ -39,14 +39,20 @@ if (!$request->user()->isAdmin()) {
 // WRONG
 md5($password);
 sha1($password);
+hash('sha256', strtolower($email)); // unkeyed blind index — trivial dictionary reversal!
+if ($sig === $expected) {}          // timing side-channel!
 
-// CORRECT (Laravel handles this via Hash facade)
+// CORRECT — set HASH_DRIVER=argon2id (memory: 65536, time: 3, threads: 1) in config/hashing.php
+// (Laravel's default driver is still bcrypt unless explicitly switched)
 Hash::make($password);
 Hash::check($input, $hashedPassword);
 
-// For API tokens: use Laravel Sanctum
-// Table: users_access_tokens (UUIDs + Soft Deletes)
-// All token actions logged via Loggable trait
+// CORRECT — keyed blind index + constant-time comparison
+$emailHash = hash_hmac('sha256', mb_strtolower(trim($email)), config('app.blind_index_key'));
+hash_equals($expectedSig, $actualSig);
+
+// CORRECT — PQC readiness: OpenSSL >= 3.5.10 for X25519MLKEM768 TLS, APP_PREVIOUS_KEYS for rotation,
+// PHP 8.6 + libsodium >= 1.0.22 sodium_crypto_kem_enc() (X-Wing) instead of openssl_public_encrypt() (RSA)
 ```
 
 ### A03 - Injection
@@ -275,7 +281,10 @@ public function handle(Request $request): JsonResponse
 |---------|------|
 | `DB::raw()` with user input | SQL Injection |
 | `{!! $userInput !!}` | XSS |
-| `md5()` / `sha1()` for passwords | Weak hashing (Argon2id is the Laravel 10+ default) |
+| `md5()` / `sha1()` for passwords | Weak hashing (set `HASH_DRIVER=argon2id` explicitly; Laravel defaults to bcrypt) |
+| `hash('sha256', $email)` blind index without key | Dictionary/rainbow reversal on DB leak — use `hash_hmac()` + `BLIND_INDEX_KEY` |
+| `===` on HMAC/webhook/token comparisons | Timing side-channel — use `hash_equals()` |
+| `openssl_public_encrypt()` / `openssl_seal()` (RSA) for new secrets | Quantum-vulnerable — use PHP 8.6 libsodium X-Wing KEM or 256-bit AEAD (`crypto-post-quantum`) |
 | Dynamic code execution | RCE |
 | `unserialize()` on user data | Object injection |
 | `$request->all()` without `$fillable` | Mass assignment |

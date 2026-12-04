@@ -1,6 +1,6 @@
 ---
 name: react-native-secure-coding
-version: 1.0.0
+version: 1.1.0
 description: >-
   OWASP MASVS-style secure coding for the user's Expo/React Native app. Use
   when reviewing app source, logging, WebViews, or store secrets. Defensive
@@ -53,6 +53,8 @@ are single-use.
 | Shipping a debug menu that dumps SecureStore | Leak |
 | Official bank UI as the app chrome | Impersonation (hard limit) |
 | Hardcoded `ak_…` tokens | Stolen session |
+| `Math.random()` for tokens/nonces, or AES-128 / ECB / CBC without MAC | Weak crypto — use `expo-crypto` CSPRNG + 256-bit AEAD (`crypto-post-quantum`) |
+| `expo-jwt < 1.8.3` | `CVE-2026-143977` (`alg: none` auth bypass) |
 
 ## See Also
 
