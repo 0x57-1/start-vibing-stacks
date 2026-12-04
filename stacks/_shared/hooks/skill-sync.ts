@@ -1,16 +1,17 @@
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
- * Bidirectional Cross-CLI Custom Skill Sync (Claude ↔ Grok ↔ Kimi).
+ * Bidirectional Cross-CLI Custom Skill Sync (Claude ↔ Grok ↔ Kimi ↔ .agents/skills).
  *
- * Whenever any CLI creates or edits a custom project skill inside:
+ * Whenever any CLI/IDE creates or edits a custom project skill inside:
  *   - `.claude/skills/<slug>/...`
  *   - `.grok/skills/<slug>/...`
  *   - `.kimi-code/skills/<slug>/...`
+ *   - `.agents/skills/<slug>/...`  (agentskills.io standard — Cursor, Codex CLI, OpenCode, Gemini CLI)
  *
  * This helper mirrors the skill folder (real file copies — never symlinks)
- * to every other CLI target present in the project, and writes a lightweight
- * entry to `.claude/state/handoffs.jsonl` so parallel sessions on other CLIs
- * see the newly authored or updated skill immediately.
+ * to every other target present in the project, and writes a schema-valid
+ * `HandoffEntry` to `.claude/state/handoffs.jsonl` so parallel sessions on other
+ * models see the newly authored or updated skill immediately.
  */
 
 import {
@@ -22,10 +23,12 @@ import {
   writeFileSync,
 } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
-import { appendHandoff, getStateDir, type SvsTarget } from './_state.js';
+import { appendHandoff, getStateDir, nowIso, type SvsTarget } from './_state.js';
+
+export type SkillSyncTarget = 'claude' | 'grok' | 'kimi' | 'agents';
 
 export interface CustomSkillEdit {
-  sourceTarget: SvsTarget;
+  sourceTarget: SkillSyncTarget;
   slug: string;
   relInsideSkill: string;
   sourceSkillDir: string;
@@ -34,21 +37,25 @@ export interface CustomSkillEdit {
 export interface SkillSyncResult {
   synced: boolean;
   slug?: string;
-  sourceTarget?: SvsTarget;
-  mirroredTo: SvsTarget[];
+  sourceTarget?: SkillSyncTarget;
+  mirroredTo: SkillSyncTarget[];
   filesCopied: number;
 }
 
-const TARGET_SKILL_ROOTS: Record<SvsTarget, string> = {
+const ALL_SKILL_TARGETS: readonly SkillSyncTarget[] = ['claude', 'grok', 'kimi', 'agents'];
+
+const TARGET_SKILL_ROOTS: Record<SkillSyncTarget, string> = {
   claude: '.claude/skills',
   grok: '.grok/skills',
   kimi: '.kimi-code/skills',
+  agents: '.agents/skills',
 };
 
-const TARGET_MARKER_DIRS: Record<SvsTarget, string> = {
+const TARGET_MARKER_DIRS: Record<SkillSyncTarget, string> = {
   claude: '.claude',
   grok: '.grok',
   kimi: '.kimi-code',
+  agents: '.agents',
 };
 
 /** Reserved / runtime skill directories that must NOT be mirrored bidirectionally. */
@@ -84,7 +91,7 @@ export function detectCustomSkillEdit(projectDir: string, filePath: string): Cus
   const rel = toPosix(relative(absProject, absFile));
   if (!rel || rel.startsWith('..')) return null;
 
-  for (const target of ['claude', 'grok', 'kimi'] as SvsTarget[]) {
+  for (const target of ALL_SKILL_TARGETS) {
     const prefix = `${TARGET_SKILL_ROOTS[target]}/`;
     if (!rel.startsWith(prefix)) continue;
 
@@ -168,10 +175,10 @@ export function syncCustomSkillAcrossTargets(
   }
 
   const absProject = resolve(projectDir);
-  const mirroredTo: SvsTarget[] = [];
+  const mirroredTo: SkillSyncTarget[] = [];
   let totalCopied = 0;
 
-  for (const target of ['claude', 'grok', 'kimi'] as SvsTarget[]) {
+  for (const target of ALL_SKILL_TARGETS) {
     if (target === edit.sourceTarget) continue;
 
     const markerDir = join(absProject, TARGET_MARKER_DIRS[target]);
@@ -190,9 +197,13 @@ export function syncCustomSkillAcrossTargets(
   if (mirroredTo.length > 0) {
     try {
       const stateDir = getStateDir(absProject);
+      const handoffTarget: SvsTarget =
+        edit.sourceTarget === 'agents' ? 'cursor' : edit.sourceTarget;
       appendHandoff(stateDir, {
-        fromTarget: edit.sourceTarget,
-        fromSessionId: opts?.sessionId || 'skill-sync',
+        ts: nowIso(),
+        sessionId: opts?.sessionId || 'skill-sync',
+        target: handoffTarget,
+        kind: 'note',
         summary: `Synced custom skill "${edit.slug}" (${edit.sourceTarget} → ${mirroredTo.join(', ')})`,
         files: mirroredTo.map((t) => `${TARGET_SKILL_ROOTS[t]}/${edit.slug}/SKILL.md`),
       });

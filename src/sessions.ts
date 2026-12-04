@@ -93,6 +93,7 @@ export async function listPastSessions(projectDir: string, target: TargetId): Pr
     let rows: PastSession[];
     if (target === 'claude') rows = claudeSessions(abs, live);
     else if (target === 'kimi') rows = kimiSessions(abs, live);
+    else if (target === 'codex') rows = codexSessions(abs, live);
     else rows = grokSessions(abs, live);
     return newest(rows);
   } catch {
@@ -484,4 +485,108 @@ function grokLastPrompt(path: string): string {
     }
   }
   return last;
+}
+
+/**
+ * OpenAI Codex CLI session history (`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`).
+ * Scans the newest rollout files (capped at 80) and filters by `session_meta.payload.cwd`.
+ */
+function codexSessions(
+  projectDir: string,
+  live: Map<string, { active: boolean; at: number; title?: string }>
+): PastSession[] {
+  const codexHome = process.env['CODEX_HOME'] || join(homedir(), '.codex');
+  const root = join(codexHome, 'sessions');
+  if (!existsSync(root)) return [];
+
+  const files: { path: string; mtime: number }[] = [];
+  const walk = (dir: string, depth: number) => {
+    if (depth > 4) return;
+    try {
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, ent.name);
+        if (ent.isDirectory()) {
+          walk(full, depth + 1);
+        } else if (ent.isFile() && ent.name.endsWith('.jsonl')) {
+          try {
+            files.push({ path: full, mtime: statSync(full).mtimeMs });
+          } catch {}
+        }
+      }
+    } catch {}
+  };
+  walk(root, 0);
+
+  files.sort((a, b) => b.mtime - a.mtime);
+  const out: PastSession[] = [];
+  const want = resolve(projectDir);
+
+  for (const f of files.slice(0, 80)) {
+    try {
+      const { head, tail } = readHeadAndTail(f.path, 32 * 1024, 128 * 1024);
+      let id = '';
+      let cwd = '';
+      let started = f.mtime;
+      let firstPrompt = '';
+      let lastPrompt = '';
+
+      for (const line of head.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const row = JSON.parse(line) as {
+            type?: string;
+            timestamp?: string;
+            payload?: { id?: string; cwd?: string; role?: string; content?: unknown; message?: string };
+          };
+          if (row.type === 'session_meta' && row.payload) {
+            if (row.payload.id) id = row.payload.id;
+            if (row.payload.cwd) cwd = row.payload.cwd;
+            if (row.timestamp) {
+              const parsed = Date.parse(row.timestamp);
+              if (Number.isFinite(parsed) && parsed > 0) started = parsed;
+            }
+          } else if (row.type === 'event_msg' && row.payload?.message && !firstPrompt) {
+            const cleaned = cleanPromptText(row.payload.message, 120);
+            if (cleaned) firstPrompt = cleaned;
+          } else if (row.type === 'response_item' && row.payload?.role === 'user' && !firstPrompt) {
+            const cleaned = cleanPromptText(plain(row.payload.content), 120);
+            if (cleaned) firstPrompt = cleaned;
+          }
+        } catch {}
+      }
+
+      if (!id || !cwd || resolve(cwd) !== want) continue;
+
+      for (const line of tail.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const row = JSON.parse(line) as {
+            type?: string;
+            payload?: { role?: string; content?: unknown; message?: string };
+          };
+          if (row.type === 'response_item' && row.payload?.role === 'user') {
+            const cleaned = cleanPromptText(plain(row.payload.content), 72);
+            if (cleaned) lastPrompt = cleaned;
+          } else if (row.type === 'event_msg' && row.payload?.message) {
+            const cleaned = cleanPromptText(row.payload.message, 72);
+            if (cleaned) lastPrompt = cleaned;
+          }
+        } catch {}
+      }
+
+      const liveRec = live.get(id);
+      const title = liveRec?.title || cleanPromptText(firstPrompt, 72) || lastPrompt;
+      out.push({
+        id,
+        title,
+        at: Math.max(f.mtime, liveRec?.at ?? 0),
+        started,
+        lastPrompt: lastPrompt || cleanPromptText(firstPrompt, 72),
+        active: Boolean(liveRec?.active),
+      });
+      if (out.length >= LIMIT) break;
+    } catch {}
+  }
+
+  return out;
 }

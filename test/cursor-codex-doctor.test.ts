@@ -1,0 +1,427 @@
+/**
+ * Offline test suite for v3.4.0 capabilities:
+ * - Cursor `.cursor/mcp.json` normalization & non-destructive merge
+ * - Codex `.codex/config.toml` MCP export & non-destructive merge
+ * - `.agents/skills/` open Agent Skills export (stack-scoped + preserves custom)
+ * - `.codex/hooks.json` & `.cursor/hooks.json` export + non-destructive merge
+ * - `svs-bridge.mjs` protocol translation for Cursor & Codex (`apply_patch`, lease blocks)
+ * - `skill-sync.ts` bidirectional sync including `.agents/skills/` + valid HandoffEntry
+ * - `svs doctor` health & CVE watchlist checks
+ *
+ * Run: npx tsx test/cursor-codex-doctor.test.ts
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import {
+  normalizeCursorInterpolation,
+  toCursorMcpJson,
+  toCodexMcpTomlFragment,
+  writeCodexProjectMcpConfig,
+} from '../src/targets/mcp-export.js';
+import { exportAgentsSkills } from '../src/targets/agents-skills.js';
+import { exportHooksToTargets } from '../src/targets/hooks-export.js';
+import { runDoctor } from '../src/doctor.js';
+import { syncCustomSkillAcrossTargets } from '../stacks/_shared/hooks/skill-sync.js';
+import {
+  extractTargetFiles,
+  acquireFileLease,
+  writeSession,
+  readRecentHandoffs,
+  getStateDir,
+  ensureStateDirs,
+} from '../stacks/_shared/hooks/_state.js';
+
+let passed = 0;
+function test(name: string, fn: () => void) {
+  try {
+    fn();
+    passed++;
+    console.log(`  ok   ${name}`);
+  } catch (err) {
+    console.error(`  FAIL ${name}`);
+    throw err;
+  }
+}
+
+function makeTempDir(prefix: string): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), `svs-${prefix}-`));
+}
+
+console.log('cursor-codex-doctor.test.ts');
+
+// ---------------------------------------------------------------------------
+// 1. Cursor MCP normalization & non-destructive merge
+// ---------------------------------------------------------------------------
+test('normalizeCursorInterpolation translates Claude/shell placeholders to Cursor syntax', () => {
+  assert.equal(normalizeCursorInterpolation('${GITHUB_TOKEN}'), '${env:GITHUB_TOKEN}');
+  assert.equal(normalizeCursorInterpolation('Bearer ${API_KEY:-fallback}'), 'Bearer ${env:API_KEY}');
+  assert.equal(normalizeCursorInterpolation('$CLAUDE_PROJECT_DIR/scripts/run.mjs'), '${workspaceFolder}/scripts/run.mjs');
+  assert.equal(normalizeCursorInterpolation('${HOME}/.cache/mcp'), '${userHome}/.cache/mcp');
+  assert.equal(normalizeCursorInterpolation('${env:ALREADY_SET}'), '${env:ALREADY_SET}');
+});
+
+test('toCursorMcpJson normalizes stdio/remote entries, drops empty mysql & disabled, and preserves user servers', () => {
+  const existing = {
+    'user-custom': { type: 'stdio', command: 'node', args: ['./my-server.js'] },
+  };
+  const out = toCursorMcpJson(
+    {
+      context7: {
+        command: 'npx',
+        args: ['@upstash/context7-mcp@latest'],
+      },
+      'remote-docs': {
+        type: 'http',
+        url: 'https://mcp.example.com/mcp',
+        headers: { Authorization: 'Bearer ${API_TOKEN}' },
+      },
+      mysql: {
+        command: 'npx',
+        args: ['-y', '@benborla29/mcp-server-mysql'],
+        env: { MYSQL_HOST: '', MYSQL_USER: '', MYSQL_DATABASE: '' },
+      },
+      disabledOne: {
+        disabled: true,
+        command: 'npx',
+        args: ['-y', 'some-pkg'],
+      },
+    },
+    existing,
+  );
+  const parsed = JSON.parse(out) as { mcpServers: Record<string, Record<string, unknown>> };
+  assert.ok(parsed.mcpServers['user-custom'], 'must preserve user-custom server');
+  assert.equal(parsed.mcpServers.context7.type, 'stdio');
+  assert.deepEqual(parsed.mcpServers.context7.args, ['-y', '@upstash/context7-mcp@latest']);
+  assert.equal(parsed.mcpServers['remote-docs'].url, 'https://mcp.example.com/mcp');
+  assert.equal(parsed.mcpServers['remote-docs'].type, undefined, 'Cursor remote entries must omit type');
+  assert.deepEqual(parsed.mcpServers['remote-docs'].headers, {
+    Authorization: 'Bearer ${env:API_TOKEN}',
+  });
+  assert.equal(parsed.mcpServers.mysql, undefined, 'unconfigured mysql must be dropped');
+  assert.equal(parsed.mcpServers.disabledOne, undefined, 'disabled server must be dropped');
+});
+
+// ---------------------------------------------------------------------------
+// 2. Codex MCP TOML export & non-destructive merge
+// ---------------------------------------------------------------------------
+test('toCodexMcpTomlFragment emits valid TOML with bearer_token_env_var and npx -y', () => {
+  const toml = toCodexMcpTomlFragment({
+    context7: { command: 'npx', args: ['@upstash/context7-mcp@latest'] },
+    stripe: {
+      type: 'http',
+      url: 'https://mcp.stripe.com',
+      headers: { Authorization: 'Bearer ${STRIPE_KEY}' },
+    },
+  });
+  assert.match(toml, /\[mcp_servers\.context7\]/);
+  assert.match(toml, /args = \["-y", "@upstash\/context7-mcp@latest"\]/);
+  assert.match(toml, /\[mcp_servers\.stripe\]/);
+  assert.match(toml, /url = "https:\/\/mcp\.stripe\.com"/);
+  assert.match(toml, /bearer_token_env_var = "STRIPE_KEY"/);
+});
+
+test('writeCodexProjectMcpConfig merges non-destructively inside SVS markers', () => {
+  const dir = makeTempDir('codex-toml');
+  try {
+    fs.mkdirSync(path.join(dir, '.codex'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.codex', 'config.toml'),
+      'model = "gpt-5.4"\n\n[mcp_servers.custom]\ncommand = "node"\nargs = ["custom.js"]\n',
+      'utf-8',
+    );
+    writeCodexProjectMcpConfig(dir, {
+      context7: { command: 'npx', args: ['-y', '@upstash/context7-mcp@latest'] },
+    });
+    const content = fs.readFileSync(path.join(dir, '.codex', 'config.toml'), 'utf-8');
+    assert.match(content, /model = "gpt-5\.4"/);
+    assert.match(content, /\[mcp_servers\.custom\]/);
+    assert.match(content, /# SVS:MCP:START/);
+    assert.match(content, /\[mcp_servers\.context7\]/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 3. `.agents/skills/` export (stack-scoped + preserves custom skills)
+// ---------------------------------------------------------------------------
+test('exportAgentsSkills writes stack-scoped skills and preserves custom skills', () => {
+  const dir = makeTempDir('agents-skills');
+  try {
+    fs.mkdirSync(path.join(dir, '.claude', 'config'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.claude', 'config', 'active-project.json'),
+      JSON.stringify({ stack: 'php', frontend: 'react-api' }),
+      'utf-8',
+    );
+    // Seed minimal .claude/skills with one PHP skill, one macOS skill, and two shared skills
+    for (const [slug, desc] of [
+      ['security-baseline', 'Universal security baseline'],
+      ['laravel-api-architecture', 'Laravel API architecture'],
+      ['apple-security', 'Apple security'],
+      ['spec-driven-flow', 'Lightweight spec workflow'],
+    ]) {
+      const sdir = path.join(dir, '.claude', 'skills', slug);
+      fs.mkdirSync(sdir, { recursive: true });
+      fs.writeFileSync(
+        path.join(sdir, 'SKILL.md'),
+        `---\nname: ${slug}\ndescription: ${desc}\nversion: 1.0.0\n---\n\n# ${slug}\n`,
+        'utf-8',
+      );
+    }
+    // Pre-existing user custom skill in .agents/skills/
+    const customDir = path.join(dir, '.agents', 'skills', 'team-deploy');
+    fs.mkdirSync(customDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(customDir, 'SKILL.md'),
+      '---\nname: team-deploy\ndescription: Custom team deploy\nversion: 1.0.0\n---\n\n# Custom\n',
+      'utf-8',
+    );
+
+    const res = exportAgentsSkills(dir, { force: true });
+    assert.equal(res.nativeSkillWritten, true);
+    assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'security-baseline', 'SKILL.md')));
+    assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'laravel-api-architecture', 'SKILL.md')));
+    assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'spec-driven-flow', 'SKILL.md')));
+    assert.ok(
+      !fs.existsSync(path.join(dir, '.agents', 'skills', 'apple-security', 'SKILL.md')),
+      'PHP repo must not export macOS skills to .agents/skills/',
+    );
+    assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'svs-policy', 'SKILL.md')));
+    assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'svs-dev-process', 'SKILL.md')));
+    assert.ok(fs.existsSync(path.join(customDir, 'SKILL.md')), 'must preserve custom skill in .agents/skills/');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 4. Hooks export for Codex & Cursor (non-destructive merge)
+// ---------------------------------------------------------------------------
+test('exportHooksToTargets writes .codex/hooks.json and merges .cursor/hooks.json non-destructively', () => {
+  const dir = makeTempDir('hooks-export');
+  try {
+    fs.mkdirSync(path.join(dir, '.claude', 'hooks'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.claude', 'hooks', 'svs-bridge.mjs'), '// bridge\n', 'utf-8');
+    fs.mkdirSync(path.join(dir, '.cursor'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.cursor', 'hooks.json'),
+      JSON.stringify(
+        {
+          version: 1,
+          hooks: {
+            afterFileEdit: [{ command: './scripts/my-prettier-hook.sh' }],
+          },
+        },
+        null,
+        2,
+      ),
+      'utf-8',
+    );
+
+    const res = exportHooksToTargets(dir, { force: true, targets: ['codex', 'cursor'] });
+    assert.equal(res.codexHooksWritten, true);
+    assert.equal(res.cursorHooksWritten, true);
+
+    const codexHooks = JSON.parse(fs.readFileSync(path.join(dir, '.codex', 'hooks.json'), 'utf-8'));
+    assert.ok(codexHooks.hooks.SessionStart);
+    assert.ok(codexHooks.hooks.PreToolUse);
+    assert.ok(codexHooks.hooks.Stop);
+
+    const cursorHooks = JSON.parse(fs.readFileSync(path.join(dir, '.cursor', 'hooks.json'), 'utf-8'));
+    assert.equal(cursorHooks.version, 1);
+    assert.ok(
+      cursorHooks.hooks.afterFileEdit.some((h: { command: string }) => h.command === './scripts/my-prettier-hook.sh'),
+      'must preserve existing user Cursor hook',
+    );
+    assert.ok(
+      cursorHooks.hooks.afterFileEdit.some((h: { command: string }) => h.command.includes('svs-bridge.mjs cursor post-tool-use')),
+      'must append SVS bridge entry',
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 5. Codex apply_patch extraction & svs-bridge.mjs protocol translation
+// ---------------------------------------------------------------------------
+test('extractTargetFiles parses Codex apply_patch patch headers', () => {
+  const patch = [
+    '*** Begin Patch',
+    '*** Update File: src/app.ts',
+    '@@',
+    '-old',
+    '+new',
+    '*** Add File: src/new-file.ts',
+    '+export const x = 1;',
+    '*** End Patch',
+  ].join('\n');
+  const files = extractTargetFiles('apply_patch', { input: patch }, '/repo');
+  assert.deepEqual(files.sort(), ['src/app.ts', 'src/new-file.ts']);
+});
+
+test('svs-bridge.mjs enforces cross-model file leases with native Cursor and Codex deny payloads', () => {
+  const dir = makeTempDir('bridge-e2e');
+  try {
+    // Copy hooks into temp project
+    const hooksDst = path.join(dir, '.claude', 'hooks');
+    fs.mkdirSync(hooksDst, { recursive: true });
+    const hooksSrc = path.join(process.cwd(), 'stacks', '_shared', 'hooks');
+    for (const f of fs.readdirSync(hooksSrc)) {
+      if (f.endsWith('.ts') || f.endsWith('.mjs')) {
+        fs.copyFileSync(path.join(hooksSrc, f), path.join(hooksDst, f));
+      }
+    }
+
+    // Create an active Claude peer session holding a lease on src/api.ts
+    const stateDir = getStateDir(dir);
+    ensureStateDirs(stateDir);
+    fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'src', 'api.ts'), 'export const v = 1;\n', 'utf-8');
+    spawnSync('git', ['init', '-q'], { cwd: dir });
+    const peerId = 'claude-peer-live';
+    const now = new Date().toISOString();
+    writeSession(stateDir, {
+      sessionId: peerId,
+      target: 'claude',
+      pid: process.pid,
+      cwd: dir,
+      startedAt: now,
+      lastSeenAt: now,
+      branch: 'main',
+      filesTouched: ['src/api.ts'],
+      filesCommitted: [],
+      status: 'active',
+    });
+    acquireFileLease(stateDir, 'src/api.ts', {
+      sessionId: peerId,
+      target: 'claude',
+      title: 'editing api',
+      gitBranch: 'main',
+    });
+
+    const bridgePath = path.join(hooksDst, 'svs-bridge.mjs');
+
+    // Cursor preToolUse trying to edit src/api.ts -> expect exit 2 + { permission: 'deny' }
+    const cursorRes = spawnSync(process.execPath, [bridgePath, 'cursor', 'pre-tool-use'], {
+      cwd: dir,
+      input: JSON.stringify({
+        conversation_id: 'cursor-conv-1',
+        workspace_roots: [dir],
+        hook_event_name: 'preToolUse',
+        tool_name: 'Edit',
+        tool_input: { file_path: path.join(dir, 'src/api.ts') },
+      }),
+      encoding: 'utf-8',
+      timeout: 15000,
+    });
+    assert.equal(cursorRes.status, 2, `Cursor block should exit 2, got ${cursorRes.status}: ${cursorRes.stderr}`);
+    const cursorOut = JSON.parse(cursorRes.stdout.trim());
+    assert.equal(cursorOut.permission, 'deny');
+    assert.ok(cursorOut.agent_message.includes('src/api.ts'));
+
+    // Codex PreToolUse with apply_patch on src/api.ts -> expect exit 2 + hookSpecificOutput.permissionDecision: 'deny'
+    const codexRes = spawnSync(process.execPath, [bridgePath, 'codex', 'pre-tool-use'], {
+      cwd: dir,
+      input: JSON.stringify({
+        session_id: 'codex-thr-1',
+        cwd: dir,
+        hook_event_name: 'PreToolUse',
+        tool_name: 'apply_patch',
+        tool_input: { input: '*** Begin Patch\n*** Update File: src/api.ts\n*** End Patch' },
+      }),
+      encoding: 'utf-8',
+      timeout: 15000,
+    });
+    assert.equal(codexRes.status, 2, `Codex block should exit 2, got ${codexRes.status}: ${codexRes.stderr}`);
+    const codexOut = JSON.parse(codexRes.stdout.trim());
+    assert.equal(codexOut.hookSpecificOutput?.permissionDecision, 'deny');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 6. skill-sync.ts mirrors to .agents/skills/ and logs valid HandoffEntry
+// ---------------------------------------------------------------------------
+test('syncCustomSkillAcrossTargets mirrors to .agents/skills/ and writes valid HandoffEntry', () => {
+  const dir = makeTempDir('skill-sync-agents');
+  try {
+    fs.mkdirSync(path.join(dir, '.claude', 'skills', 'custom-deploy'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '.agents', 'skills'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '.grok', 'skills'), { recursive: true });
+    const skillMd = path.join(dir, '.claude', 'skills', 'custom-deploy', 'SKILL.md');
+    fs.writeFileSync(
+      skillMd,
+      '---\nname: custom-deploy\ndescription: Custom deploy workflow\nversion: 1.0.0\n---\n\n# Deploy\n',
+      'utf-8',
+    );
+
+    const synced = syncCustomSkillAcrossTargets(dir, skillMd, { sessionId: 'sess-sync-1' });
+    assert.equal(synced.synced, true);
+    assert.ok(synced.mirroredTo.includes('agents'));
+    assert.ok(synced.mirroredTo.includes('grok'));
+    assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'custom-deploy', 'SKILL.md')));
+
+    const handoffs = readRecentHandoffs(getStateDir(dir), 5);
+    assert.equal(handoffs.length, 1);
+    assert.equal(handoffs[0].target, 'claude');
+    assert.equal(handoffs[0].sessionId, 'sess-sync-1');
+    assert.equal(handoffs[0].kind, 'note');
+    assert.ok(handoffs[0].ts && !Number.isNaN(Date.parse(handoffs[0].ts)));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 7. svs doctor detects bad Cursor MCP & Dec 2026 CVE floor hits
+// ---------------------------------------------------------------------------
+test('runDoctor flags broken Cursor MCP placeholders, remote type, missing -y, and vulnerable deps', () => {
+  const dir = makeTempDir('doctor-bad');
+  try {
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Test\n', 'utf-8');
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# Agents\n', 'utf-8');
+    fs.mkdirSync(path.join(dir, '.cursor'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.cursor', 'mcp.json'),
+      JSON.stringify({
+        mcpServers: {
+          badStdio: { command: 'npx', args: ['@upstash/context7-mcp@latest'], env: { KEY: '${MY_KEY}' } },
+          badRemote: { type: 'http', url: 'https://mcp.example.com' },
+        },
+      }),
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'demo',
+        dependencies: {
+          axios: '1.12.0',
+          'expo-jwt': '0.3.0',
+        },
+      }),
+      'utf-8',
+    );
+
+    const report = runDoctor(dir);
+    assert.ok(report.counts.fail >= 2, `Expected >=2 fails, got ${JSON.stringify(report.checks)}`);
+    const cursorIssues = report.checks.filter((c) => c.id === 'mcp.cursor' && c.severity !== 'ok');
+    assert.ok(cursorIssues.length >= 1, 'must flag broken .cursor/mcp.json');
+    assert.ok(cursorIssues.some((c) => c.message.includes('env:') || c.message.includes('placeholder') || c.message.includes('type')));
+    const cveFails = report.checks.filter((c) => c.id === 'security.cve-watchlist' && c.severity === 'fail');
+    assert.ok(cveFails.length >= 1, 'must flag CVE watchlist hits');
+    assert.ok(cveFails.some((c) => c.message.includes('axios')));
+    assert.ok(cveFails.some((c) => c.message.includes('expo-jwt')));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+console.log(`\n${passed} passed`);

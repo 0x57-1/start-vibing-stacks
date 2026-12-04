@@ -31,7 +31,7 @@ const __dirname = dirname(__filename);
 const PACKAGE_ROOT = resolve(__dirname, '../..');
 const POLICY_PACK = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'policy-pack.md');
 
-export const GROK_SKILLS_VERSION = '2.1.0';
+export const GROK_SKILLS_VERSION = '2.2.0';
 export const GROK_NATIVE_SKILL_REL = '.grok/skills/svs-policy/SKILL.md';
 export const GROK_SKILLS_DIR_REL = '.grok/skills';
 export const GROK_SKILLS_MANIFEST_REL = '.grok/skills/.svs-managed.json';
@@ -43,6 +43,7 @@ export const GROK_UNIVERSAL_SKILL_NAMES = [
   'session-history',
   'kimi-grok-session-lookup',
   'svs-finalize',
+  'spec-driven-flow',
   'mcp-server-builder',
   'codebase-knowledge',
   'docs-tracker',

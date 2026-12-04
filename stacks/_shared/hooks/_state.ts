@@ -1,13 +1,15 @@
-// @sv-version: 2.1.0
+// @sv-version: 2.2.0
 /**
  * Multi-Instance Coordination — Shared State Library
  *
  * Used by session-start.ts, user-prompt-submit.ts, pre-tool-use.ts,
  * post-tool-use.ts, stop-validator.ts, plan-gate.ts, scope.ts, and peers.ts.
  *
+ * v2.2.0: Add `codex` and `cursor` targets, Codex `apply_patch` file extraction,
+ * safeSessionFileId on inbox paths, and cross-model handoff surfacing.
  * v2.0.0: Explicit per-file leases (`.claude/state/locks/`), cross-model
  * handoff log (`.claude/state/handoffs.jsonl`), unified EDIT_TOOL_RE covering
- * Claude/Grok/Kimi tool names, and `lastCommitSha` on SessionRecord.
+ * Claude/Grok/Kimi/Codex/Cursor tool names, and `lastCommitSha` on SessionRecord.
  * v1.8.0: isDefaultShipBranch() for main/master ship/push gates.
  *
  * Layout (project-local, gitignored):
@@ -82,15 +84,15 @@ export const COLLISION_WINDOW_MS = 5 * 60 * 1000;
 export const LEASE_TTL_MS = 10 * 60 * 1000;
 export const HANDOFFS_CAP = 50;
 
-/** Unified edit-class tool names across Claude, Kimi, and Grok Build 1.0. */
+/** Unified edit-class tool names across Claude, Kimi, Grok, Codex CLI, and Cursor. */
 export const EDIT_TOOL_RE =
-  /^(Edit|Write|MultiEdit|NotebookEdit|WriteFile|StrReplaceFile|StrReplace|search_replace|write_file|write)$/i;
+  /^(Edit|Write|MultiEdit|NotebookEdit|WriteFile|StrReplaceFile|StrReplace|EditFile|DeleteFile|Delete|ApplyPatch|apply_patch|search_replace|write_file|edit_file|create_file|write)$/i;
 
 export const TOUCHES_ROTATE_THRESHOLD = 1000;
 export const TOUCHES_TAIL_LINES = 200;
 export const FILES_TOUCHED_CAP = 200;
 
-export type SvsTarget = 'claude' | 'kimi' | 'grok';
+export type SvsTarget = 'claude' | 'kimi' | 'grok' | 'codex' | 'cursor';
 
 /** Last UserPromptSubmit classification (UPS → Stop soft-pass). */
 export type PromptKind = 'status' | 'ship' | 'work';
@@ -575,7 +577,7 @@ export function tailFileTouches(stateDir: string, lines = TOUCHES_TAIL_LINES): F
 }
 
 export function getInboxPath(stateDir: string, sessionId: string): string {
-  return join(stateDir, 'inbox', `${sessionId}.jsonl`);
+  return join(stateDir, 'inbox', `${safeSessionFileId(sessionId)}.jsonl`);
 }
 
 export function appendInbox(
@@ -620,15 +622,23 @@ export function clearInbox(stateDir: string, sessionId: string): void {
 /** Read up to ~8KB of the transcript and extract a human title. */
 /**
  * Detect CLI target for registry tagging.
- * Prefer SVS_TARGET (bridge); fall back to session id shape (`session_*` → kimi).
+ * Prefer SVS_TARGET (bridge); fall back to env / payload markers.
  */
 export function detectSvsTarget(input: Record<string, unknown> = {}): SvsTarget {
+  const valid = new Set<string>(['claude', 'kimi', 'grok', 'codex', 'cursor']);
   const env = (process.env['SVS_TARGET'] || '').toLowerCase();
-  if (env === 'kimi' || env === 'grok' || env === 'claude') return env;
+  if (valid.has(env)) return env as SvsTarget;
   const tagged = String(input['svs_target'] || input['svsTarget'] || '').toLowerCase();
-  if (tagged === 'kimi' || tagged === 'grok' || tagged === 'claude') return tagged;
+  if (valid.has(tagged)) return tagged as SvsTarget;
+  if (process.env['CURSOR_PROJECT_DIR'] || input['cursor_version'] || input['conversation_id']) {
+    return 'cursor';
+  }
+  if (process.env['CODEX_HOME'] && input['turn_id']) {
+    return 'codex';
+  }
   const sid = String(input['session_id'] || input['sessionId'] || '');
   if (sid.startsWith('session_')) return 'kimi';
+  if (sid.startsWith('thr_')) return 'codex';
   return 'claude';
 }
 
@@ -849,9 +859,25 @@ export function extractTargetFiles(toolName: string, toolInput: any, projectDir:
     if (!rel) return; // outside project — ignore (scratchpads, ~/.claude, other repos)
     out.push(rel);
   };
-  // Claude + Kimi + Grok edit-class tools (raw or bridge-normalized)
+  // Claude + Kimi + Grok + Codex + Cursor edit-class tools (raw or bridge-normalized)
   if (/^NotebookEdit$/i.test(toolName)) {
     push(toolInput.notebook_path || toolInput.target_notebook || toolInput.notebookPath);
+  } else if (/^(apply_patch|ApplyPatch)$/i.test(toolName)) {
+    // Codex CLI apply_patch passes patch text in tool_input.command / patch / input
+    const patchText =
+      (typeof toolInput.command === 'string' && toolInput.command) ||
+      (typeof toolInput.patch === 'string' && toolInput.patch) ||
+      (typeof toolInput.input === 'string' && toolInput.input) ||
+      '';
+    if (patchText) {
+      const re = /^\*\*\*\s+(?:Update|Add|Delete)\s+File:\s*(.+)$|^\*\*\*\s+Move to:\s*(.+)$/gm;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(patchText)) !== null) {
+        const candidate = (m[1] || m[2] || '').trim().replace(/^["']|["']$/g, '');
+        if (candidate) push(candidate);
+      }
+    }
+    push(toolInput.file_path || toolInput.path || toolInput.target_file);
   } else if (EDIT_TOOL_RE.test(toolName)) {
     push(
       toolInput.file_path ||
@@ -861,7 +887,7 @@ export function extractTargetFiles(toolName: string, toolInput: any, projectDir:
         toolInput.targetFile
     );
   }
-  return out;
+  return [...new Set(out)];
 }
 
 /** Read JSON from stdin with a timeout fallback. */

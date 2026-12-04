@@ -96,7 +96,7 @@ export interface MigrateOptions {
   scope?: 'skills' | 'agents' | 'hooks' | 'commands' | 'memories' | 'all';
   forceHooks?: boolean;
   /** Multi-target: claude | kimi | grok | cursor | all (default all) */
-  target?: 'claude' | 'kimi' | 'grok' | 'cursor' | 'all';
+  target?: 'claude' | 'kimi' | 'grok' | 'codex' | 'cursor' | 'all';
   /** @deprecated MOP is always installed on --apply. Field ignored. */
   withMemoryOptimization?: boolean;
 }
@@ -1162,6 +1162,7 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     bundledPackageVersion,
     mcpExportNeedsUpdate,
     cursorRulesNeedsUpdate,
+    agentsSkillsNeedsUpdate,
     kimiLocalNeedsUpdate,
     grokSkillsNeedsUpdate,
     hooksExportNeedsUpdate,
@@ -1170,6 +1171,7 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     formatTargetsStatus,
     MCP_EXPORT_VERSION,
     CURSOR_RULES_VERSION,
+    AGENTS_SKILLS_VERSION,
     KIMI_LOCAL_VERSION,
     GROK_SKILLS_VERSION,
     HOOKS_EXPORT_VERSION,
@@ -1181,6 +1183,7 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     (migrateTarget === 'all' ||
       migrateTarget === 'kimi' ||
       migrateTarget === 'grok' ||
+      migrateTarget === 'codex' ||
       migrateTarget === 'cursor') &&
     (agentsNeed.missing || agentsNeed.outdated || rcDrift);
   const mcpNeed = mcpExportNeedsUpdate(projectDir);
@@ -1188,12 +1191,19 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     (migrateTarget === 'all' ||
       migrateTarget === 'kimi' ||
       migrateTarget === 'grok' ||
+      migrateTarget === 'codex' ||
       migrateTarget === 'cursor') &&
     (mcpNeed.missing || mcpNeed.outdated);
   const cursorNeed = cursorRulesNeedsUpdate(projectDir);
   const cursorPending =
     (migrateTarget === 'all' || migrateTarget === 'cursor') &&
     (cursorNeed.missing || cursorNeed.outdated);
+  const agentsSkillsNeed = agentsSkillsNeedsUpdate(projectDir);
+  const agentsSkillsPending =
+    (migrateTarget === 'all' || migrateTarget === 'codex' || migrateTarget === 'cursor') &&
+    (agentsSkillsNeed.nativeMissing ||
+      agentsSkillsNeed.outdated ||
+      agentsSkillsNeed.curatedMissing > 0);
   const kimiNeed = kimiLocalNeedsUpdate(projectDir);
   const kimiPending =
     (migrateTarget === 'all' || migrateTarget === 'kimi') &&
@@ -1210,8 +1220,16 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
       grokSkillsNeed.curatedMissing > 0);
   const hooksNeed = hooksExportNeedsUpdate(projectDir);
   const hooksPending =
-    (migrateTarget === 'all' || migrateTarget === 'kimi' || migrateTarget === 'grok') &&
-    (hooksNeed.kimiMissing || hooksNeed.grokMissing || hooksNeed.outdated);
+    (migrateTarget === 'all' ||
+      migrateTarget === 'kimi' ||
+      migrateTarget === 'grok' ||
+      migrateTarget === 'codex' ||
+      migrateTarget === 'cursor') &&
+    (hooksNeed.kimiMissing ||
+      hooksNeed.grokMissing ||
+      hooksNeed.codexMissing ||
+      hooksNeed.cursorMissing ||
+      hooksNeed.outdated);
   const pkgNeed = packageManifestNeedsUpdate(projectDir);
   const pkgPending = pkgNeed.missing || pkgNeed.outdated;
   const bundledPkg = bundledPackageVersion();
@@ -1245,6 +1263,7 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     agentsPending ||
     mcpPending ||
     cursorPending ||
+    agentsSkillsPending ||
     kimiPending ||
     grokSkillsPending ||
     hooksPending ||
@@ -1270,6 +1289,16 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
           (cursorNeed.missing ? '  (missing)' : '  (outdated)')
       );
     }
+    if (agentsSkillsPending) {
+      console.log(
+        `    .agents/skills (Codex/Cursor)  bundled=${AGENTS_SKILLS_VERSION}` +
+          (agentsSkillsNeed.nativeMissing
+            ? '  (missing)'
+            : agentsSkillsNeed.curatedMissing > 0
+              ? `  (+${agentsSkillsNeed.curatedMissing} curated pending)`
+              : '  (outdated)')
+      );
+    }
     if (kimiPending) {
       console.log(
         `    Kimi local.toml  bundled=${KIMI_LOCAL_VERSION}` +
@@ -1290,9 +1319,11 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     }
     if (hooksPending) {
       console.log(
-        `    Kimi/Grok hooks  bundled=${HOOKS_EXPORT_VERSION}` +
+        `    Cross-CLI hooks  bundled=${HOOKS_EXPORT_VERSION}` +
           (hooksNeed.kimiMissing ? '  (kimi miss)' : '') +
           (hooksNeed.grokMissing ? '  (grok miss)' : '') +
+          (hooksNeed.codexMissing ? '  (codex miss)' : '') +
+          (hooksNeed.cursorMissing ? '  (cursor miss)' : '') +
           (hooksNeed.outdated ? '  (outdated)' : '')
       );
     }
@@ -1323,6 +1354,7 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     !agentsPending &&
     !mcpPending &&
     !cursorPending &&
+    !agentsSkillsPending &&
     !kimiPending &&
     !grokSkillsPending &&
     !hooksPending &&
@@ -1348,11 +1380,12 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     if (settingsPreview.added.length > 0) todo.push(`${settingsPreview.added.length} settings entry(ies)`);
     if (!nothingRuntime) todo.push('runtime artefacts');
     if (agentsPending) todo.push('AGENTS.md / svs-manifest');
-    if (mcpPending) todo.push('MCP side-cars (.kimi-code / .grok / .cursor)');
+    if (mcpPending) todo.push('MCP side-cars (.kimi-code / .grok / .codex / .cursor)');
     if (cursorPending) todo.push('.cursor/rules/svs-policy.mdc');
+    if (agentsSkillsPending) todo.push('.agents/skills (Codex / Cursor)');
     if (kimiPending) todo.push('.kimi-code/local.toml');
     if (grokSkillsPending) todo.push('Grok skills bridge');
-    if (hooksPending) todo.push('Kimi/Grok hooks bridge');
+    if (hooksPending) todo.push('Cross-CLI hooks bridge');
     if (pkgPending) {
       todo.push(
         `svs-manifest package ${pkgNeed.installedVersion ?? '–'} → ${bundledPkg}`
@@ -1434,17 +1467,22 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     ui.success('project UI: preline-moon pointer (Read ~/.claude/skills/preline-moon)');
   }
 
-  // Multi-target: AGENTS.md + MCP + Cursor rules + Kimi local + Grok skills + manifest
+  // Multi-target: AGENTS.md + MCP + Cursor rules + .agents/skills + Kimi/Grok/Codex/Cursor hooks + manifest
   const forceNonClaude =
-    migrateTarget === 'kimi' || migrateTarget === 'grok' || migrateTarget === 'cursor';
+    migrateTarget === 'kimi' ||
+    migrateTarget === 'grok' ||
+    migrateTarget === 'codex' ||
+    migrateTarget === 'cursor';
   const { syncTargets } = await import('./targets/index.js');
   const sync = syncTargets(projectDir, {
     forceAgentsMd: agentsPending || forceNonClaude,
     forceMcp: mcpPending || forceNonClaude,
     forceCursorRules: cursorPending || migrateTarget === 'cursor',
+    forceAgentsSkills:
+      agentsSkillsPending || migrateTarget === 'codex' || migrateTarget === 'cursor',
     forceKimiLocal: kimiPending || migrateTarget === 'kimi',
     forceGrokSkills: grokSkillsPending || migrateTarget === 'grok',
-    forceHooksExport: hooksPending || migrateTarget === 'kimi' || migrateTarget === 'grok',
+    forceHooksExport: hooksPending || forceNonClaude,
     updateIfNeeded: true,
     migrateTarget,
   });
@@ -1458,6 +1496,7 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
   const mcpBits: string[] = [];
   if (sync.mcp.kimiWritten) mcpBits.push('.kimi-code/mcp.json');
   if (sync.mcp.grokWritten) mcpBits.push('.grok/config.toml');
+  if (sync.mcp.codexWritten) mcpBits.push('.codex/config.toml');
   if (sync.mcp.cursorWritten) mcpBits.push('.cursor/mcp.json');
   if (sync.mcp.grokRulesWritten) mcpBits.push('.grok/rules/00-svs-policy.md');
   if (mcpBits.length > 0) {
@@ -1479,6 +1518,27 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     ui.success(`targets: wrote .cursor/rules/svs-policy.mdc (svs-version ${sync.cursorRules.version})`);
   } else if (sync.cursorRules.skippedReason && (migrateTarget === 'all' || migrateTarget === 'cursor')) {
     ui.info(`targets Cursor rules: ${sync.cursorRules.skippedReason}`);
+  }
+  if (
+    sync.agentsSkills.nativeSkillWritten ||
+    sync.agentsSkills.curatedCopied > 0 ||
+    sync.agentsSkills.generatedWritten > 0
+  ) {
+    const bits: string[] = [];
+    if (sync.agentsSkills.generatedWritten > 0) {
+      bits.push(`${sync.agentsSkills.generatedWritten} generated (.agents/skills/svs-*)`);
+    }
+    if (sync.agentsSkills.curatedCopied > 0) {
+      bits.push(`${sync.agentsSkills.curatedCopied} curated`);
+    }
+    ui.success(
+      `targets: .agents/skills (Codex/Cursor) → ${bits.join(', ')} (svs-version ${sync.agentsSkills.version})`
+    );
+  } else if (
+    sync.agentsSkills.skippedReason &&
+    (migrateTarget === 'all' || migrateTarget === 'codex' || migrateTarget === 'cursor')
+  ) {
+    ui.info(`targets .agents/skills: ${sync.agentsSkills.skippedReason}`);
   }
   if (
     sync.kimiLocal.localWritten ||
@@ -1525,17 +1585,25 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     sync.hooksExport.kimiLocalUpdated ||
     sync.hooksExport.kimiUserUpdated ||
     sync.hooksExport.grokHooksWritten ||
-    sync.hooksExport.grokCompatUpdated
+    sync.hooksExport.grokCompatUpdated ||
+    sync.hooksExport.codexHooksWritten ||
+    sync.hooksExport.cursorHooksWritten
   ) {
     const bits: string[] = [];
     if (sync.hooksExport.kimiLocalUpdated) bits.push('local.toml [[hooks]]');
     if (sync.hooksExport.kimiUserUpdated) bits.push('~/.kimi-code/config.toml [[hooks]]');
     if (sync.hooksExport.grokHooksWritten) bits.push('.grok/hooks/svs.json');
     if (sync.hooksExport.grokCompatUpdated) bits.push('stripped project [compat.claude]');
+    if (sync.hooksExport.codexHooksWritten) bits.push('.codex/hooks.json');
+    if (sync.hooksExport.cursorHooksWritten) bits.push('.cursor/hooks.json');
     ui.success(`targets: hooks → ${bits.join(', ')} (svs-version ${sync.hooksExport.version})`);
   } else if (
     sync.hooksExport.skippedReason &&
-    (migrateTarget === 'all' || migrateTarget === 'kimi' || migrateTarget === 'grok')
+    (migrateTarget === 'all' ||
+      migrateTarget === 'kimi' ||
+      migrateTarget === 'grok' ||
+      migrateTarget === 'codex' ||
+      migrateTarget === 'cursor')
   ) {
     ui.info(`targets hooks: ${sync.hooksExport.skippedReason}`);
   }
@@ -1570,6 +1638,9 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
       (sync.agentsMdWritten ? ', AGENTS.md' : '') +
       (mcpBits.length > 0 ? ', MCP side-cars' : '') +
       (sync.cursorRules.written ? ', Cursor rules' : '') +
+      (sync.agentsSkills.nativeSkillWritten || sync.agentsSkills.curatedCopied > 0
+        ? ', .agents/skills'
+        : '') +
       (sync.kimiLocal.localWritten || sync.kimiLocal.localUpdated ? ', Kimi local' : '') +
       (sync.grokSkills.configUpdated ||
       sync.grokSkills.nativeSkillWritten ||
@@ -1579,7 +1650,9 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
         : '') +
       (sync.hooksExport.kimiLocalUpdated ||
       sync.hooksExport.kimiUserUpdated ||
-      sync.hooksExport.grokHooksWritten
+      sync.hooksExport.grokHooksWritten ||
+      sync.hooksExport.codexHooksWritten ||
+      sync.hooksExport.cursorHooksWritten
         ? ', hooks'
         : '') +
       (mopCopied > 0 ? ', MOP' : '')

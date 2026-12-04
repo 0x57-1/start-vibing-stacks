@@ -1,5 +1,6 @@
 /**
- * Phase 7: export Claude hooks → Kimi ([[hooks]]) + Grok (.grok/hooks/svs.json)
+ * Phase 7: export Claude hooks → Kimi ([[hooks]]), Grok (.grok/hooks/svs.json),
+ * Codex CLI (.codex/hooks.json), and Cursor (.cursor/hooks.json)
  * via shared svs-bridge.mjs (stdin/stdout normalization).
  */
 
@@ -7,15 +8,20 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
 
-export const HOOKS_EXPORT_VERSION = '1.10.0';
+export const HOOKS_EXPORT_VERSION = '2.0.0';
 export const GROK_HOOKS_REL = '.grok/hooks/svs.json';
+export const CODEX_HOOKS_REL = '.codex/hooks.json';
+export const CURSOR_HOOKS_REL = '.cursor/hooks.json';
 
 const KIMI_HOOKS_BLOCK_RE = /# SVS:HOOKS:START[\s\S]*?# SVS:HOOKS:END\n?/;
 const GROK_COMPAT_BLOCK_RE = /# SVS:COMPAT:START[\s\S]*?# SVS:COMPAT:END\n?/;
 
-/** Edit-class tools across Claude / Kimi / Grok naming (Grok Build 1.0 real names). */
+/** Edit-class tools across Claude / Kimi / Grok / Codex / Cursor naming. */
 const EDIT_MATCHER =
-  'Edit|Write|MultiEdit|NotebookEdit|WriteFile|StrReplaceFile|StrReplace|search_replace|write_file|write';
+  'Edit|Write|MultiEdit|NotebookEdit|WriteFile|StrReplaceFile|StrReplace|EditFile|DeleteFile|apply_patch|search_replace|write_file|edit_file|write';
+
+const CODEX_EDIT_MATCHER = 'apply_patch|Edit|Write';
+const CURSOR_EDIT_MATCHER = 'Write|StrReplace|Edit|Delete|NotebookEdit';
 
 interface HookSpec {
   event: string;
@@ -60,22 +66,30 @@ const GROK_HOOK_SPECS: HookSpec[] = [
   { event: 'SessionEnd', hook: 'stop-validator', timeout: 15 },
 ];
 
+const CODEX_HOOK_SPECS: HookSpec[] = [
+  { event: 'SessionStart', hook: 'session-start', timeout: 15 },
+  { event: 'UserPromptSubmit', hook: 'user-prompt-submit', timeout: 15 },
+  { event: 'PreToolUse', matcher: CODEX_EDIT_MATCHER, hook: 'pre-tool-use', timeout: 10 },
+  { event: 'PostToolUse', matcher: CODEX_EDIT_MATCHER, hook: 'post-tool-use', timeout: 10 },
+  { event: 'PreCompact', hook: 'pre-compact', timeout: 10 },
+  { event: 'PostCompact', hook: 'post-compact', timeout: 10 },
+  { event: 'Stop', hook: 'stop-validator', timeout: 90 },
+  { event: 'SessionEnd', hook: 'stop-validator', timeout: 15 },
+];
+
 export interface HooksExportResult {
   kimiLocalUpdated: boolean;
   kimiUserUpdated: boolean;
   grokHooksWritten: boolean;
   grokCompatUpdated: boolean;
+  codexHooksWritten: boolean;
+  cursorHooksWritten: boolean;
   version: string;
   skippedReason?: string;
 }
 
-function bridgeCmd(target: 'kimi' | 'grok', hook: string): string {
-  // Both CLIs run hook commands with cwd = project root.
-  // Grok docs say "executable path relative to the JSON file", but an *inline*
-  // `node …` command is resolved by Node against process.cwd() — so
-  // `../../.claude/hooks/…` from `.grok/hooks/svs.json` becomes
-  // `<parent-of-repo>/.claude/hooks/…` → MODULE_NOT_FOUND / exit 1 (fail-open).
-  // Evidence: relative ../../ paths from .grok/hooks/svs.json fail with MODULE_NOT_FOUND.
+function bridgeCmd(target: 'kimi' | 'grok' | 'codex' | 'cursor', hook: string): string {
+  // All CLIs run project hook commands with cwd = project root.
   return `node .claude/hooks/svs-bridge.mjs ${target} ${hook}`;
 }
 
@@ -138,9 +152,123 @@ function grokHooksJson(): string {
   );
 }
 
+function codexHooksJson(): string {
+  const hooks: Record<string, Array<{ matcher?: string; hooks: Array<Record<string, unknown>> }>> =
+    {};
+
+  for (const h of CODEX_HOOK_SPECS) {
+    if (!hooks[h.event]) hooks[h.event] = [];
+    const entry: { matcher?: string; hooks: Array<Record<string, unknown>> } = {
+      hooks: [
+        {
+          type: 'command',
+          command: bridgeCmd('codex', h.hook),
+          timeout: h.timeout,
+        },
+      ],
+    };
+    if (h.matcher) entry.matcher = h.matcher;
+    const existing = hooks[h.event]!.find((b) => (b.matcher || '') === (h.matcher || ''));
+    if (existing) {
+      existing.hooks.push(entry.hooks[0]!);
+    } else {
+      hooks[h.event]!.push(entry);
+    }
+  }
+
+  return (
+    JSON.stringify(
+      {
+        description: `SVS multi-instance & workflow bridge (svs-version ${HOOKS_EXPORT_VERSION}). Review & trust via /hooks in Codex CLI.`,
+        _svs: { version: HOOKS_EXPORT_VERSION },
+        hooks,
+      },
+      null,
+      2
+    ) + '\n'
+  );
+}
+
+interface CursorHookItem {
+  command: string;
+  matcher?: string;
+  timeout?: number;
+}
+
+function cursorSvsHookEntries(): Record<string, CursorHookItem[]> {
+  return {
+    sessionStart: [{ command: bridgeCmd('cursor', 'session-start'), timeout: 15 }],
+    beforeSubmitPrompt: [{ command: bridgeCmd('cursor', 'user-prompt-submit'), timeout: 15 }],
+    preToolUse: [
+      {
+        command: bridgeCmd('cursor', 'pre-tool-use'),
+        matcher: CURSOR_EDIT_MATCHER,
+        timeout: 10,
+      },
+    ],
+    postToolUse: [
+      {
+        command: bridgeCmd('cursor', 'post-tool-use'),
+        matcher: CURSOR_EDIT_MATCHER,
+        timeout: 10,
+      },
+    ],
+    afterFileEdit: [{ command: bridgeCmd('cursor', 'post-tool-use'), timeout: 10 }],
+    preCompact: [{ command: bridgeCmd('cursor', 'pre-compact'), timeout: 10 }],
+    sessionEnd: [{ command: bridgeCmd('cursor', 'stop-validator'), timeout: 15 }],
+  };
+}
+
+/**
+ * Merge SVS bridge hooks into `.cursor/hooks.json` without wiping unrelated user hooks.
+ */
+export function buildCursorHooksJson(existingRaw?: string | null): string {
+  let existingHooks: Record<string, unknown[]> = {};
+  if (existingRaw) {
+    try {
+      const parsed = JSON.parse(existingRaw) as { hooks?: Record<string, unknown[]> };
+      if (parsed?.hooks && typeof parsed.hooks === 'object' && !Array.isArray(parsed.hooks)) {
+        existingHooks = { ...parsed.hooks };
+      }
+    } catch {
+      /* ignore corrupt existing file */
+    }
+  }
+
+  const svsEntries = cursorSvsHookEntries();
+  const mergedHooks: Record<string, unknown[]> = {};
+
+  for (const [ev, list] of Object.entries(existingHooks)) {
+    if (!Array.isArray(list)) continue;
+    const kept = list.filter((item) => {
+      const cmd = (item as { command?: unknown })?.command;
+      return !(typeof cmd === 'string' && cmd.includes('svs-bridge.mjs'));
+    });
+    if (kept.length > 0) mergedHooks[ev] = kept;
+  }
+
+  for (const [ev, entries] of Object.entries(svsEntries)) {
+    mergedHooks[ev] = [...(mergedHooks[ev] || []), ...entries];
+  }
+
+  return (
+    JSON.stringify(
+      {
+        version: 1,
+        _svs: { version: HOOKS_EXPORT_VERSION },
+        hooks: mergedHooks,
+      },
+      null,
+      2
+    ) + '\n'
+  );
+}
+
 export function hooksExportNeedsUpdate(projectDir: string): {
   kimiMissing: boolean;
   grokMissing: boolean;
+  codexMissing: boolean;
+  cursorMissing: boolean;
   outdated: boolean;
 } {
   const localPath = join(projectDir, '.kimi-code', 'local.toml');
@@ -167,6 +295,28 @@ export function hooksExportNeedsUpdate(projectDir: string): {
     }
   }
 
+  const codexPath = join(projectDir, CODEX_HOOKS_REL);
+  const codexMissing = !existsSync(codexPath);
+  if (!codexMissing) {
+    try {
+      const j = JSON.parse(readFileSync(codexPath, 'utf8'));
+      if (j?._svs?.version !== HOOKS_EXPORT_VERSION) outdated = true;
+    } catch {
+      outdated = true;
+    }
+  }
+
+  const cursorPath = join(projectDir, CURSOR_HOOKS_REL);
+  const cursorMissing = !existsSync(cursorPath);
+  if (!cursorMissing) {
+    try {
+      const j = JSON.parse(readFileSync(cursorPath, 'utf8'));
+      if (j?._svs?.version !== HOOKS_EXPORT_VERSION) outdated = true;
+    } catch {
+      outdated = true;
+    }
+  }
+
   // Illegal project [compat.claude] — strip on next export
   const grokConfig = join(projectDir, '.grok', 'config.toml');
   if (existsSync(grokConfig) && GROK_COMPAT_BLOCK_RE.test(readFileSync(grokConfig, 'utf8'))) {
@@ -175,10 +325,16 @@ export function hooksExportNeedsUpdate(projectDir: string): {
 
   const bridge = join(projectDir, '.claude', 'hooks', 'svs-bridge.mjs');
   if (!existsSync(bridge)) {
-    return { kimiMissing: true, grokMissing: true, outdated: true };
+    return {
+      kimiMissing: true,
+      grokMissing: true,
+      codexMissing: true,
+      cursorMissing: true,
+      outdated: true,
+    };
   }
 
-  return { kimiMissing, grokMissing, outdated };
+  return { kimiMissing, grokMissing, codexMissing, cursorMissing, outdated };
 }
 
 function upsertTomlBlock(
@@ -297,15 +453,54 @@ export function exportGrokHooks(projectDir: string, opts: { force?: boolean } = 
   return { hooksWritten, compatUpdated };
 }
 
+export function exportCodexHooks(projectDir: string, opts: { force?: boolean } = {}): boolean {
+  const hooksPath = join(projectDir, CODEX_HOOKS_REL);
+  const needs =
+    opts.force ||
+    !existsSync(hooksPath) ||
+    (() => {
+      try {
+        return JSON.parse(readFileSync(hooksPath, 'utf8'))?._svs?.version !== HOOKS_EXPORT_VERSION;
+      } catch {
+        return true;
+      }
+    })();
+  if (!needs) return false;
+  mkdirSync(dirname(hooksPath), { recursive: true });
+  writeFileSync(hooksPath, codexHooksJson());
+  return true;
+}
+
+export function exportCursorHooks(projectDir: string, opts: { force?: boolean } = {}): boolean {
+  const hooksPath = join(projectDir, CURSOR_HOOKS_REL);
+  const existingRaw = existsSync(hooksPath) ? readFileSync(hooksPath, 'utf8') : null;
+  const needs =
+    opts.force ||
+    !existingRaw ||
+    (() => {
+      try {
+        return JSON.parse(existingRaw)?._svs?.version !== HOOKS_EXPORT_VERSION;
+      } catch {
+        return true;
+      }
+    })();
+  if (!needs) return false;
+  mkdirSync(dirname(hooksPath), { recursive: true });
+  writeFileSync(hooksPath, buildCursorHooksJson(existingRaw));
+  return true;
+}
+
 export function exportHooksToTargets(
   projectDir: string,
-  opts: { force?: boolean; targets?: Array<'kimi' | 'grok'> } = {}
+  opts: { force?: boolean; targets?: Array<'kimi' | 'grok' | 'codex' | 'cursor'> } = {}
 ): HooksExportResult {
-  const targets = opts.targets ?? ['kimi', 'grok'];
+  const targets = opts.targets ?? ['kimi', 'grok', 'codex', 'cursor'];
   let kimiLocalUpdated = false;
   let kimiUserUpdated = false;
   let grokHooksWritten = false;
   let grokCompatUpdated = false;
+  let codexHooksWritten = false;
+  let cursorHooksWritten = false;
 
   if (targets.includes('kimi')) {
     kimiLocalUpdated = exportKimiHooksLocal(projectDir, { force: opts.force });
@@ -316,13 +511,27 @@ export function exportHooksToTargets(
     grokHooksWritten = g.hooksWritten;
     grokCompatUpdated = g.compatUpdated;
   }
+  if (targets.includes('codex')) {
+    codexHooksWritten = exportCodexHooks(projectDir, { force: opts.force });
+  }
+  if (targets.includes('cursor')) {
+    cursorHooksWritten = exportCursorHooks(projectDir, { force: opts.force });
+  }
 
-  const any = kimiLocalUpdated || kimiUserUpdated || grokHooksWritten || grokCompatUpdated;
+  const any =
+    kimiLocalUpdated ||
+    kimiUserUpdated ||
+    grokHooksWritten ||
+    grokCompatUpdated ||
+    codexHooksWritten ||
+    cursorHooksWritten;
   return {
     kimiLocalUpdated,
     kimiUserUpdated,
     grokHooksWritten,
     grokCompatUpdated,
+    codexHooksWritten,
+    cursorHooksWritten,
     version: HOOKS_EXPORT_VERSION,
     skippedReason: any ? undefined : 'Hooks export current',
   };

@@ -31,14 +31,14 @@ concurrency:
 
 permissions:
   contents: write   # create tags + releases
-  # id-token: write — re-enable when the repo goes public (npm provenance requires it)
+  id-token: write   # npm provenance attestation (public repo)
 
 jobs:
   release-and-publish:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 2
 
@@ -99,9 +99,9 @@ jobs:
 
       - name: Setup Node + install
         if: steps.gate.outputs.proceed == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install, build & test
@@ -129,6 +129,6 @@ jobs:
 
       - name: Publish to npm
         if: steps.gate.outputs.proceed == 'true'
-        run: npm publish --access public
+        run: npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

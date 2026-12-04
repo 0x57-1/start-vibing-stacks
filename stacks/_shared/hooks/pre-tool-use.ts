@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// @sv-version: 2.0.0
+// @sv-version: 2.1.0
 /**
- * PreToolUse Hook — Multi-Instance Coordination (Claude / Grok / Kimi)
+ * PreToolUse Hook — Multi-Instance Coordination (Claude / Grok / Kimi / Codex / Cursor)
  *
  * Wired with edit-class matchers across Claude, Grok Build 1.0, and Kimi Code.
  * Combines explicit per-file leases (`.claude/state/locks/`) with the append-only
@@ -20,7 +20,8 @@
  * and fix for selfClaimed blind spot when a peer edited more recently.
  */
 
-import { pathToFileURL } from 'url';
+import { realpathSync } from 'fs';
+import { fileURLToPath, pathToFileURL } from 'url';
 import {
   ACTIVE_MS,
   COLLISION_WINDOW_MS,
@@ -148,7 +149,7 @@ export function evaluateCollision(input: EvaluateInput): CollisionVerdict {
 
   if (blockers.length > 0) {
     const reason =
-      `BLOCKED by multi-instance coordination — another active session (Claude/Grok/Kimi) is editing the same file.\n` +
+      `BLOCKED by multi-instance coordination — another active session (Claude/Grok/Kimi/Codex/Cursor) is editing the same file.\n` +
       `Active collision(s):\n${blockers.join('\n')}\n\n` +
       `Recommended actions:\n` +
       `  1. Inspect peers & leases: \`npx tsx .claude/hooks/peers.ts locks\`\n` +
@@ -235,7 +236,14 @@ async function main(): Promise<void> {
   console.log(JSON.stringify({ continue: true }));
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+})();
 if (isMain) {
   main().catch(() => {
     console.log(JSON.stringify({ continue: true }));

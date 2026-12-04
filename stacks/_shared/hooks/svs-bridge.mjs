@@ -1,26 +1,24 @@
 #!/usr/bin/env node
-// @sv-version: 1.6.0
+// @sv-version: 2.0.0
 /**
- * SVS hook bridge — normalize Kimi/Grok stdin → Claude hook shape, translate stdout.
+ * SVS hook bridge — normalize Kimi / Grok / Codex CLI / Cursor stdin → Claude hook shape,
+ * and translate stdout/exit-code back into each harness's native protocol.
  *
  * Usage (cwd = project root):
- *   node .claude/hooks/svs-bridge.mjs <kimi|grok> <hook-base>
+ *   node .claude/hooks/svs-bridge.mjs <kimi|grok|codex|cursor> <hook-base>
  *
  * hook-base: session-start | user-prompt-submit | pre-tool-use | plan-gate |
- *            post-tool-use | stop-validator | pre-compact | grok-spawn-pin
+ *            post-tool-use | stop-validator | pre-compact | post-compact | grok-spawn-pin
  *
- * Sets SVS_TARGET=kimi|grok so SessionStart writes `.claude/state/sessions/<id>.json`
- * with target tag; SessionEnd archives to `_archive/` (same bus as Claude).
+ * Sets SVS_TARGET=kimi|grok|codex|cursor so SessionStart writes
+ * `.claude/state/sessions/<id>.json` with target tag; SessionEnd archives to `_archive/`
+ * (same coordination bus as Claude).
  * Fail-open: any bridge/hook crash exits 0 (allow).
  *
- * v1.3.0 — Stop/SubagentStop native emit:
- *   Grok: {"decision":"block","reason"} | allow = exit 0 empty (docs § Stop Decision Control)
- *   Kimi: exit 2 + stderr + hookSpecificOutput.deny (docs: Stop block → model continues)
- *
- * v1.4.0 — Grok Build 1.0.0: longer Stop spawn timeout; pass reason through payload
- * (observe-only channel_closed|shutdown handled in stop-validator).
+ * v2.0.0 — Add native Codex CLI (`.codex/hooks.json`) and Cursor (`.cursor/hooks.json`)
+ *          protocol translation (camelCase events, conversation_id, afterFileEdit,
+ *          apply_patch, permission: allow|deny, additional_context, Codex Stop rules).
  * v1.5.0 — PreToolUse: pass hookSpecificOutput.updatedInput (grok-spawn-pin).
- *          Previously Grok PreToolUse always emitted {decision:allow} and dropped rewrites.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -40,10 +38,17 @@ const TOOL_ALIASES = {
   search_replace: 'Edit',
   strreplace: 'Edit',
   strreplacefile: 'Edit',
+  edit_file: 'Edit',
+  editfile: 'Edit',
+  create_file: 'Write',
   write_file: 'Write',
   writefile: 'Write',
   write: 'Write',
   edit: 'Edit',
+  delete: 'Delete',
+  deletefile: 'Delete',
+  apply_patch: 'apply_patch',
+  applypatch: 'apply_patch',
   multiedit: 'MultiEdit',
   multi_edit: 'MultiEdit',
   notebookedit: 'NotebookEdit',
@@ -52,18 +57,32 @@ const TOOL_ALIASES = {
 
 const EVENT_ALIASES = {
   pre_tool_use: 'PreToolUse',
+  pretooluse: 'PreToolUse',
   post_tool_use: 'PostToolUse',
+  posttooluse: 'PostToolUse',
+  afterfileedit: 'PostToolUse',
+  after_file_edit: 'PostToolUse',
   post_tool_use_failure: 'PostToolUseFailure',
+  posttoolusefailure: 'PostToolUseFailure',
   user_prompt_submit: 'UserPromptSubmit',
+  userpromptsubmit: 'UserPromptSubmit',
+  beforesubmitprompt: 'UserPromptSubmit',
+  before_submit_prompt: 'UserPromptSubmit',
   session_start: 'SessionStart',
+  sessionstart: 'SessionStart',
   session_end: 'SessionEnd',
+  sessionend: 'SessionEnd',
   stop: 'Stop',
   stop_failure: 'StopFailure',
   notification: 'Notification',
   subagent_start: 'SubagentStart',
+  subagentstart: 'SubagentStart',
   subagent_stop: 'SubagentStop',
+  subagentstop: 'SubagentStop',
   pre_compact: 'PreCompact',
+  precompact: 'PreCompact',
   post_compact: 'PostCompact',
+  postcompact: 'PostCompact',
 };
 
 function readStdin() {
@@ -130,6 +149,8 @@ function pickSessionId(raw) {
   return (
     raw.session_id ||
     raw.sessionId ||
+    raw.conversation_id ||
+    raw.conversationId ||
     raw.id ||
     (raw.session && (raw.session.id || raw.session.sessionId || raw.session.session_id)) ||
     ''
@@ -137,11 +158,28 @@ function pickSessionId(raw) {
 }
 
 function toClaudePayload(raw, forcedEvent) {
-  const toolName = normalizeToolName(raw.tool_name || raw.toolName || '');
-  const event =
-    normalizeEventName(raw.hook_event_name || raw.hookEventName || '') || forcedEvent || '';
-  const cwd = raw.cwd || raw.workspaceRoot || raw.workspace_root || process.cwd();
+  const rawEvent = String(raw.hook_event_name || raw.hookEventName || '');
+  const isCursorAfterEdit = /^afterfileedit$/i.test(rawEvent);
+  const rawToolName = raw.tool_name || raw.toolName || (isCursorAfterEdit ? 'Edit' : '');
+  const toolName = normalizeToolName(rawToolName);
+  const event = normalizeEventName(rawEvent) || forcedEvent || '';
+  const workspaceRoot =
+    Array.isArray(raw.workspace_roots) && typeof raw.workspace_roots[0] === 'string'
+      ? raw.workspace_roots[0]
+      : '';
+  const cwd =
+    raw.cwd ||
+    raw.workspaceRoot ||
+    raw.workspace_root ||
+    workspaceRoot ||
+    process.env.CURSOR_PROJECT_DIR ||
+    process.cwd();
   const sessionId = pickSessionId(raw);
+  const baseToolInput =
+    raw.tool_input ||
+    raw.toolInput ||
+    (raw.file_path ? { file_path: raw.file_path } : {});
+  const normInput = normalizeToolInput(baseToolInput);
   return {
     ...raw,
     session_id: sessionId,
@@ -151,12 +189,14 @@ function toClaudePayload(raw, forcedEvent) {
     hookEventName: event,
     tool_name: toolName,
     toolName,
-    tool_input: normalizeToolInput(raw.tool_input || raw.toolInput || {}),
-    toolInput: normalizeToolInput(raw.tool_input || raw.toolInput || {}),
+    tool_input: normInput,
+    toolInput: normInput,
     transcript_path: raw.transcript_path || raw.transcriptPath,
     prompt: raw.prompt || raw.user_prompt || raw.userPrompt,
-    stop_hook_active: raw.stop_hook_active ?? raw.stopHookActive,
-    stopHookActive: raw.stop_hook_active ?? raw.stopHookActive,
+    stop_hook_active:
+      raw.stop_hook_active ?? raw.stopHookActive ?? (typeof raw.loop_count === 'number' && raw.loop_count > 0),
+    stopHookActive:
+      raw.stop_hook_active ?? raw.stopHookActive ?? (typeof raw.loop_count === 'number' && raw.loop_count > 0),
     // Keep Grok Stop `reason` (end_turn | channel_closed | shutdown) distinct from SessionStart source.
     reason: raw.reason,
     source: raw.source || raw.trigger,
@@ -293,6 +333,134 @@ function emitForTarget(target, result, eventName) {
     process.exit(0);
   }
 
+  if (target === 'cursor') {
+    if (event === 'PreToolUse') {
+      if (isBlock(result)) {
+        const reason = blockReason(result);
+        process.stdout.write(
+          JSON.stringify({
+            permission: 'deny',
+            user_message: reason,
+            agent_message: reason,
+          }) + '\n'
+        );
+        process.exit(2);
+      }
+      const updated = result?.hookSpecificOutput?.updatedInput;
+      if (updated && typeof updated === 'object' && !Array.isArray(updated)) {
+        process.stdout.write(
+          JSON.stringify({ permission: 'allow', updated_input: updated }) + '\n'
+        );
+        process.exit(0);
+      }
+      process.stdout.write(JSON.stringify({ permission: 'allow' }) + '\n');
+      process.exit(0);
+    }
+
+    if (event === 'SessionStart') {
+      const ctx = contextText(result);
+      process.stdout.write(
+        JSON.stringify(ctx ? { additional_context: ctx } : {}) + '\n'
+      );
+      process.exit(0);
+    }
+
+    if (event === 'PostToolUse') {
+      const ctx = contextText(result);
+      process.stdout.write(
+        JSON.stringify(ctx ? { additional_context: ctx } : {}) + '\n'
+      );
+      process.exit(0);
+    }
+
+    if (event === 'UserPromptSubmit') {
+      if (isBlock(result)) {
+        process.stdout.write(
+          JSON.stringify({ continue: false, user_message: blockReason(result) }) + '\n'
+        );
+        process.exit(2);
+      }
+      // Cursor beforeSubmitPrompt only supports { continue, user_message }; never block normal prompts.
+      process.stdout.write(JSON.stringify({ continue: true }) + '\n');
+      process.exit(0);
+    }
+
+    if (event === 'PreCompact') {
+      const ctx = contextText(result);
+      process.stdout.write(JSON.stringify(ctx ? { user_message: ctx } : {}) + '\n');
+      process.exit(0);
+    }
+
+    // Stop / SessionEnd: Cursor IDE sessions are interactive across many turns — observe only.
+    process.stdout.write('{}\n');
+    process.exit(0);
+  }
+
+  if (target === 'codex') {
+    if (event === 'PreToolUse') {
+      if (isBlock(result)) {
+        const reason = blockReason(result);
+        process.stdout.write(
+          JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: 'PreToolUse',
+              permissionDecision: 'deny',
+              permissionDecisionReason: reason,
+            },
+          }) + '\n'
+        );
+        process.exit(2);
+      }
+      const ctx = contextText(result);
+      if (ctx) {
+        process.stdout.write(
+          JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: 'PreToolUse',
+              additionalContext: ctx,
+            },
+          }) + '\n'
+        );
+      }
+      process.exit(0);
+    }
+
+    if (event === 'Stop' || event === 'SubagentStop') {
+      if (isBlock(result)) {
+        process.stdout.write(
+          JSON.stringify({ decision: 'block', reason: blockReason(result) }) + '\n'
+        );
+        process.exit(0);
+      }
+      // Codex docs: do NOT emit legacy decision:"approve" or continue:false (unsupported).
+      process.exit(0);
+    }
+
+    if (event === 'SessionStart' || event === 'UserPromptSubmit' || event === 'PostToolUse') {
+      if (event === 'UserPromptSubmit' && isBlock(result)) {
+        process.stdout.write(
+          JSON.stringify({ decision: 'block', reason: blockReason(result) }) + '\n'
+        );
+        process.exit(0);
+      }
+      const ctx = contextText(result);
+      if (ctx) {
+        process.stdout.write(
+          JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: event,
+              additionalContext: ctx,
+            },
+          }) + '\n'
+        );
+      }
+      process.exit(0);
+    }
+
+    // PreCompact / PostCompact / SessionEnd — silent exit 0
+    process.exit(0);
+  }
+
   // kimi — PreToolUse / Stop / UserPromptSubmit are blockable (exit 2 + stderr)
   if (event === 'PreToolUse' || event === 'Stop' || event === 'UserPromptSubmit') {
     if (isBlock(result)) {
@@ -331,14 +499,17 @@ function emitForTarget(target, result, eventName) {
 async function main() {
   const target = (process.argv[2] || '').toLowerCase();
   const hookBase = process.argv[3] || '';
-  if (!['kimi', 'grok'].includes(target) || !hookBase) {
-    process.stderr.write('Usage: svs-bridge.mjs <kimi|grok> <hook-base>\n');
+  if (!['kimi', 'grok', 'codex', 'cursor'].includes(target) || !hookBase) {
+    process.stderr.write('Usage: svs-bridge.mjs <kimi|grok|codex|cursor> <hook-base>\n');
     process.exit(0);
   }
 
   // Prefer workspace from stdin after parse — set below once raw is known.
   let projectDir =
-    process.env.CLAUDE_PROJECT_DIR || process.env.GROK_WORKSPACE_ROOT || process.cwd();
+    process.env.CLAUDE_PROJECT_DIR ||
+    process.env.CURSOR_PROJECT_DIR ||
+    process.env.GROK_WORKSPACE_ROOT ||
+    process.cwd();
   process.env.CLAUDE_PROJECT_DIR = projectDir;
 
   const hookPath = join(__dirname, `${hookBase}.ts`);
@@ -346,6 +517,8 @@ async function main() {
     // Fail-open if project missing this hook
     if (target === 'grok' && /pre-tool-use/i.test(hookBase)) {
       process.stdout.write(JSON.stringify({ decision: 'allow' }) + '\n');
+    } else if (target === 'cursor' && /pre-tool-use/i.test(hookBase)) {
+      process.stdout.write(JSON.stringify({ permission: 'allow' }) + '\n');
     }
     process.exit(0);
   }
@@ -406,6 +579,8 @@ async function main() {
     // Fail-open
     if (target === 'grok' && payload.hook_event_name === 'PreToolUse') {
       process.stdout.write(JSON.stringify({ decision: 'allow' }) + '\n');
+    } else if (target === 'cursor' && payload.hook_event_name === 'PreToolUse') {
+      process.stdout.write(JSON.stringify({ permission: 'allow' }) + '\n');
     }
     process.exit(0);
   }

@@ -49,7 +49,12 @@ export {
   MCP_EXPORT_VERSION,
   GROK_RULES_VERSION,
   toKimiMcpJson,
+  toCursorMcpJson,
+  toCursorServerEntry,
+  normalizeCursorInterpolation,
   toGrokMcpTomlFragment,
+  toCodexMcpTomlFragment,
+  writeCodexProjectMcpConfig,
 } from './mcp-export.js';
 export type { McpExportResult, ExportMcpOptions, ClaudeMcpServers } from './mcp-export.js';
 export {
@@ -59,6 +64,14 @@ export {
   CURSOR_RULES_REL,
 } from './cursor-rules.js';
 export type { CursorRulesResult } from './cursor-rules.js';
+export {
+  exportAgentsSkills,
+  agentsSkillsNeedsUpdate,
+  AGENTS_SKILLS_VERSION,
+  AGENTS_SKILLS_DIR_REL,
+  AGENTS_SKILLS_NATIVE_REL,
+} from './agents-skills.js';
+export type { AgentsSkillsResult } from './agents-skills.js';
 export {
   exportKimiLocal,
   ensureKimiLocalGitignore,
@@ -83,8 +96,13 @@ export {
   exportKimiHooksLocal,
   exportKimiHooksUser,
   exportGrokHooks,
+  exportCodexHooks,
+  exportCursorHooks,
+  buildCursorHooksJson,
   HOOKS_EXPORT_VERSION,
   GROK_HOOKS_REL,
+  CODEX_HOOKS_REL,
+  CURSOR_HOOKS_REL,
 } from './hooks-export.js';
 export type { HooksExportResult } from './hooks-export.js';
 export {

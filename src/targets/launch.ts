@@ -107,7 +107,9 @@ export function launchTarget(
   const args = resumeId
     ? id === 'kimi'
       ? ['--session', resumeId, ...spec.args]
-      : ['--resume', resumeId, ...spec.args]
+      : id === 'codex'
+        ? ['resume', resumeId, ...spec.args]
+        : ['--resume', resumeId, ...spec.args]
     : spec.args;
   try {
     execFileSync(spec.bin, args, {

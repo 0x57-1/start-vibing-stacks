@@ -13,9 +13,16 @@ import {
 } from './manifest.js';
 import { bundledAgentsMdVersion, readClaudeRecentChangesHash } from './agents-md.js';
 import { cursorRulesNeedsUpdate, CURSOR_RULES_REL } from './cursor-rules.js';
+import { agentsSkillsNeedsUpdate, AGENTS_SKILLS_NATIVE_REL } from './agents-skills.js';
 import { kimiLocalNeedsUpdate, KIMI_LOCAL_REL } from './kimi-local.js';
 import { grokSkillsNeedsUpdate, GROK_NATIVE_SKILL_REL } from './grok-skills.js';
-import { hooksExportNeedsUpdate, GROK_HOOKS_REL, HOOKS_EXPORT_VERSION } from './hooks-export.js';
+import {
+  hooksExportNeedsUpdate,
+  GROK_HOOKS_REL,
+  CODEX_HOOKS_REL,
+  CURSOR_HOOKS_REL,
+  HOOKS_EXPORT_VERSION,
+} from './hooks-export.js';
 import { grokUserConfigNeedsUpdate, GROK_USER_CONFIG_VERSION } from './grok-user-config.js';
 import { grokAgentsNeedsUpdate, GROK_AGENTS_REL, GROK_AGENTS_VERSION } from './grok-agents.js';
 import { isBinaryOnPath } from './launch.js';
@@ -48,6 +55,7 @@ export function collectTargetsStatus(projectDir: string): TargetStatusLine[] {
   const mcpBits = [
     existsSync(join(projectDir, '.kimi-code', 'mcp.json')) && 'kimi',
     existsSync(join(projectDir, '.grok', 'config.toml')) && 'grok',
+    existsSync(join(projectDir, '.codex', 'config.toml')) && 'codex',
     existsSync(join(projectDir, '.cursor', 'mcp.json')) && 'cursor',
   ].filter(Boolean);
   lines.push({
@@ -71,6 +79,19 @@ export function collectTargetsStatus(projectDir: string): TargetStatusLine[] {
       : cursor.outdated
         ? `outdated (${cursor.installedVersion})`
         : `ok (svs-version ${cursor.installedVersion})`,
+  });
+
+  const agSk = agentsSkillsNeedsUpdate(projectDir);
+  lines.push({
+    id: '.agents/skills (Codex/Cursor)',
+    ok: !agSk.nativeMissing && !agSk.outdated,
+    detail: agSk.nativeMissing
+      ? `missing (${AGENTS_SKILLS_NATIVE_REL})`
+      : agSk.outdated
+        ? agSk.curatedMissing > 0
+          ? `outdated (+${agSk.curatedMissing} curated pending)`
+          : 'outdated'
+        : `ok (curated+svs; export ${manifest?.agentsSkills?.version ?? '–'})`,
   });
 
   const kimi = kimiLocalNeedsUpdate(projectDir);
@@ -104,15 +125,21 @@ export function collectTargetsStatus(projectDir: string): TargetStatusLine[] {
   const hooks = hooksExportNeedsUpdate(projectDir);
   const bridgeOk = existsSync(join(projectDir, '.claude', 'hooks', 'svs-bridge.mjs'));
   lines.push({
-    id: 'Kimi/Grok hooks',
-    ok: bridgeOk && !hooks.kimiMissing && !hooks.grokMissing && !hooks.outdated,
+    id: 'Cross-CLI hooks',
+    ok:
+      bridgeOk &&
+      !hooks.kimiMissing &&
+      !hooks.grokMissing &&
+      !hooks.codexMissing &&
+      !hooks.cursorMissing &&
+      !hooks.outdated,
     detail: !bridgeOk
       ? 'svs-bridge.mjs missing (migrate hooks)'
-      : hooks.kimiMissing || hooks.grokMissing
-        ? `pending (kimi=${hooks.kimiMissing ? 'miss' : 'ok'}, grok=${hooks.grokMissing ? 'miss' : 'ok'})`
+      : hooks.kimiMissing || hooks.grokMissing || hooks.codexMissing || hooks.cursorMissing
+        ? `pending (kimi=${hooks.kimiMissing ? 'miss' : 'ok'}, grok=${hooks.grokMissing ? 'miss' : 'ok'}, codex=${hooks.codexMissing ? 'miss' : 'ok'}, cursor=${hooks.cursorMissing ? 'miss' : 'ok'})`
         : hooks.outdated
           ? `outdated → ${HOOKS_EXPORT_VERSION}`
-          : `ok (${GROK_HOOKS_REL}; export ${manifest?.hooksExport?.version ?? HOOKS_EXPORT_VERSION})`,
+          : `ok (${GROK_HOOKS_REL}, ${CODEX_HOOKS_REL}, ${CURSOR_HOOKS_REL}; export ${manifest?.hooksExport?.version ?? HOOKS_EXPORT_VERSION})`,
   });
 
   const userCompatStale = grokUserConfigNeedsUpdate();
@@ -204,6 +231,8 @@ export function countPendingTargetUpdates(projectDir: string): number {
   if (agents.missing || agents.outdated || recentChangesDrifted(projectDir)) n++;
   const cursor = cursorRulesNeedsUpdate(projectDir);
   if (cursor.missing || cursor.outdated) n++;
+  const agSk = agentsSkillsNeedsUpdate(projectDir);
+  if (agSk.nativeMissing || agSk.outdated || agSk.curatedMissing > 0) n++;
   const kimi = kimiLocalNeedsUpdate(projectDir);
   if (kimi.localMissing || kimi.blockMissing || kimi.exampleMissing || kimi.skillsStale) n++;
   const grokSk = grokSkillsNeedsUpdate(projectDir);
@@ -211,7 +240,15 @@ export function countPendingTargetUpdates(projectDir: string): number {
     n++;
   }
   const hooks = hooksExportNeedsUpdate(projectDir);
-  if (hooks.kimiMissing || hooks.grokMissing || hooks.outdated) n++;
+  if (
+    hooks.kimiMissing ||
+    hooks.grokMissing ||
+    hooks.codexMissing ||
+    hooks.cursorMissing ||
+    hooks.outdated
+  ) {
+    n++;
+  }
   const mcp = mcpExportNeedsUpdate(projectDir);
   if (mcp.missing || mcp.outdated) n++;
   const pkg = packageManifestNeedsUpdate(projectDir);

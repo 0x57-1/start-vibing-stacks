@@ -1,6 +1,6 @@
 /**
  * Export Claude MCP config → Kimi (.kimi-code/mcp.json), Grok (.grok/config.toml),
- * and Cursor (.cursor/mcp.json) for multi-target parity.
+ * Codex CLI (.codex/config.toml), and Cursor (.cursor/mcp.json) for multi-target parity.
  *
  * Sources (merged; later wins on same server id):
  *   1. ~/.claude.json#mcpServers (+ projects[<abs>]#mcpServers)
@@ -15,7 +15,7 @@ import { homedir } from 'os';
 import { dirname, join, resolve } from 'path';
 
 /** Bump when export shape / source merge changes (manifest freshness). */
-export const MCP_EXPORT_VERSION = '1.5.0';
+export const MCP_EXPORT_VERSION = '2.0.0';
 export const GROK_RULES_VERSION = '1.4.0';
 
 export type ClaudeMcpServers = Record<string, Record<string, unknown>>;
@@ -23,6 +23,7 @@ export type ClaudeMcpServers = Record<string, Record<string, unknown>>;
 export interface McpExportResult {
   kimiWritten: boolean;
   grokWritten: boolean;
+  codexWritten: boolean;
   cursorWritten: boolean;
   grokRulesWritten: boolean;
   serverCount: number;
@@ -194,18 +195,156 @@ export function toKimiServerEntry(cfg: Record<string, unknown>): Record<string, 
   return { ...cfg };
 }
 
-export function toKimiMcpJson(servers: ClaudeMcpServers): string {
-  const mcpServers: Record<string, Record<string, unknown>> = {};
+const CURSOR_BUILTIN_VARS = new Set([
+  'workspaceFolder',
+  'workspaceFolderBasename',
+  'userHome',
+  'pathSeparator',
+  '/',
+]);
+
+/**
+ * Translate Claude Code / shell interpolation syntax into Cursor's native mcp.json syntax:
+ *   - `$CLAUDE_PROJECT_DIR` / `${CLAUDE_PROJECT_DIR}` → `${workspaceFolder}`
+ *   - `$HOME` / `${HOME}` → `${userHome}`
+ *   - `${VAR}` / `${VAR:-default}` → `${env:VAR}` (leaving `${env:*}` and Cursor built-ins intact)
+ */
+export function normalizeCursorInterpolation(value: string): string {
+  let out = value
+    .replace(/\$\{CLAUDE_PROJECT_DIR\}/g, '${workspaceFolder}')
+    .replace(/\$CLAUDE_PROJECT_DIR\b/g, '${workspaceFolder}')
+    .replace(/\$\{HOME\}/g, '${userHome}')
+    .replace(/\$HOME\b/g, '${userHome}');
+
+  out = out.replace(/\$\{([^}]+)\}/g, (full, expr: string) => {
+    if (expr.startsWith('env:') || CURSOR_BUILTIN_VARS.has(expr)) return full;
+    const varName = expr.split(/[:-]/)[0]?.trim() || '';
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(varName)) {
+      return `\${env:${varName}}`;
+    }
+    return full;
+  });
+  return out;
+}
+
+/**
+ * Normalize one Claude MCP server entry to Cursor's strict `.cursor/mcp.json` schema:
+ *   - STDIO: `{ type: "stdio", command, args?, env?, envFile? }` (ensures `npx -y`, string-only env)
+ *   - Remote HTTP/SSE: `{ url, headers?, auth? }` (NO `type`, NO `command`, NO `envFile`)
+ *   - Drops disabled entries and unconfigured MySQL servers that hang Cursor's MCP panel.
+ */
+export function toCursorServerEntry(
+  name: string,
+  cfg: Record<string, unknown>
+): Record<string, unknown> | null {
+  if (cfg.disabled === true || cfg.enabled === false) return null;
+  if (isMysqlMissingEnv(name, cfg)) return null;
+
+  if (typeof cfg.command === 'string' && cfg.command.trim()) {
+    const command = normalizeCursorInterpolation(cfg.command.trim());
+    const out: Record<string, unknown> = {
+      type: 'stdio',
+      command,
+    };
+
+    if (Array.isArray(cfg.args)) {
+      const args = cfg.args.map((a) => normalizeCursorInterpolation(String(a)));
+      // Prevent interactive `Ok to proceed? (y)` stdio hang when Cursor launches npx servers.
+      const isNpx = command === 'npx' || command.endsWith('/npx') || command.endsWith('\\npx.cmd');
+      if (isNpx && !args.some((a) => a === '-y' || a === '--yes')) {
+        args.unshift('-y');
+      }
+      out.args = args;
+    }
+
+    if (cfg.env && typeof cfg.env === 'object' && !Array.isArray(cfg.env)) {
+      const env: Record<string, string> = {};
+      for (const [k, v] of Object.entries(cfg.env as Record<string, unknown>)) {
+        if (v === undefined || v === null) continue;
+        const s = normalizeCursorInterpolation(String(v));
+        env[k] = s;
+      }
+      if (Object.keys(env).length > 0) out.env = env;
+    }
+
+    if (typeof cfg.envFile === 'string' && cfg.envFile.trim()) {
+      out.envFile = normalizeCursorInterpolation(cfg.envFile.trim());
+    }
+
+    return out;
+  }
+
+  if (typeof cfg.url === 'string' && cfg.url.trim()) {
+    // Cursor remote entries MUST omit `type`, `command`, and `envFile`.
+    const out: Record<string, unknown> = {
+      url: normalizeCursorInterpolation(cfg.url.trim()),
+    };
+
+    if (cfg.headers && typeof cfg.headers === 'object' && !Array.isArray(cfg.headers)) {
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(cfg.headers as Record<string, unknown>)) {
+        if (v === undefined || v === null) continue;
+        headers[k] = normalizeCursorInterpolation(String(v));
+      }
+      if (Object.keys(headers).length > 0) out.headers = headers;
+    }
+
+    if (cfg.auth && typeof cfg.auth === 'object' && !Array.isArray(cfg.auth)) {
+      const a = cfg.auth as Record<string, unknown>;
+      const auth: Record<string, unknown> = {};
+      if (typeof a.CLIENT_ID === 'string') auth.CLIENT_ID = normalizeCursorInterpolation(a.CLIENT_ID);
+      if (typeof a.CLIENT_SECRET === 'string') {
+        auth.CLIENT_SECRET = normalizeCursorInterpolation(a.CLIENT_SECRET);
+      }
+      if (Array.isArray(a.scopes)) auth.scopes = a.scopes.map(String);
+      if (Object.keys(auth).length > 0) out.auth = auth;
+    }
+
+    return out;
+  }
+
+  return null;
+}
+
+function readExistingJsonServers(filePath: string): Record<string, Record<string, unknown>> {
+  if (!existsSync(filePath)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as {
+      mcpServers?: Record<string, Record<string, unknown>>;
+    };
+    if (parsed?.mcpServers && typeof parsed.mcpServers === 'object' && !Array.isArray(parsed.mcpServers)) {
+      return { ...parsed.mcpServers };
+    }
+  } catch {
+    /* ignore corrupt existing file */
+  }
+  return {};
+}
+
+export function toKimiMcpJson(
+  servers: ClaudeMcpServers,
+  existing: Record<string, Record<string, unknown>> = {}
+): string {
+  const mcpServers: Record<string, Record<string, unknown>> = { ...existing };
   for (const [name, cfg] of Object.entries(servers)) {
     mcpServers[name] = toKimiServerEntry(cfg);
   }
   return JSON.stringify({ mcpServers }, null, 2) + '\n';
 }
 
-export function toCursorMcpJson(servers: ClaudeMcpServers): string {
-  const mcpServers: Record<string, Record<string, unknown>> = {};
+export function toCursorMcpJson(
+  servers: ClaudeMcpServers,
+  existing: Record<string, Record<string, unknown>> = {}
+): string {
+  const mcpServers: Record<string, Record<string, unknown>> = { ...existing };
   for (const [name, cfg] of Object.entries(servers)) {
-    mcpServers[name] = { ...cfg };
+    const entry = toCursorServerEntry(name, cfg);
+    if (entry) {
+      mcpServers[name] = entry;
+    } else {
+      // If a previously-exported broken/disabled server existed under this id, drop it cleanly.
+      delete mcpServers[name];
+    }
   }
   return JSON.stringify({ mcpServers }, null, 2) + '\n';
 }
@@ -408,6 +547,127 @@ export function toGrokMcpTomlFragment(servers: ClaudeMcpServers): string {
   return lines.join('\n');
 }
 
+/**
+ * Build OpenAI Codex CLI project MCP TOML fragment (`.codex/config.toml`).
+ * Codex loads project `.codex/config.toml` when the repo is trusted.
+ * Uses `[mcp_servers.<name>]` with stdio (`command`/`args`/`env`/`cwd`) or
+ * streamable HTTP (`url`/`bearer_token_env_var`/`http_headers`).
+ */
+export function toCodexMcpTomlFragment(servers: ClaudeMcpServers): string {
+  const lines: string[] = [
+    '# SVS:MCP:START — generated by start-vibing-stacks; migrate --apply refreshes this block',
+    `# svs-version: ${MCP_EXPORT_VERSION}`,
+    '# Codex CLI reads .codex/config.toml when this project is trusted.',
+    '# OAuth HTTP MCPs + unconfigured mysql start disabled to avoid startup hangs.',
+  ];
+
+  for (const [name, cfg] of Object.entries(servers)) {
+    if (cfg.disabled === true || cfg.enabled === false) continue;
+    const key = sanitizeTomlKey(name);
+    const entry = toKimiServerEntry(cfg);
+
+    if (typeof entry.command === 'string') {
+      lines.push('');
+      lines.push(`[mcp_servers.${key}]`);
+      lines.push(`command = ${tomlString(entry.command)}`);
+      if (Array.isArray(entry.args)) {
+        const args = [...entry.args];
+        if (usesNpx(entry.command, args) && !args.some((a) => a === '-y' || a === '--yes')) {
+          args.unshift('-y');
+        }
+        lines.push(`args = ${tomlArray(args)}`);
+      }
+      if (entry.env && typeof entry.env === 'object' && Object.keys(entry.env as object).length > 0) {
+        const strEnv: Record<string, string> = {};
+        for (const [ek, ev] of Object.entries(entry.env as Record<string, unknown>)) {
+          if (ev === undefined || ev === null) continue;
+          strEnv[ek] = String(ev);
+        }
+        if (Object.keys(strEnv).length > 0) {
+          lines.push(`env = ${tomlInlineTable(strEnv)}`);
+        }
+      }
+      if (typeof entry.cwd === 'string') {
+        lines.push(`cwd = ${tomlString(entry.cwd)}`);
+      }
+      const timeout = usesNpx(entry.command, entry.args) ? 60 : 30;
+      lines.push(`startup_timeout_sec = ${timeout}`);
+      if (isMysqlMissingEnv(name, entry as Record<string, unknown>)) {
+        lines.push('enabled = false');
+        lines.push('# disabled: fill MYSQL_HOST/USER/DATABASE then set enabled = true');
+      } else {
+        lines.push('enabled = true');
+      }
+    } else if (typeof entry.url === 'string') {
+      lines.push('');
+      lines.push(`[mcp_servers.${key}]`);
+      lines.push(`url = ${tomlString(entry.url)}`);
+      if (entry.headers && typeof entry.headers === 'object') {
+        const restHeaders: Record<string, string> = {};
+        for (const [hk, hv] of Object.entries(entry.headers as Record<string, unknown>)) {
+          if (hv === undefined || hv === null) continue;
+          const val = String(hv);
+          const bearerMatch =
+            hk.toLowerCase() === 'authorization'
+              ? /^Bearer\s+\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}$/i.exec(val.trim())
+              : null;
+          if (bearerMatch?.[1]) {
+            lines.push(`bearer_token_env_var = ${tomlString(bearerMatch[1])}`);
+          } else {
+            restHeaders[hk] = val;
+          }
+        }
+        if (Object.keys(restHeaders).length > 0) {
+          lines.push(`http_headers = ${tomlInlineTable(restHeaders)}`);
+        }
+      }
+      if (isOauthLikelyUrl(entry.url)) {
+        lines.push('enabled = false');
+        lines.push('# disabled: authenticate OAuth MCP then set enabled = true');
+      } else {
+        lines.push('enabled = true');
+        lines.push('startup_timeout_sec = 30');
+      }
+    }
+  }
+
+  lines.push('');
+  lines.push('# SVS:MCP:END');
+  lines.push('');
+  return lines.join('\n');
+}
+
+/**
+ * Non-destructive merge of SVS MCP block into project `.codex/config.toml`.
+ * Preserves any user-authored Codex settings outside `# SVS:MCP:START` … `# SVS:MCP:END`.
+ */
+export function writeCodexProjectMcpConfig(projectDir: string, servers: ClaudeMcpServers): void {
+  const codexDir = join(projectDir, '.codex');
+  mkdirSync(codexDir, { recursive: true });
+  const configPath = join(codexDir, 'config.toml');
+  const fragment = toCodexMcpTomlFragment(servers);
+
+  if (existsSync(configPath)) {
+    const existing = readFileSync(configPath, 'utf8');
+    if (MCP_BLOCK_RE.test(existing)) {
+      writeFileSync(configPath, existing.replace(MCP_BLOCK_RE, fragment.trimEnd() + '\n'));
+      return;
+    }
+    writeFileSync(configPath, existing.replace(/\s*$/, '\n\n') + fragment);
+    return;
+  }
+
+  const body = [
+    '# Codex CLI project config (MCP block managed by start-vibing-stacks)',
+    '# Codex loads project .codex/ layers only after you trust this repository.',
+    '# Skills: auto-discovered from .agents/skills/ | Hooks: .codex/hooks.json',
+    '',
+    fragment.trimEnd(),
+    '',
+  ].join('\n');
+  writeFileSync(configPath, body);
+}
+
 const MCP_BLOCK_RE = /# SVS:MCP:START[\s\S]*?# SVS:MCP:END\n?/;
 const SKILLS_BLOCK_RE = /# SVS:SKILLS:START[\s\S]*?# SVS:SKILLS:END\n?/;
 const COMPAT_BLOCK_RE = /# SVS:COMPAT:START[\s\S]*?# SVS:COMPAT:END\n?/;
@@ -464,15 +724,16 @@ Project rules: root \`AGENTS.md\` + \`CLAUDE.md\`. Hard limits in AGENTS.md poli
 
 export interface ExportMcpOptions {
   /** Which side-cars to write (default: all) */
-  targets?: Array<'kimi' | 'grok' | 'cursor'>;
+  targets?: Array<'kimi' | 'grok' | 'codex' | 'cursor'>;
   force?: boolean;
   /** Override stack from `.claude/config/active-project.json` (php | nodejs | python | …) */
   stack?: string | null;
 }
 
 /**
- * Write Kimi / Grok / Cursor MCP artefacts from merged Claude MCP sources.
+ * Write Kimi / Grok / Codex / Cursor MCP artefacts from merged Claude MCP sources.
  * Filters Claude.ai connectors always; Vercel/Next DevTools only for nodejs.
+ * Preserves manually-added servers in `.cursor/mcp.json`, `.kimi-code/mcp.json`, and `.codex/config.toml`.
  */
 export function exportMcpToTargets(
   projectDir: string,
@@ -485,6 +746,7 @@ export function exportMcpToTargets(
     return {
       kimiWritten: false,
       grokWritten: false,
+      codexWritten: false,
       cursorWritten: false,
       grokRulesWritten: false,
       serverCount: 0,
@@ -501,6 +763,7 @@ export function exportMcpToTargets(
     return {
       kimiWritten: false,
       grokWritten: false,
+      codexWritten: false,
       cursorWritten: false,
       grokRulesWritten: false,
       serverCount: 0,
@@ -513,10 +776,11 @@ export function exportMcpToTargets(
     };
   }
 
-  const want = new Set(opts.targets ?? ['kimi', 'grok', 'cursor']);
+  const want = new Set(opts.targets ?? ['kimi', 'grok', 'codex', 'cursor']);
   const result: McpExportResult = {
     kimiWritten: false,
     grokWritten: false,
+    codexWritten: false,
     cursorWritten: false,
     grokRulesWritten: false,
     serverCount: Object.keys(servers).length,
@@ -527,15 +791,24 @@ export function exportMcpToTargets(
   if (want.has('kimi')) {
     const dest = join(projectDir, '.kimi-code', 'mcp.json');
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, toKimiMcpJson(servers));
+    const existing = readExistingJsonServers(dest);
+    for (const d of dropped) delete existing[d];
+    writeFileSync(dest, toKimiMcpJson(servers, existing));
     result.kimiWritten = true;
   }
 
   if (want.has('cursor')) {
     const dest = join(projectDir, '.cursor', 'mcp.json');
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, toCursorMcpJson(servers));
+    const existing = readExistingJsonServers(dest);
+    for (const d of dropped) delete existing[d];
+    writeFileSync(dest, toCursorMcpJson(servers, existing));
     result.cursorWritten = true;
+  }
+
+  if (want.has('codex')) {
+    writeCodexProjectMcpConfig(projectDir, servers);
+    result.codexWritten = true;
   }
 
   if (want.has('grok')) {

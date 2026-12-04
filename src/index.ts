@@ -47,6 +47,9 @@ const FLAGS = {
   withMemoryOptimization: args.includes('--with-memory-optimization'),
   skipUpdate: args.includes('--skip-update'),
   noLaunch: args.includes('--no-launch'),
+  ci: args.includes('--ci'),
+  strict: args.includes('--strict'),
+  json: args.includes('--json'),
   target: parseFlagValue('--target'),
 };
 
@@ -72,15 +75,20 @@ if (FLAGS.help) {
                       npx @latest can stick; this CLI re-runs the registry version.
                       Launch Grok = grok --always-approve --trust
     migrate           Compare installed vs bundled skill/agent/memory versions
-                      Syncs AGENTS.md + MCP + .cursor/rules (Kimi/Grok/Cursor)
+                      Syncs AGENTS.md + .agents/skills + MCP + hooks (Claude/Kimi/Grok/Codex/Cursor)
                       --apply updates, then opens the launcher (TTY).
                       (npm publish alone does NOT update project .claude/)
+    doctor | check    Offline health & CI drift check (skills spec, CLAUDE.md budget,
+                      Cursor/Codex/Kimi/Grok MCP schemas, hooks parity, CVE watchlist)
 
   ${chalk.bold('Options:')}
     --force           Overwrite existing configuration (default command)
     --apply           Apply updates (migrate command)
-    --target <id>     migrate only: claude | kimi | grok | cursor | all (default: all)
+    --target <id>     migrate only: claude | kimi | grok | codex | cursor | all (default: all)
                       (migrate always prints TARGET STATUS)
+    --ci              doctor/check: non-zero exit on errors (pair with --strict for warnings)
+    --strict          doctor/check: treat warnings as failures
+    --json            doctor/check: emit machine-readable JSON report
     --skip-update     Launch without auto migrate --apply (not recommended)
     --force-legacy    Overwrite legacy hooks (no @sv-version) AND legacy commands
                       (no version: frontmatter) — each gets a timestamped .bak
@@ -102,6 +110,22 @@ if (FLAGS.help) {
     🍎 macOS          SwiftUI, AppKit/UIKit, Metal 4, MLX, GRDB + sqlite-vec
   `);
   process.exit(0);
+}
+
+// Subcommand: doctor / check — fast offline health & CI drift validator
+if (SUBCOMMAND === 'doctor' || SUBCOMMAND === 'check') {
+  const { runDoctor, formatDoctorReport } = await import('./doctor.js');
+  const report = runDoctor(process.cwd(), {
+    strict: FLAGS.strict,
+    ci: FLAGS.ci,
+    json: FLAGS.json,
+  });
+  if (FLAGS.json) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(formatDoctorReport(report));
+  }
+  process.exit(report.ok ? 0 : 1);
 }
 
 // Subcommand: migrate — apply then fall through to main() launcher (TTY)

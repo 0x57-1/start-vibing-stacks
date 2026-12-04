@@ -1,19 +1,20 @@
 #!/usr/bin/env node
-// @sv-version: 1.4.0
+// @sv-version: 1.5.0
 /**
  * SessionStart Hook — Multi-Instance Coordination + project brain brief
  *
  * Runs once per session start (startup | resume | compact). Responsibilities:
- *  1. Register this session in `.claude/state/sessions/<id>.json` (Claude, Kimi, Grok).
+ *  1. Register this session in `.claude/state/sessions/<id>.json` (Claude/Kimi/Grok/Codex/Cursor).
  *  2. Tag `target` + resolve native session dir / transcript when available.
  *  3. Inject a capped PROJECT BRAIN brief (branch, Recent Change, Next step).
  *  4. Extract title from transcript / product state when present.
- *  5. Scan peers; drain inbox.
+ *  5. Scan peers, drain inbox, and surface recent cross-model handoffs (last 24h).
  *  6. Rehydrate filesTouched/startedAt after SessionEnd archive (Grok 1.0 resume).
  */
 
 import {
   ACTIVE_MS,
+  STALE_MS,
   ageMs,
   detectSvsTarget,
   drainInbox,
@@ -25,6 +26,7 @@ import {
   getStateDir,
   heartbeat,
   listPeerSessions,
+  readRecentHandoffs,
   readSession,
   readStdinJson,
   rehydrateSessionTouches,
@@ -153,6 +155,20 @@ async function main(): Promise<void> {
     messageParts.push('');
     messageParts.push(`INBOX (${inbox.length} message${inbox.length === 1 ? '' : 's'} from peers):`);
     for (const m of inbox) messageParts.push(formatInbox(m));
+  }
+
+  const recentHandoffs = readRecentHandoffs(stateDir, 6).filter(
+    (h) => h.sessionId !== sessionId && h.ts && ageMs(h.ts) <= STALE_MS
+  );
+  if (recentHandoffs.length > 0) {
+    messageParts.push('');
+    messageParts.push(`RECENT CROSS-MODEL HANDOFFS (last 24h — ${recentHandoffs.length}):`);
+    for (const h of recentHandoffs.slice(0, 5)) {
+      const tgt = h.target || 'session';
+      const sha = h.sha ? ` (${h.sha})` : '';
+      const files = h.files?.length ? ` [${h.files.slice(0, 4).join(', ')}${h.files.length > 4 ? ', …' : ''}]` : '';
+      messageParts.push(`  - [${tgt}] ${h.kind}${sha}: ${h.summary}${files}`);
+    }
   }
 
   console.log(JSON.stringify({ continue: true, systemMessage: messageParts.join('\n') }));

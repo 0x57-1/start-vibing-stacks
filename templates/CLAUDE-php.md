@@ -1,24 +1,17 @@
 # {{PROJECT_NAME}}
 
-> **CHARACTER LIMIT**: Max 40,000 chars. Validate with `wc -m CLAUDE.md` before commit.
+> **SIZE LIMIT**: Target ≤ 20 KB / ~280 lines. Validate with `wc -c -l CLAUDE.md` before commit.
 
 ## Recent Changes
 
-<!-- APPEND-ONLY LIFO. Each Claude instance PREPENDS a new `### YYYY-MM-DD · branch · vX.Y.Z` heading
-     + 1-4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
-     `domain-updater` v3.0.0+ does this automatically post-commit.
-     Compactor (`claude-md-compactor.md §5-§6`) enforces the cap, not the prepend. -->
+<!-- APPEND-ONLY LIFO. Prepend `### YYYY-MM-DD · branch · vX.Y.Z` + 1-4 lines. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry. -->
 
 ### {{DATE}} · main · v0.1.0
-Initial project setup with start-vibing-stacks (PHP — Inertia pages).
+Initial project setup with start-vibing-stacks (PHP — precompiled Vite React SPA + secured API).
 
 ## 30 Seconds Overview
 
-{{PROJECT_NAME}} is a PHP 8.3+ project using {{FRAMEWORK}}. A page returns
-`Inertia::render` and the React page receives props. A JSON endpoint lives on
-`routes/api.php` and returns a Resource. Authentication uses Laravel Sanctum
-(HttpOnly session cookie + CSRF). Shared props and the document head go through
-`HandleInertiaRequests`.
+{{PROJECT_NAME}} is a PHP 8.3+ project using {{FRAMEWORK}} on Octane. Prefer a precompiled Vite React SPA (`resources/js`) fetching async data via Axios from secured `routes/api.php` endpoints (FormRequest → Policy → Service → Resource). Authentication uses Laravel Sanctum (HttpOnly session cookie + CSRF or scoped tokens). Client-side `Inertia::render` (no SSR server) is optional when chosen.
 
 ## Stack
 
@@ -188,14 +181,12 @@ project/
 
 ### React / Frontend
 
-- **Page contract** — the controller returns `Inertia::render` and the page reads props
-- **JSON routes** — `routes/api.php` returns a Resource; the page does not load itself with `api.get`
-- **`api` instance only** — never raw `axios` or `fetch` when a JSON route is called
+- **Precompiled Vite React SPA** — pages render shell + skeleton and fetch async via `@/lib/api` (or read props if client-side `Inertia::render` was chosen; never Inertia SSR)
+- **`api` instance only** — never raw `axios` or `fetch` for JSON API calls
 - **422 binding** — render validation errors inline under fields (not toast)
 - **LABELS + STYLES const** above the component (stable refs, no Hook abuse)
-- **No tokens in `localStorage`** — Sanctum SPA cookie only
-- **Skeletons match shape** of the loaded content (per-component)
-- **Filters in URL** via `useSearchParams` — bookmarkable views
+- **No tokens in `localStorage`** — Sanctum HttpOnly SPA cookie only
+- **Skeletons match shape** of loaded content; filters live in URL via `useSearchParams`
 
 ### Sanctum SPA Auth (MANDATORY config)
 
@@ -276,13 +267,12 @@ const stripePublishable = import.meta.env.VITE_STRIPE_KEY;   // pk_...
 
 | Action | Reason |
 |--------|--------|
-| A page loaded with `api.get` on first paint | A page returns `Inertia::render` |
-| Eloquent query inside a Controller | Move it to a Service |
+| Inertia SSR server (`inertia:start-ssr`) | Prefer precompiled Vite React SPA + async Axios (or client-side Inertia only) |
+| Eloquent query inside a Controller | Move it to a Service (`app/Services/<Domain>/`) |
 | FormRequest `authorize(): true` blindly | Must call Policy or be index w/ Service scope |
 | Resource performing DB queries | Use `whenLoaded()` and pre-load in Service |
 | `axios.get(...)` directly in components | Bypasses interceptors — use `@/lib/api` |
 | `localStorage.setItem('token', ...)` | XSS-readable — use HttpOnly Sanctum cookie |
-| Page that loads itself with Axios | A page is `Inertia::render` |
 
 ### Security
 
@@ -319,35 +309,15 @@ const stripePublishable = import.meta.env.VITE_STRIPE_KEY;   // pk_...
 
 | Action | Reason |
 |--------|--------|
-| `Inertia::render` missing on a page controller | The page standard is `Inertia::render` |
-| `fetch()` for page data | Bypasses interceptors — use `api.get()` |
-| `<a href>` for internal links | Full page reload — use `<Link>` from react-router-dom |
-| `window.location` for SPA navigation | Full reload — use `useNavigate()` |
-| Inline SVGs in JSX | Bloats components — use SVG files with `?react` |
-| Raw `console.log` | Uncontrolled — use debug constant pattern |
-| Inline Tailwind class soup | Unreadable — use STYLES const object |
-| `useEffect` to derive state | Anti-pattern — use `useMemo` |
-| Skipping skeleton/empty/error states | Bad UX — all three are mandatory per page |
+| `fetch()` for API data | Bypasses interceptors — use `api.get()` |
+| `<a href>` / `window.location` for SPA navigation | Full reload — use `<Link>` / `useNavigate()` |
+| Inline SVGs or raw `console.log` in JSX | Use SVG `?react` imports and guarded debug logger |
+| `useEffect` to derive state | Use `useMemo` |
+| Skipping skeleton/empty/error states | All three are mandatory per async view |
 
 ### Vite Build (CRITICAL — silent bug class)
 
-> **Production post-mortem 2026-05.** A bad `manualChunks` rule can produce
-> silent wrong-component renders (HTTP 200, empty Laravel logs, browser
-> shows the error page when server asked for `Auth/Login`). Bug lives in the
-> bundle graph, not the server. See `inertia-react §Vite Build Gotchas` and
-> `debugging-patterns §Bundle, not Backend`.
-
-| Action | Reason |
-|--------|--------|
-| Same module in `laravel.input[]` and `Pages/**` glob | Rollup/Rolldown silently collapses the manualChunks group into the entry chunk; `import.meta.glob` resolve-map points siblings at the wrong hash |
-| `manualChunks` grouping pages without short-circuit for entry pages | `manualChunks` is advisory — entries always win, with no warning. Add early `return undefined` for any page also listed in `laravel.input[]` |
-| Skipping `node scripts/check-vite-manifest.mjs` after `vite build` | Bundler emits no warning on collision; manual validation is the only signal |
-| Debugging Laravel/server when HTTP 200 + empty logs + wrong content | Triage as "Bundle, not Backend" — start from the JS chunk's `default` export, not the controller |
-| Adding new `@vite('resources/js/Pages/...')` direct reference in blade without auditing `vite.config.js` | Promoting a page to entry chunk while it's still in the Inertia glob is the exact collision shape |
-
-## UI/UX Design Intelligence
-
-> When the project has a frontend, the **UI/UX Pro Max** skill is auto-installed. It provides 67 UI styles, 161 color palettes, 57 font pairings, and 161 industry-specific reasoning rules. It activates automatically for any UI/UX task.
+> Bad `manualChunks` rules can silently collapse a page into an entry chunk (HTTP 200, empty Laravel logs, wrong rendered page). Always short-circuit entry pages in `manualChunks` (`return undefined`), avoid duplicating `laravel.input[]` in `Pages/**` globs, and run `node scripts/check-vite-manifest.mjs` after `vite build`.
 
 ## Quality Gates
 
@@ -355,74 +325,29 @@ const stripePublishable = import.meta.env.VITE_STRIPE_KEY;   // pk_...
 vendor/bin/phpstan analyse --level=6   # Static analysis
 vendor/bin/phpunit                      # Tests (or Pest)
 vendor/bin/php-cs-fixer fix --dry-run   # Code style
-php artisan test                        # Laravel test runner
-npx tsc --noEmit                        # Frontend type check
-npx eslint resources/js/                 # Frontend lint (optional)
+php artisan test && npx tsc --noEmit    # Laravel + frontend types
+node scripts/check-laravel-layout.mjs   # Domain layout check
 ```
 
-## Database
+## Database & Migrations
 
-Use Eloquent ORM and Query Builder. Raw queries only when strictly necessary with parameter binding:
-
-```php
-// Eloquent (preferred)
-$user = User::findOrFail($id);
-
-// Query Builder
-$users = DB::table('users')->where('active', true)->get();
-
-// Raw query (last resort — always bind parameters)
-$results = DB::select('SELECT * FROM users WHERE id = ?', [$id]);
-```
-
-## Migration Safety
-
-- **ALWAYS** use incremental migrations (`make:migration`)
-- **NEVER** execute `migrate:fresh`, `migrate:refresh`, `db:wipe`, `db:reset`
-- If a migration fails, fix the file or create a new one
-- Assume all environments contain critical data
+Use Eloquent ORM / Query Builder; raw SQL only with parameter binding. Always use incremental migrations (`make:migration`) — NEVER run `migrate:fresh`, `migrate:refresh`, `db:wipe`, or `db:reset`.
 
 ## Workflow
 
 ```
-0. TODO LIST      → Detailed plan from prompt; identify affected layer(s)
-1. BRANCH         → feature/ | fix/ | refactor/ | test/
-2. RESEARCH       → research-web for new features (cite sources)
-3. IMPLEMENT      → Bottom-up: FormRequest+Policy → Service → Resource → Controller → Route → React page
-4. TEST           → PHPUnit feature tests (happy + 401 + 403 + 422); React: api.test.ts
-5. DOCUMENT       → documenter agent for modified files; update domain docs
-6. UPDATE         → Update THIS FILE (CLAUDE.md) — PREPEND entry to ## Recent Changes (LIFO) + refresh relevant rule sections
-7. QUALITY        → PHPStan + PHPUnit + PHP-CS-Fixer + tsc + eslint
-8. COMMIT         → Conventional commits; merge to main
+0. SPEC/PLAN → /spec for non-trivial changes; identify affected layers
+1. BRANCH    → feature/ | fix/ | refactor/ | test/
+2. IMPLEMENT → FormRequest+Policy → Service → Resource → Controller → Route → React SPA
+3. TEST      → PHPUnit feature tests (happy + 401 + 403 + 422); Playwright on 127.0.0.1
+4. DOCUMENT  → documenter → domain-updater (PREPEND ## Recent Changes)
+5. QUALITY   → PHPStan + PHPUnit + PHP-CS-Fixer + tsc + layout/manifest checks
+6. COMMIT    → Conventional commits via /commit-mine
 ```
 
-## Domain Documentation
+## Configuration & Domain Docs
 
-> Domain docs prevent Claude from re-exploring the codebase every session.
+- `.claude/skills/codebase-knowledge/domains/*.md` — per-domain files, connections, commits, gotchas.
+- `.claude/config/` — `active-project.json`, `domain-mapping.json`, `quality-gates.json`, `testing-config.json`, `security-rules.json`.
 
-```
-.claude/skills/codebase-knowledge/domains/
-├── authentication.md
-├── api.md
-├── database.md
-├── ui-components.md
-└── [domain-name].md
-```
-
-Each domain file tracks: Files, Connections, Recent Commits, Attention Points, Problems & Solutions.
-
-## Configuration
-
-Project settings in `.claude/config/` (generated by start-vibing-stacks):
-
-- `active-project.json` — Stack, framework, database, skills
-- `domain-mapping.json` — File-to-domain mapping
-- `quality-gates.json` — Quality check commands
-- `testing-config.json` — Test framework config
-- `security-rules.json` — Security audit rules
-- `standards-review.json` — Imported project standards
-
-## Setup by start-vibing-stacks
-
-This project was set up with `npx --yes start-vibing-stacks@latest`.
-For updates: `npx --yes start-vibing-stacks@latest migrate --apply`
+Setup via `npx --yes start-vibing-stacks@latest` · Upgrade via `npx --yes start-vibing-stacks@latest migrate --apply`.

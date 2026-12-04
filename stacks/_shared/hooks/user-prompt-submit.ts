@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.31.0
+// @sv-version: 1.32.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -85,6 +85,7 @@ import {
   filterProjectPaths,
   heartbeat,
   listPeerSessions,
+  readRecentHandoffs,
   readSession,
   readStdinJson,
   resolveNativeSessionMeta,
@@ -230,6 +231,20 @@ function buildPeersBlock(
     parts.push('');
     parts.push(`INBOX (${inbox.length} message${inbox.length === 1 ? '' : 's'} from peers — surface to the user):`);
     for (const m of inbox) parts.push(formatInbox(m));
+  }
+
+  // Surface very recent peer handoffs (last 10 min) so active cross-model turns see peer commits/skill syncs.
+  const freshHandoffs = readRecentHandoffs(stateDir, 5).filter(
+    (h) => h.sessionId !== sessionId && h.ts && ageMs(h.ts) <= 10 * 60 * 1000
+  );
+  if (freshHandoffs.length > 0) {
+    parts.push('');
+    parts.push(`RECENT PEER HANDOFFS (last 10m):`);
+    for (const h of freshHandoffs.slice(0, 3)) {
+      const tgt = h.target || 'session';
+      const sha = h.sha ? ` (${h.sha})` : '';
+      parts.push(`  - [${tgt}] ${h.kind}${sha}: ${h.summary}`);
+    }
   }
 
   // Status checks must stay light — do not pile finalize onto "foi publicado?".

@@ -91,8 +91,13 @@ export async function reopenMenu(opts: {
   let autoApply = opts.autoApply;
   let bannerNotice: { kind: 'info' | 'warn'; text: string } | null = null;
   let lastReceipt: string[] | null = null;
-  const icons: Record<string, string> = { claude: '🟠', kimi: '🌙', grok: '⚡' };
-  const products: Record<string, string> = { claude: 'Claude', kimi: 'Kimi', grok: 'Grok' };
+  const icons: Record<string, string> = { claude: '🟠', kimi: '🌙', grok: '⚡', codex: '🟢' };
+  const products: Record<string, string> = {
+    claude: 'Claude',
+    kimi: 'Kimi',
+    grok: 'Grok',
+    codex: 'Codex',
+  };
 
   while (true) {
     const { planMigration } = await import('./migrate.js');
@@ -194,7 +199,7 @@ export async function reopenMenu(opts: {
     }
     if (typeof action !== 'string' || !action.startsWith('launch:')) continue;
 
-    const targetId = action.slice('launch:'.length) as 'claude' | 'kimi' | 'grok';
+    const targetId = action.slice('launch:'.length) as 'claude' | 'kimi' | 'grok' | 'codex';
     if (cliFresh.stale && cliFresh.latest && !opts.skipUpdate) {
       const { go } = await inquirer.prompt([
         {
@@ -227,7 +232,7 @@ export async function reopenMenu(opts: {
         spin.stop();
       }
       changed = receiptLines(quiet);
-    } else if (targetId === 'kimi' || targetId === 'grok') {
+    } else if (targetId === 'kimi' || targetId === 'grok' || targetId === 'codex') {
       syncTargets(opts.projectDir, {
         updateIfNeeded: true,
         migrateTarget: targetId,
@@ -235,6 +240,7 @@ export async function reopenMenu(opts: {
         forceKimiLocal: targetId === 'kimi',
         forceGrokSkills: targetId === 'grok',
         forceGrokAgents: targetId === 'grok',
+        forceAgentsSkills: targetId === 'codex',
         forceMcp: true,
       });
     }

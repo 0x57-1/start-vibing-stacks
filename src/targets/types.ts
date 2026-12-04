@@ -1,8 +1,8 @@
 /**
- * Multi-target adapters (Claude / Kimi / Grok) — Phase 1–3 types.
+ * Multi-target adapters (Claude / Kimi / Grok / Codex / Cursor) — types.
  */
 
-export type TargetId = 'claude' | 'kimi' | 'grok';
+export type TargetId = 'claude' | 'kimi' | 'grok' | 'codex';
 
 export type MigrateTarget = TargetId | 'cursor' | 'all';
 
@@ -38,11 +38,13 @@ export interface SvsManifest {
     claude: TargetManifestEntry;
     kimi: TargetManifestEntry;
     grok: TargetManifestEntry;
+    codex?: TargetManifestEntry;
     cursor?: TargetManifestEntry;
   };
   agentsMd: AgentsMdMeta;
   mcpExport?: { version: string };
   cursorRules?: { version: string };
+  agentsSkills?: { version: string };
   kimiLocal?: { version: string };
   grokSkills?: { version: string };
   hooksExport?: { version: string };
@@ -51,7 +53,7 @@ export interface SvsManifest {
 }
 
 /** Keep ≥ policy-pack svs-version so bundledAgentsMdVersion() does not stale-loop. */
-export const AGENTS_MD_GENERATOR_VERSION = '1.2.33';
+export const AGENTS_MD_GENERATOR_VERSION = '2.2.0';
 
 export const LAUNCH_SPECS: TargetLaunchSpec[] = [
   {
@@ -79,11 +81,26 @@ export const LAUNCH_SPECS: TargetLaunchSpec[] = [
     // `--restore-code` on resume (chat-only unless the user asks).
     args: ['--always-approve', '--trust'],
   },
+  {
+    id: 'codex',
+    label: 'Codex CLI',
+    bin: 'codex',
+    args: ['--full-auto'],
+  },
 ];
 
 export function parseMigrateTarget(raw: string | undefined | null): MigrateTarget {
   if (!raw) return 'all';
   const v = raw.trim().toLowerCase();
-  if (v === 'all' || v === 'claude' || v === 'kimi' || v === 'grok' || v === 'cursor') return v;
+  if (
+    v === 'all' ||
+    v === 'claude' ||
+    v === 'kimi' ||
+    v === 'grok' ||
+    v === 'codex' ||
+    v === 'cursor'
+  ) {
+    return v;
+  }
   return 'all';
 }

@@ -10,6 +10,15 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.4.0
+Added Codex CLI target (`.codex/config.toml`, `.codex/hooks.json`, session picker),
+open `.agents/skills/` export (Cursor, Codex, OpenCode, Gemini CLI, Windsurf), fixed
+Cursor `.cursor/mcp.json` schema (`${env:VAR}`, `${workspaceFolder}`, remote URL,
+`npx -y`, non-destructive merge) + `.cursor/hooks.json`, fixed cross-model bus
+(`svs-bridge.mjs` v2, `apply_patch` parsing, `handoffs.jsonl` surfacing, `skill-sync`
+schema + `.agents/skills/`), added `svs doctor` CLI & `/spec` flow, and upgraded CI to
+Node 24 + npm provenance.
+
 ### 2026-12-04 · main · v3.3.0
 Added post-quantum cryptography (`crypto-post-quantum` v1.0.0) and `apple-security`
 (v1.0.0) skills, updated 2026 crypto/JWT CVEs (`PyJWT`, `python-jose`, `cryptography`,
@@ -40,9 +49,7 @@ GitHub web or any terminal emulator.
 ### 2026-12-04 · main · v3.1.0
 Retired unused meta-agents (`knowledge-rag-eval`, `long-session-consistency` → 7
 operational agents across Claude/Grok/Kimi), upgraded `claude-md-compactor` to
-Dec-2026 standards, and shipped cross-CLI long-session compaction optimization
-(Claude `PreCompact` stdout guidance + `PostCompact`, Grok 75% threshold + memory,
-Kimi `[loop_control]` headroom, and one-shot `UserPromptSubmit` post-compact restore).
+Dec-2026 standards, and shipped cross-CLI long-session compaction optimization.
 
 ### 2026-12-04 · main · v3.0.0
 Major milestone release consolidating zero-latency `prompt-router.ts`, lean boot
@@ -50,24 +57,12 @@ memories, cross-model multi-instance leases/handoffs, 5-stack Dec 2026 architect
 & security baselines, rebuilt ~100 ms CLI/session picker UX, and full README overhaul.
 
 ### 2026-12-04 · main · v2.134.0
-Rebuilt CLI terminal UX & session picker end-to-end: fast head/tail reader for
-large Claude/Grok/Kimi transcripts (~100 ms), real `/rename` (`custom-title`) &
-`agent-name` precedence, synthetic hook/subagent prompt filtering, live active
-session dots, newest-first sorting, unified single-picker layout, and ANSI-safe boxes.
+Rebuilt CLI terminal UX & session picker end-to-end: fast head/tail transcript
+reader (~100 ms), real `/rename` & `agent-name`, live dots, unified single-picker.
 
 ### 2026-12-04 · main · v2.133.0
-Replaced remote `jev-judge` with zero-latency `prompt-router.ts` and split Claude
-boot memories into ~10 critical (~24 KB) vs 30 on-demand conditional files. Hardened
-multi-instance coordination (Claude/Grok/Kimi `EDIT_TOOL_RE`, per-file leases, mid-turn
-inbox, cross-model `handoffs.jsonl`, `_index.json` peer-commit guard), fixed Grok/Kimi
-stack-skill & agent parity, added RN/macOS security workflows+scripts & 4 test suites.
-
-### 2026-12-04 · main · v2.132.0
-Architecture & snippet hardening across all 5 stacks: PHP prefers precompiled
-React SPA + secured async Axios API (no Inertia SSR server; client-side Inertia
-optional) + Octane/Auditable/CORS/CSP fixes; Node/Next 16 (`proxy.ts`, `'use cache'`,
-Tailwind v4 dark mode, auth'd actions); Python SSRF/IDOR/Django 6/argon2 fixes;
-Apple/Expo AI + vector DBs (Metal 4, MLX Swift, sqlite-vec+FTS5, UIKit/AppKit, SDK 58).
+Replaced remote `jev-judge` with zero-latency `prompt-router.ts`, trimmed boot
+memories to ~24 KB critical + on-demand routing, and hardened multi-instance leases.
 
 ---
 
@@ -83,13 +78,12 @@ Run via `npx start-vibing-stacks` — no install required.
 
 | Component | Technology |
 |---|---|
-| Runtime | Node.js ≥ 18 (also runs on Bun) |
-| Language | TypeScript **strict mode** |
-| Build | `tsc` → `dist/` (ESM) |
-| Distribution | npm package; `bin: dist/index.js` |
+| Runtime | Node.js ≥ 20 (CI on Node 24; also runs on Bun) |
+| Language | TypeScript **strict mode** (`ES2022` ESM) |
+| Build | `tsc` → `dist/` (gitignored, shipped to npm via `prepublishOnly`) |
 | CLI deps | `chalk`, `inquirer`, `ora`, `semver` |
-| Test | `npm test` (4 offline suites: `prompt-router`, `multi-instance`, `repo-lint`, `setup-migrate`) |
-| Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → tag + release + `npm publish`) |
+| Test | `npm test` (8 offline suites) |
+| Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → test → tag/release → `npm publish --provenance`) |
 
 ---
 
@@ -97,91 +91,31 @@ Run via `npx start-vibing-stacks` — no install required.
 
 ```
 start-vibing-stacks/
-├── CLAUDE.md                           # THIS FILE — project rules (40k char max)
-├── README.md                           # Public-facing docs
-├── package.json                        # version drives auto-release.yml
-├── tsconfig.json
+├── CLAUDE.md / AGENTS.md / README.md / package.json
 ├── src/
-│   ├── index.ts                        # CLI entry — arg parsing, top-level flow
-│   ├── detector.ts                     # Detects existing stack from project files
-│   ├── scanner.ts                      # Reads existing standards (env, lint, lockfiles)
-│   ├── installer.ts                    # Optional dep auto-install (Homebrew)
-│   ├── setup.ts                        # **Core**: writes .claude/, CLAUDE.md, settings.json
-│   ├── migrate.ts                      # `migrate` subcommand — diff/upgrade installed skills
-│   ├── mcp.ts                          # MCP server config wiring
-│   ├── targets/                        # Phase 1 multi-target: AGENTS.md + launch + manifest
-│   ├── ui.ts                           # spinner / log helpers
-│   └── types.ts                        # ProjectConfig, StackConfig
-├── dist/                               # tsc output, gitignored, shipped to npm
+│   ├── index.ts, detector.ts, scanner.ts, installer.ts, setup.ts, migrate.ts, doctor.ts
+│   ├── mcp.ts, sessions.ts, reopen.ts, platform.ts, ui.ts, types.ts
+│   └── targets/                # agents-md, agents-skills, grok-skills, mcp-export, hooks-export, sync, manifest, launch
 ├── stacks/
-│   ├── _shared/                        # universal — copied to every project
-│   │   ├── agents/                     # 7 agents (research-web, documenter, claude-md-compactor, ...)
-│   │   ├── commands/                   # /feature, /fix, /research, /validate, /svs-peers, /commit-mine
-│   │   ├── config/                     # mcp-servers.json + base configs
-│   │   ├── targets/                    # policy-pack.md → root AGENTS.md for Kimi/Grok
-│   │   ├── hooks/                      # prompt-router.ts, skill-sync.ts, stop-validator.ts,
-│   │   │                                  session-start.ts, pre/post-tool-use.ts, pre/post-compact.ts,
-│   │   │                                  user-prompt-submit.ts, peers.ts, scope.ts, _state.ts
-│   │   └── skills/                     # universal skills (mcp-server-builder, security-baseline,
-│   │                                      security-assessment-ops, ai-llm-security, ...)
-│   ├── frontend/
-│   │   ├── react/skills/               # 7 React+Tailwind+shadcn skills
-│   │   └── react-inertia/skills/       # 2 Inertia-specific skills
-│   ├── nodejs/
-│   │   ├── stack.json                  # frameworks/databases/skills/qualityGates
-│   │   ├── skills/                     # 7 skills: nextjs-app-router, fastify-api,
-│   │   │                                  trpc-api, mongoose-patterns, typescript-strict,
-│   │   │                                  bun-runtime, api-security-node
-│   │   ├── scripts/                    # zero-dep helper scripts (e.g.
-│   │   │                                  check-route-slugs.mjs,
-│   │   │                                  check-build-scripts.mjs); installer
-│   │   │                                  copies the dir → <project>/scripts/
-│   │   └── workflows/                  # ci.yml + security.yml templates
-│   ├── python/
-│   │   ├── stack.json
-│   │   ├── skills/                     # 9 Python skills (FastAPI, Django, Pydantic, ...)
-│   │   └── workflows/
-│   ├── react-native/
-│   │   ├── stack.json                  # Expo app kinds + gates
-│   │   ├── skills/                     # expo-router, testing, query, theme, a11y, security, eas
-│   │   ├── memories/                   # stack-only (not on php/node)
-│   │   ├── app-templates/              # seed if no app.json
-│   │   └── workflows/
-│   └── php/
-│       ├── stack.json
-│       ├── skills/                     # 12 PHP/Laravel skills
-│       └── workflows/
-├── templates/                          # CLAUDE-{php,nodejs,python,react-native,default}.md
-└── .github/workflows/
-    ├── auto-release.yml                # version bump on main → tag + release + publish
-    └── publish.yml                     # manual / GitHub Release → npm publish
+│   ├── _shared/                # agents (7), commands (/spec, /feature, ...), config, hooks (svs-bridge, prompt-router, skill-sync, scope, ...), memories, skills, targets
+│   ├── frontend/{react,react-inertia}/skills/
+│   └── {php,nodejs,python,react-native,macos}/ # stack.json, skills/, scripts/, workflows/, memories/
+├── templates/                  # CLAUDE-{php,nodejs,python,react-native,macos,default}.md
+├── test/                       # 8 offline suites
+└── .github/workflows/          # ci.yml (3-OS), auto-release.yml, publish.yml
 ```
 
 ---
 
 ## How `setup.ts` Decides What to Copy
 
-```
-1. mkdir .claude/{agents,skills,hooks,config,commands}
-2. copy stacks/_shared/agents/*       → .claude/agents/
-3. copy stacks/_shared/skills/*       → .claude/skills/      (universal — every project gets these)
-4. copy stacks/_shared/hooks/*        → .claude/hooks/
-5. copy stacks/_shared/config/*       → .claude/config/
-6. copy stacks/{stack}/skills/*       → .claude/skills/      (stack-specific)
-7. copy stacks/{stack}/config/*       → .claude/config/      (if exists)
-8. copy stacks/frontend/{fe}/skills/* → .claude/skills/      (frontend-specific)
-9. copy stacks/{stack}/workflows/*    → .github/workflows/   (if dir is empty)
-10. copy stacks/{stack}/scripts/*     → <project>/scripts/   (non-destructive merge)
-10b. copy stacks/_shared/scripts/*    → <project>/scripts/   (theme-token guard, …)
-11. copy stacks/_shared/commands/*    → .claude/commands/
-12. copy stacks/_shared/memories/*    → .claude/memories/
-12b. copy stacks/{stack}/memories/*   → .claude/memories/   (php, macos, react-native)
-12c. react-native: seed app-templates/{kind} if no app.json / app/_layout.tsx
-13. write .claude/settings.json       (hooks, MCP, agents, workflow, rules, quality_gates)
-14. write CLAUDE.md from templates/CLAUDE-{stack}.md (if missing)
-```
+1. Copies `stacks/_shared/{agents,skills,hooks,config,commands,memories}` → `.claude/`.
+2. Copies `stacks/{stack}/skills` + `stacks/frontend/{fe}/skills` + stack `config/` & `memories/`.
+3. Copies `stacks/{stack}/scripts/` & `stacks/_shared/scripts/` → `<project>/scripts/` (non-destructive) and `workflows/` if `.github/workflows/` is empty.
+4. Writes `.claude/settings.json` (using `$CLAUDE_PROJECT_DIR` for hook paths) and `CLAUDE.md` (if missing).
+5. Runs `syncTargets()` → `AGENTS.md`, `.agents/skills/`, `.codex/{config.toml,hooks.json}`, `.cursor/{rules/svs-policy.mdc,mcp.json,hooks.json}`, `.grok/*`, `.kimi-code/*`, and `.claude/config/svs-manifest.json`.
 
-**Rule:** the `frameworks[].skills` and `databases[].skills` arrays in `stack.json` are **declarative metadata** for discovery (UI, agent reasoning) — they do **not** drive `setup.ts` filtering. Setup copies the whole stack folder. Per-skill scoping is enforced at runtime by the `description:` frontmatter in each `SKILL.md` (Claude only auto-loads when the description matches the task).
+**Rule:** `stack.json` `frameworks[].skills` / `databases[].skills` are declarative metadata — `setup.ts` copies the whole stack folder and relies on narrow `description:` frontmatter for runtime loading.
 
 ---
 
@@ -254,7 +188,7 @@ To opt out of release on a commit (e.g., docs-only): include `[skip release]` in
 
 ```bash
 npm run build   # tsc strict — MUST pass
-npm test        # 7 offline suites (prompt-router, multi-instance, repo-lint, setup-migrate, sessions-ui, compaction, skill-sync-platform)
+npm test        # 8 offline suites (prompt-router, multi-instance, repo-lint, setup-migrate, sessions-ui, compaction, skill-sync-platform, cursor-codex-doctor)
 ```
 
 Manual smoke test before release:
@@ -294,18 +228,14 @@ node /path/to/start-vibing-stacks/dist/index.js
 
 ## NRY (Never Repeat Yourself)
 
-- **Relative paths in hook commands** — fixed in v2.7.4. Always `$CLAUDE_PROJECT_DIR` for project hooks, `$HOME` for user-global hooks.
-- **Skipping the build before publish** — `prepublishOnly` runs `npm run build`; do not bypass.
-- **Manually creating GitHub Releases** — `auto-release.yml` handles it from a `package.json` bump.
-- **Forgetting to bump `version:` in modified skills** — `migrate` won't surface the change to users.
-- **Adding hooks to generated `settings.json` without testing from a subfolder CWD** — see v2.7.4 fix; smoke-test by running the hook from a temp subdir.
-- **Trusting `manualChunks` / `splitChunks` / bundler grouping silently** — fixed in v2.22.0. Bundlers SILENTLY ignore your grouping for entry chunks. Every PHP stack ships `scripts/check-vite-manifest.mjs`; new stacks adding bundler grouping MUST ship an equivalent manifest cross-check validator.
-- **Two Claude instances stomping the same uncommitted file** — fixed in v2.23.0. Coordination layer at `.claude/state/`. Hooks BLOCK Edit/Write only when a peer's heartbeat is active (<60s) AND touched the same file in the last 5 min; otherwise warn. New skills/hooks/files MUST keep the contract: writes atomic (`.tmp` + `rename`), reads tolerant of corruption, never block Claude on a coordination-layer bug. State dir is per-host runtime — never commit it. See `multi-instance-coordination` skill.
-- **Instance N's commit bundling instance M's uncommitted files** — fixed in docs+coordination (2026-05-19). NEVER run `git add .` / `git add -A` / `git add -u` in a multi-instance project. ALWAYS commit via `/commit-mine` (or directly: `npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/scope.ts" stage && git commit -m "<msg>"`). Source of truth for "what did THIS session edit?" is `.claude/state/sessions/<id>.json#filesTouched`, maintained by `post-tool-use.ts`. `scope.ts` runs `git reset` first (destructive to the index), then stages only this session's dirty files; refuses files a peer touched in the last 5 min unless `--include-conflicted`.
-- **Stomping the `## Recent Changes` log** — same fix. The section is APPEND-ONLY LIFO with a cap of 10 (compactor enforces the cap, not the prepend). PREPEND a new `### YYYY-MM-DD · branch · vX.Y.Z` block; NEVER edit or delete a peer's entry. If you must compact, drop only the OLDEST entry. See `claude-md-compactor.md` §5 + §6 + §6.1.
-- **Renaming a CLAUDE.md section without auditing the entire agent chain** — fixed in v2.26.0. The Recent Changes rename (v2.25.x → v2.26.0) was incomplete for 1 release: `commit-manager` v2 still ran `git add -A` and `domain-updater` v2 still tried to overwrite `## Last Change` (which no longer existed). Rule: **any rename of a CLAUDE.md section, file, or hook the chain depends on REQUIRES** (1) `rg "<old name>"` across `stacks/_shared/agents/**`, `commands/**`, `hooks/**`, `skills/**`, `templates/**`, `README.md`, AND (2) version-bump every agent in the affected chain (so `migrate` reaches existing installs). The chain `commit-manager → documenter → domain-updater` is one unit; bump all three when any of them change behavior.
-- **`migrate` half-applying a release** — fixed in v2.24.0 / v2.25.0. Any new feature that ships hooks, commands, settings.json entries, runtime dirs, or `.gitignore` changes MUST be reachable through `migrate --apply` (not only via fresh `setup --force`). Hooks ship `// @sv-version: x.y.z`; commands ship frontmatter `version:`; `patchSettings()` and `ensureRuntimeArtefacts()` are the canonical place to wire everything else. Re-running `migrate --apply` MUST be idempotent. Legacy un-versioned files (hooks without `@sv-version`, commands without `version:` — i.e. anything installed before the versioning landed) are recovered via `--force-legacy` (alias `--force-hooks`) which overwrites with a timestamped `.bak`. Skills and agents stay manual-review (`modified-no-version`) because users customize them.
-- **`migrate` copying only `SKILL.md`** — fixed in v2.68.1. Skills with companions (`mcp-server-builder/reference/*`, `decision-records/TEMPLATE.md`, `codebase-knowledge/TEMPLATE.md`) must ship the whole tree. Missing companions mark the skill **outdated**. Never add a new companion file without ensuring `copySkillBundle` still covers it (skip only `domains/`, `cache/`, `_index.json`).
+- **Relative paths in hook commands** — always `$CLAUDE_PROJECT_DIR` for project hooks, `$HOME` for user-global hooks; test from a subdir CWD.
+- **Skipping build / manual GitHub Releases** — `prepublishOnly` builds; `auto-release.yml` handles tag/release/npm publish from `package.json` bump.
+- **Forgetting `version:` bumps** — bump `SKILL.md` `version:` and hook `@sv-version:` so `migrate` surfaces changes.
+- **Trusting `manualChunks` / `splitChunks` silently** — entry chunks override grouping silently; ship manifest cross-check validators (e.g. `check-vite-manifest.mjs`).
+- **Multi-instance file stomping & mixed commits** — `.claude/state/` uses atomic writes (`.tmp` + `rename`); never run `git add -A` in shared trees — commit via `/commit-mine` or `scope.ts commit`.
+- **`## Recent Changes` LIFO & chain renames** — PREPEND only (cap 10), never edit peers' entries; any rename across CLAUDE.md/hooks requires `rg` audit and bumping `commit-manager → documenter → domain-updater` together.
+- **`migrate` completeness & skill companions** — every shipped hook/command/target/runtime artefact must be reachable via idempotent `migrate --apply`, and `copySkillBundle` must ship companion files (skipping only `domains/`, `cache/`, `_index.json`).
+- **Cursor/Codex target schemas** — `.cursor/mcp.json` requires `${env:VAR}` / `${workspaceFolder}` / `npx -y` and NO `"type": "http"` on remote servers; `.codex/hooks.json` forbids `"decision": "approve"` on Stop; all target merges must preserve user entries.
 
 ---
 

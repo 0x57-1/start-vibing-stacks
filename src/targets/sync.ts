@@ -46,7 +46,15 @@ import {
   hooksExportNeedsUpdate,
   HOOKS_EXPORT_VERSION,
   GROK_HOOKS_REL,
+  CODEX_HOOKS_REL,
+  CURSOR_HOOKS_REL,
 } from './hooks-export.js';
+import {
+  exportAgentsSkills,
+  agentsSkillsNeedsUpdate,
+  AGENTS_SKILLS_VERSION,
+  AGENTS_SKILLS_NATIVE_REL,
+} from './agents-skills.js';
 import {
   exportGrokUserConfig,
   grokUserConfigNeedsUpdate,
@@ -69,6 +77,7 @@ export interface SyncTargetsOptions {
   forceAgentsMd?: boolean;
   forceMcp?: boolean;
   forceCursorRules?: boolean;
+  forceAgentsSkills?: boolean;
   forceKimiLocal?: boolean;
   forceGrokSkills?: boolean;
   forceHooksExport?: boolean;
@@ -87,6 +96,7 @@ export interface SyncTargetsResult {
   mcp: {
     kimiWritten: boolean;
     grokWritten: boolean;
+    codexWritten: boolean;
     cursorWritten: boolean;
     grokRulesWritten: boolean;
     serverCount: number;
@@ -96,6 +106,13 @@ export interface SyncTargetsResult {
   };
   cursorRules: {
     written: boolean;
+    version: string;
+    skippedReason?: string;
+  };
+  agentsSkills: {
+    nativeSkillWritten: boolean;
+    curatedCopied: number;
+    generatedWritten: number;
     version: string;
     skippedReason?: string;
   };
@@ -123,6 +140,8 @@ export interface SyncTargetsResult {
     kimiUserUpdated: boolean;
     grokHooksWritten: boolean;
     grokCompatUpdated: boolean;
+    codexHooksWritten: boolean;
+    cursorHooksWritten: boolean;
     version: string;
     skippedReason?: string;
   };
@@ -142,13 +161,27 @@ export interface SyncTargetsResult {
 export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): SyncTargetsResult {
   const target = opts.migrateTarget ?? 'all';
   const syncAgents =
-    target === 'all' || target === 'kimi' || target === 'grok' || target === 'cursor';
+    target === 'all' ||
+    target === 'kimi' ||
+    target === 'grok' ||
+    target === 'codex' ||
+    target === 'cursor';
   const syncMcp =
-    target === 'all' || target === 'kimi' || target === 'grok' || target === 'cursor';
+    target === 'all' ||
+    target === 'kimi' ||
+    target === 'grok' ||
+    target === 'codex' ||
+    target === 'cursor';
   const syncCursorRules = target === 'all' || target === 'cursor';
+  const syncAgentsSkills = target === 'all' || target === 'codex' || target === 'cursor';
   const syncKimi = target === 'all' || target === 'kimi';
   const syncGrokSkills = target === 'all' || target === 'grok';
-  const syncHooks = target === 'all' || target === 'kimi' || target === 'grok';
+  const syncHooks =
+    target === 'all' ||
+    target === 'kimi' ||
+    target === 'grok' ||
+    target === 'codex' ||
+    target === 'cursor';
 
   const bundled = bundledAgentsMdVersion();
   const need = agentsMdNeedsUpdate(projectDir, bundled);
@@ -185,14 +218,16 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
     syncMcp &&
     (opts.forceMcp === true || (updateIfNeeded && (mcpNeed.missing || mcpNeed.outdated)));
 
-  const mcpTargets: Array<'kimi' | 'grok' | 'cursor'> =
+  const mcpTargets: Array<'kimi' | 'grok' | 'codex' | 'cursor'> =
     target === 'kimi'
       ? ['kimi']
       : target === 'grok'
         ? ['grok', 'cursor']
-        : target === 'cursor'
-          ? ['cursor']
-          : ['kimi', 'grok', 'cursor'];
+        : target === 'codex'
+          ? ['codex']
+          : target === 'cursor'
+            ? ['cursor']
+            : ['kimi', 'grok', 'codex', 'cursor'];
 
   const activeStack = (() => {
     try {
@@ -214,6 +249,7 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
     : {
         kimiWritten: false,
         grokWritten: false,
+        codexWritten: false,
         cursorWritten: false,
         grokRulesWritten: false,
         serverCount: 0,
@@ -240,6 +276,27 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
             ? undefined
             : `Cursor rules current (svs-version ${cursorNeed.installedVersion})`
           : 'skipped (target≠cursor/all)',
+      };
+
+  const agentsSkillsNeed = agentsSkillsNeedsUpdate(projectDir);
+  const shouldWriteAgentsSkills =
+    syncAgentsSkills &&
+    (opts.forceAgentsSkills === true ||
+      (updateIfNeeded &&
+        (agentsSkillsNeed.nativeMissing ||
+          agentsSkillsNeed.outdated ||
+          agentsSkillsNeed.curatedMissing > 0)));
+
+  const agentsSkills = shouldWriteAgentsSkills
+    ? exportAgentsSkills(projectDir, { force: opts.forceAgentsSkills === true })
+    : {
+        nativeSkillWritten: false,
+        curatedCopied: 0,
+        generatedWritten: 0,
+        version: AGENTS_SKILLS_VERSION,
+        skippedReason: syncAgentsSkills
+          ? '.agents/skills current'
+          : 'skipped (target≠codex/cursor/all)',
       };
 
   const kimiNeed = kimiLocalNeedsUpdate(projectDir);
@@ -309,10 +366,22 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
     syncHooks &&
     (opts.forceHooksExport === true ||
       (updateIfNeeded &&
-        (hooksNeed.kimiMissing || hooksNeed.grokMissing || hooksNeed.outdated)));
+        (hooksNeed.kimiMissing ||
+          hooksNeed.grokMissing ||
+          hooksNeed.codexMissing ||
+          hooksNeed.cursorMissing ||
+          hooksNeed.outdated)));
 
-  const hookTargets: Array<'kimi' | 'grok'> =
-    target === 'kimi' ? ['kimi'] : target === 'grok' ? ['grok'] : ['kimi', 'grok'];
+  const hookTargets: Array<'kimi' | 'grok' | 'codex' | 'cursor'> =
+    target === 'kimi'
+      ? ['kimi']
+      : target === 'grok'
+        ? ['grok']
+        : target === 'codex'
+          ? ['codex']
+          : target === 'cursor'
+            ? ['cursor']
+            : ['kimi', 'grok', 'codex', 'cursor'];
 
   const hooksExport = shouldWriteHooks
     ? exportHooksToTargets(projectDir, {
@@ -324,8 +393,10 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
         kimiUserUpdated: false,
         grokHooksWritten: false,
         grokCompatUpdated: false,
+        codexHooksWritten: false,
+        cursorHooksWritten: false,
         version: HOOKS_EXPORT_VERSION,
-        skippedReason: syncHooks ? 'Hooks export current' : 'skipped (target≠kimi/grok/all)',
+        skippedReason: syncHooks ? 'Hooks export current' : 'skipped (target=claude)',
       };
 
   const syncGrokUser = target === 'all' || target === 'grok';
@@ -374,6 +445,7 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
       claude: { ...manifest.targets.claude, ...prev.targets.claude },
       kimi: { ...manifest.targets.kimi, ...prev.targets.kimi },
       grok: { ...manifest.targets.grok, ...prev.targets.grok },
+      codex: { ...manifest.targets.codex, ...prev.targets.codex },
       cursor: { ...manifest.targets.cursor, ...prev.targets.cursor },
     };
   }
@@ -394,6 +466,13 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
         : prev?.targets?.grok?.rulesVersion ?? GROK_RULES_VERSION,
     };
   }
+  if (mcp.codexWritten || existsSync(join(projectDir, '.codex', 'config.toml'))) {
+    manifest.targets.codex = {
+      ...manifest.targets.codex,
+      enabled: true,
+      mcpVersion: mcp.codexWritten ? MCP_EXPORT_VERSION : prev?.targets?.codex?.mcpVersion,
+    };
+  }
   if (cursorRules.written || existsSync(join(projectDir, '.cursor', 'rules', 'svs-policy.mdc'))) {
     manifest.targets.cursor = {
       ...manifest.targets.cursor,
@@ -404,6 +483,16 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
     manifest.cursorRules = { version: CURSOR_RULES_VERSION };
   } else if (prev?.cursorRules) {
     manifest.cursorRules = prev.cursorRules;
+  }
+
+  if (
+    agentsSkills.nativeSkillWritten ||
+    agentsSkills.curatedCopied > 0 ||
+    existsSync(join(projectDir, AGENTS_SKILLS_NATIVE_REL))
+  ) {
+    manifest.agentsSkills = { version: AGENTS_SKILLS_VERSION };
+  } else if (prev?.agentsSkills) {
+    manifest.agentsSkills = prev.agentsSkills;
   }
 
   if (
@@ -442,7 +531,11 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
     hooksExport.kimiLocalUpdated ||
     hooksExport.kimiUserUpdated ||
     hooksExport.grokHooksWritten ||
+    hooksExport.codexHooksWritten ||
+    hooksExport.cursorHooksWritten ||
     existsSync(join(projectDir, GROK_HOOKS_REL)) ||
+    existsSync(join(projectDir, CODEX_HOOKS_REL)) ||
+    existsSync(join(projectDir, CURSOR_HOOKS_REL)) ||
     existsSync(join(projectDir, '.claude', 'hooks', 'svs-bridge.mjs'))
   ) {
     manifest.hooksExport = { version: HOOKS_EXPORT_VERSION };
@@ -468,9 +561,11 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
   const hasMcpSidecars =
     mcp.kimiWritten ||
     mcp.grokWritten ||
+    mcp.codexWritten ||
     mcp.cursorWritten ||
     existsSync(join(projectDir, '.kimi-code', 'mcp.json')) ||
     existsSync(join(projectDir, '.grok', 'config.toml')) ||
+    existsSync(join(projectDir, '.codex', 'config.toml')) ||
     existsSync(join(projectDir, '.cursor', 'mcp.json'));
   if (hasMcpSidecars) {
     manifest.mcpExport = { version: MCP_EXPORT_VERSION };
@@ -491,6 +586,7 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
       version: cursorRules.version,
       skippedReason: cursorRules.skippedReason,
     },
+    agentsSkills,
     kimiLocal: {
       ...kimiLocalResult,
       gitignoreUpdated,

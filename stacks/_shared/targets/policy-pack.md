@@ -1,11 +1,11 @@
 ---
-svs-version: 2.1.0
+svs-version: 2.2.0
 ---
 
-# Shared policy pack (Kimi / Grok / Cursor)
+# Shared policy pack (Kimi / Grok / Codex / Cursor)
 
 Condensed always-on engineering rules from `start-vibing-stacks` memories. Claude Code loads
-`.claude/memories/*`; this pack keeps Kimi, Grok, and Cursor aligned with the same workflow.
+`.claude/memories/*`; this pack keeps Kimi, Grok, Codex CLI, and Cursor aligned with the same workflow.
 
 ## Hard limits (always win)
 
@@ -19,21 +19,23 @@ Condensed always-on engineering rules from `start-vibing-stacks` memories. Claud
 ## Engineering rules
 
 - **Verify before claiming:** read/grep files and run checks before asserting pass/fail; execute all parts of multi-part requests without stalling.
-- **Multi-instance & main-only ship:** multiple CLIs share one working tree and HEAD. Stay on `main` for releases; commit only your session's files via `scope.ts commit` (never `git add -A`). Use `/svs-peers` and `.claude/state/handoffs.jsonl` to coordinate across Claude, Grok, and Kimi.
-- **Custom project skills (auto-synced across CLIs):** when the user asks to save a reusable pattern/workflow as a skill — or after solving a recurring project-specific task worth capturing — create `.claude/skills/<slug>/SKILL.md` (or `.grok/skills/<slug>/SKILL.md` / `.kimi-code/skills/<slug>/SKILL.md`) with valid YAML frontmatter (`name`, narrow `description`, `version: 1.0.0`) and critical rules at the **top** (post-compact safe). The SVS `post-tool-use` hook automatically mirrors the skill directory across Claude, Grok, and Kimi and logs a peer handoff so parallel sessions immediately pick it up. Never delete user-created skills on migrate.
+- **Multi-instance & main-only ship:** multiple CLIs/IDEs share one working tree and HEAD. Stay on `main` for releases; commit only your session's files via `scope.ts commit` (never `git add -A`). Use `/svs-peers` (`peers.ts list|locks|notify|handoff`) and `.claude/state/handoffs.jsonl` to coordinate across Claude, Grok, Kimi, Codex CLI, and Cursor.
+- **Lightweight spec flow (`/spec`):** for non-trivial features or multi-file refactors, follow `spec-driven-flow` (clarify → short `docs/specs/<slug>.md` ≤ 80 lines → atomic plan → RED-GREEN TDD).
+- **Custom project skills (auto-synced across CLIs):** when the user asks to save a reusable pattern/workflow as a skill — or after solving a recurring project-specific task worth capturing — create `.claude/skills/<slug>/SKILL.md` (or `.agents/skills/<slug>/SKILL.md` / `.grok/skills/<slug>/SKILL.md` / `.kimi-code/skills/<slug>/SKILL.md`) with valid YAML frontmatter (`name`, narrow `description`, `version: 1.0.0`) and critical rules at the **top** (post-compact safe). The SVS `post-tool-use` hook automatically mirrors the skill directory across Claude, `.agents/skills/` (Cursor/Codex/OpenCode/Gemini), Grok, and Kimi and logs a peer handoff so parallel sessions immediately pick it up. Never delete user-created skills on migrate.
 - **Local UI verification (php / nodejs / python):** run headless Chromium via Playwright on `127.0.0.1` before finishing web UI changes. PHP with `resources/js`: `php artisan serve --host=127.0.0.1 --port=8000` + `npm run dev -- --host 127.0.0.1 --port 5173`. React Native uses Jest + RNTL; macOS uses `xcodebuild`. Never browse third-party sites in the verification harness.
 - **React / Laravel UI:** read project `design-system` first (copy per target — never symlink, never delete on migrate). Apply CSS-first tokens → recipe `.js` → `<Button variant size>`. On Laravel, prefer a **precompiled Vite React SPA** fetching async data via Axios from secured `routes/api.php` endpoints (no Inertia SSR server; client-side `Inertia::render` optional). Keep services and jobs under `app/Services/<Domain>/` and `app/Jobs/<Domain>/`, and run `node scripts/check-laravel-layout.mjs`. Current floors: React ≥ 19.3.1, Tailwind ≥ 4.3, Axios ≥ 1.21.0 (`allowAbsoluteUrls: false`).
 - **Expo / React Native:** native `View`/`Text`, Expo Router, SecureStore, TanStack Query, Zod, Jest + RNTL. No secrets in `EXPO_PUBLIC_*`.
 - **macOS / Apple:** SwiftUI + AppKit/UIKit, SwiftData/GRDB + `sqlite-vec` + FTS5, Metal 4, MLX Swift / FoundationModels, `xcodebuild` tests, entitlement checks.
-- **Security review & Post-Quantum Crypto:** defensive OWASP/CWE review of owned code only. Check `security-baseline/cve-watchlist.md` on lockfile hit. Prefer hybrid PQC (TLS 1.3 `X25519MLKEM768`, `ML-KEM`/`ML-DSA`/`SLH-DSA`, 256-bit AEAD, Argon2id, crypto-agile envelopes — see `crypto-post-quantum`); forbid AES-128 (`Fernet`), unkeyed blind indexes, and non-constant-time MAC compares. `security-auditor` VETO applies to CRIT/HIGH findings.
+- **Security review & Post-Quantum Crypto:** defensive OWASP/CWE review of owned code only. Check `security-baseline/cve-watchlist.md` on lockfile hit (or run `npx start-vibing-stacks doctor`). Prefer hybrid PQC (TLS 1.3 `X25519MLKEM768`, `ML-KEM`/`ML-DSA`/`SLH-DSA`, 256-bit AEAD, Argon2id, crypto-agile envelopes — see `crypto-post-quantum`); forbid AES-128 (`Fernet`), unkeyed blind indexes, and non-constant-time MAC compares. `security-auditor` VETO applies to CRIT/HIGH findings.
 - **Grok finalize & subagents:** one `documenter` spawn (`why=` `slug=` `gotcha=` if any) stamps `codebase-knowledge` domains + prepends `CLAUDE.md ## Recent Changes` + Attention crumb. `capability_mode: all`, `background: true`, `isolation: none`, do not pass `reasoning_effort` or `model` on spawn; writer roles pin `low`. Parent-inline when ≤ 5 files. Do not `--push` C1 before documenter; push after C2 on `main`.
 
-## MCP discovery & migration (Kimi / Grok / Cursor)
+## MCP discovery & migration (Kimi / Grok / Codex / Cursor)
 
 When MCP tools are missing in this session, find and sync them via:
 
 ```bash
 npx --yes start-vibing-stacks@latest migrate --apply
+npx --yes start-vibing-stacks@latest doctor
 ```
 
 `migrate` merges `~/.claude.json` with project `.claude/` configs before writing target side-cars. Drop consumer connectors (Gmail / Calendar / Drive); keep Vercel / Next DevTools MCP only on `nodejs` stacks.
@@ -42,11 +44,13 @@ npx --yes start-vibing-stacks@latest migrate --apply
 |---|---|
 | Kimi | `.kimi-code/mcp.json` (`{ "mcpServers": { … } }`) |
 | Grok | `.grok/config.toml` (`# SVS:MCP:START` … `# SVS:MCP:END`) |
-| Cursor | `.cursor/mcp.json` |
+| Codex CLI | `.codex/config.toml` (`# SVS:MCP:START` … `# SVS:MCP:END`) |
+| Cursor | `.cursor/mcp.json` (normalized `${env:VAR}` / `${workspaceFolder}`, non-destructive merge) |
 
 Merge without wiping unrelated servers. Never paste API keys into chat. Full guide: `.claude/memories/multi-target-mcp-discovery.md`.
 
 ## Claude parity
 
 Full memories live under `.claude/memories/` (auto-loaded via Claude `settings.json`).
-After `npx --yes start-vibing-stacks@latest migrate --apply`, `AGENTS.md` stays synced automatically.
+Portable skills live under `.agents/skills/` (auto-discovered by Cursor, Codex CLI, OpenCode, and Gemini CLI).
+After `npx --yes start-vibing-stacks@latest migrate --apply`, `AGENTS.md` and `.agents/skills/` stay synced automatically.
