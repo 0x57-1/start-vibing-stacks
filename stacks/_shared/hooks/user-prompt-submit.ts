@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.32.0
+// @sv-version: 1.33.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -591,6 +591,25 @@ async function main(): Promise<void> {
         systemMessage: buildStatusOnlyMessage(peersBlock, recoveryBlock) + routeBlock,
       })
     );
+    process.exit(0);
+  }
+
+  // Codex CLI & Cursor — concise native workflow (AGENTS.md + .agents/skills/ + scoped commits).
+  if (target === 'codex' || target === 'cursor') {
+    const label = target === 'codex' ? 'CODEX' : 'CURSOR';
+    const systemMessage =
+      `${label} WORKFLOW (Stack: ${stackName}): Follow AGENTS.md + .agents/skills/. ` +
+      `Quality gates: ${qualityCmd}. ` +
+      `Multi-instance safe: NEVER \`git add -A\` — commit only this session's files via ` +
+      `\`npx tsx .claude/hooks/scope.ts commit "<type>: <summary>"\` and PREPEND a \`### ${today} · <branch> · <ver>\` entry under \`CLAUDE.md ## Recent Changes\` after source edits.` +
+      recoveryBlock +
+      peersBlock +
+      themeParityBlock +
+      verifyBlock +
+      multiPartBlock +
+      shipBlock +
+      routeBlock;
+    console.log(JSON.stringify({ continue: true, systemMessage }));
     process.exit(0);
   }
 

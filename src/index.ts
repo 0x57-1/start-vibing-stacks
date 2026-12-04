@@ -50,6 +50,7 @@ const FLAGS = {
   ci: args.includes('--ci'),
   strict: args.includes('--strict'),
   json: args.includes('--json'),
+  safe: args.includes('--safe'),
   target: parseFlagValue('--target'),
 };
 
@@ -70,10 +71,11 @@ if (FLAGS.help) {
     npx --yes start-vibing-stacks@latest [command] [options]
 
   ${chalk.bold('Commands:')}
-    (default)         Setup or resume current project
-                      Resume: Launch auto-migrates when outdated.
-                      npx @latest can stick; this CLI re-runs the registry version.
-                      Launch Grok = grok --always-approve --trust
+    (default)         Setup or resume current project (BypassMode ON by default)
+                      Claude: --dangerously-skip-permissions
+                      Codex:  --dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust
+                      Kimi:   --auto (Never Ask)
+                      Grok:   --permission-mode bypassPermissions --always-approve --trust
     migrate           Compare installed vs bundled skill/agent/memory versions
                       Syncs AGENTS.md + .agents/skills + MCP + hooks (Claude/Kimi/Grok/Codex/Cursor)
                       --apply updates, then opens the launcher (TTY).
@@ -89,6 +91,7 @@ if (FLAGS.help) {
     --ci              doctor/check: non-zero exit on errors (pair with --strict for warnings)
     --strict          doctor/check: treat warnings as failures
     --json            doctor/check: emit machine-readable JSON report
+    --safe            Launch CLIs without BypassMode (or set SVS_BYPASS=0)
     --skip-update     Launch without auto migrate --apply (not recommended)
     --force-legacy    Overwrite legacy hooks (no @sv-version) AND legacy commands
                       (no version: frontmatter) — each gets a timestamped .bak
@@ -162,6 +165,7 @@ async function main(): Promise<void> {
 
   while (true) {
     if (configured) {
+      const { isBypassEnabled } = await import('./targets/index.js');
       const next = await reopenMenu({
         projectDir,
         projectName,
@@ -171,6 +175,7 @@ async function main(): Promise<void> {
         forceHooks: FLAGS.forceHooks,
         noClaude: FLAGS.noClaude,
         pkgVersion: PKG_VERSION,
+        bypass: FLAGS.safe ? false : isBypassEnabled(),
       });
       autoApply = false;
       if (next === 'exit') return;

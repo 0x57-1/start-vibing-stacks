@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
 
-export const HOOKS_EXPORT_VERSION = '2.0.0';
+export const HOOKS_EXPORT_VERSION = '2.1.0';
 export const GROK_HOOKS_REL = '.grok/hooks/svs.json';
 export const CODEX_HOOKS_REL = '.codex/hooks.json';
 export const CURSOR_HOOKS_REL = '.cursor/hooks.json';
@@ -35,7 +35,6 @@ const HOOK_SPECS: HookSpec[] = [
   { event: 'SessionStart', hook: 'session-start', timeout: 15 },
   { event: 'UserPromptSubmit', hook: 'user-prompt-submit', timeout: 15 },
   { event: 'PreToolUse', matcher: EDIT_MATCHER, hook: 'pre-tool-use', timeout: 10 },
-  { event: 'PreToolUse', matcher: EDIT_MATCHER, hook: 'plan-gate', timeout: 10 },
   { event: 'PostToolUse', matcher: EDIT_MATCHER, hook: 'post-tool-use', timeout: 10 },
   { event: 'PreCompact', hook: 'pre-compact', timeout: 10 },
   { event: 'PostCompact', hook: 'post-compact', timeout: 10 },
@@ -57,7 +56,6 @@ const GROK_HOOK_SPECS: HookSpec[] = [
   { event: 'SessionStart', hook: 'session-start', timeout: 15 },
   { event: 'UserPromptSubmit', hook: 'user-prompt-submit', timeout: 15 },
   { event: 'PreToolUse', matcher: EDIT_MATCHER, hook: 'pre-tool-use', timeout: 10 },
-  { event: 'PreToolUse', matcher: EDIT_MATCHER, hook: 'plan-gate', timeout: 10 },
   { event: 'PreToolUse', matcher: SPAWN_MATCHER, hook: 'grok-spawn-pin', timeout: 10 },
   { event: 'PostToolUse', matcher: EDIT_MATCHER, hook: 'post-tool-use', timeout: 10 },
   { event: 'PreCompact', hook: 'pre-compact', timeout: 10 },

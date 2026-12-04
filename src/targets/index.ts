@@ -28,12 +28,16 @@ export type { GenerateAgentsMdOptions, GenerateAgentsMdResult } from './agents-m
 export {
   isBinaryOnPath,
   availableLaunchTargets,
+  buildLaunchArgs,
+  isBypassEnabled,
   launchTarget,
   resolveLaunchSpec,
   launchMenuLabel,
   formatLaunchCommand,
   ensureGrokFolderTrust,
+  ensureCodexFolderTrust,
 } from './launch.js';
+export type { LaunchOptions } from './launch.js';
 export { syncTargets, packageVersion } from './sync.js';
 export type { SyncTargetsOptions, SyncTargetsResult } from './sync.js';
 export {
@@ -59,9 +63,11 @@ export {
 export type { McpExportResult, ExportMcpOptions, ClaudeMcpServers } from './mcp-export.js';
 export {
   exportCursorRules,
+  exportCursorCliConfig,
   cursorRulesNeedsUpdate,
   CURSOR_RULES_VERSION,
   CURSOR_RULES_REL,
+  CURSOR_CLI_CONFIG_REL,
 } from './cursor-rules.js';
 export type { CursorRulesResult } from './cursor-rules.js';
 export {

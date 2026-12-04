@@ -22,15 +22,14 @@ const EXAMPLE_SRC = join(
 );
 
 /**
+ * 1.6.0: BypassMode parity — default_permission_mode = "auto" (Kimi 2.8+ Never Ask)
+ * and default_plan_mode = false so users aren't blocked by plan/risk prompts every turn
+ * (toggle `/plan` or Shift-Tab anytime).
  * 1.4.0: own skill tree under `.kimi-code/skills/` — same curated set as Grok,
  * plus Kimi svs-policy / svs-dev-process / svs-document / svs-memory-index.
  * Memory bodies stay in `.claude/memories/`.
- * 1.3.0: memory index only.
- * 1.2.0: default_permission_mode = yolo (parity with Claude Launch
- * --dangerously-skip-permissions) so MCP/tool calls are not prompted every turn.
- * Plan mode stays on (plan-then-act); exit plan still needs approval.
  */
-export const KIMI_LOCAL_VERSION = '1.5.0';
+export const KIMI_LOCAL_VERSION = '1.6.0';
 export const KIMI_LOCAL_REL = '.kimi-code/local.toml';
 export const KIMI_LOCAL_EXAMPLE_REL = '.kimi-code/local.toml.example';
 
@@ -57,10 +56,10 @@ function skillsBlock(projectDir: string): string {
     '# Skills: .kimi-code/skills/ (curated + active stack + svs-*). Fallback: extra_skill_dirs.',
     '# Agents: .kimi-code/agents/ (lean Kimi-native inline protocols; no Claude Task bloat).',
     '# Memories: svs-memory-index → .claude/memories/ (pointers only, no file copy)',
-    '# yolo ≈ Claude --dangerously-skip-permissions (tools/MCP auto-approved).',
-    '# Plan mode still on — approve the plan once; tools inside the turn are auto-allowed.',
-    'default_plan_mode = true',
-    'default_permission_mode = "yolo"',
+    '# auto ≈ Claude --dangerously-skip-permissions (Never Ask; tools/MCP auto-approved).',
+    '# Toggle Plan mode on demand via `/plan` or Shift-Tab.',
+    'default_plan_mode = false',
+    'default_permission_mode = "auto"',
     'merge_all_available_skills = true',
     `extra_skill_dirs = [${JSON.stringify(skillsAbs)}]`,
     `extra_agent_dirs = [${JSON.stringify(agentsAbs)}]`,
@@ -90,7 +89,7 @@ export function kimiLocalNeedsUpdate(projectDir: string): {
       !SKILLS_BLOCK_RE.test(raw) ||
       !raw.includes(`svs-version: ${KIMI_LOCAL_VERSION}`) ||
       !raw.includes('extra_agent_dirs') ||
-      !raw.includes('default_permission_mode = "yolo"');
+      !raw.includes('default_permission_mode = "auto"');
   }
   return {
     exampleMissing: !existsSync(examplePath),
@@ -137,7 +136,7 @@ export function exportKimiLocal(
         opts.force ||
         !existing.includes(`svs-version: ${KIMI_LOCAL_VERSION}`) ||
         !existing.includes('extra_agent_dirs') ||
-        !existing.includes('default_permission_mode = "yolo"')
+        !existing.includes('default_permission_mode = "auto"')
       ) {
         writeFileSync(localPath, existing.replace(SKILLS_BLOCK_RE, block.trimEnd() + '\n'));
         localUpdated = true;

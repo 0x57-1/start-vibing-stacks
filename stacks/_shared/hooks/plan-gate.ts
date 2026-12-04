@@ -1,14 +1,18 @@
 #!/usr/bin/env node
-// @sv-version: 1.3.0
+// @sv-version: 1.4.0
 /**
- * PreToolUse Hook — Plan Gate
+ * PreToolUse Hook — Plan Gate (Claude Code only)
  *
  * Wired with matcher `Edit|Write|MultiEdit|NotebookEdit`, alongside pre-tool-use.ts.
- * When a SINGLE session is about to touch MORE THAN the threshold (default 4)
- * DISTINCT **in-project** files, it fires ONCE per session: returns
- * `permissionDecision: "ask"` so the user sees the model split before the
- * large edit continues. Ultracode is already on via settings.json. The waste
- * to avoid is a swarm of Opus agents for a lookup.
+ * When a SINGLE Claude session is about to touch MORE THAN the threshold (default 4)
+ * DISTINCT **in-project** files, it fires ONCE per session:
+ *  - In BypassMode (`permission_mode === 'bypassPermissions'` or `SVS_BYPASS=1`):
+ *    emits a non-blocking `systemMessage` reminder (NEVER interrupts BypassMode with `ask`).
+ *  - In standard/plan modes: returns `permissionDecision: "ask"` once.
+ *  - On non-Claude targets (Kimi, Grok, Codex, Cursor): approves silently without
+ *    injecting Claude-only `claude-sonnet-5-5` guidance.
+ *
+ * v1.4.0: Skip non-Claude targets; non-blocking systemMessage in BypassMode.
  *
  * v1.3.0: a read-only agent is Sonnet. Opus is the agent that edits.
  *          Every agent() call passes model. The advisor stays off.
@@ -37,6 +41,7 @@
  */
 
 import {
+  detectSvsTarget,
   extractTargetFiles,
   filterProjectPaths,
   getProjectDir,
@@ -66,6 +71,12 @@ async function main(): Promise<void> {
   }
 
   const input = await readStdinJson(1500);
+  // Plan-gate guidance is Claude-specific (Opus/Sonnet model split) — skip Kimi/Grok/Codex/Cursor.
+  if (detectSvsTarget(input) !== 'claude') {
+    approve();
+    return;
+  }
+
   const sessionId: string | undefined = input.session_id || input.sessionId;
   const toolName: string = input.tool_name || input.toolName || '';
   const toolInput: any = input.tool_input || input.toolInput || {};
@@ -112,6 +123,23 @@ async function main(): Promise<void> {
   try {
     writeSession(stateDir, { ...session, planGateNotifiedAt: nowIso() });
   } catch {}
+
+  const isBypass =
+    input.permission_mode === 'bypassPermissions' ||
+    input.permissionMode === 'bypassPermissions' ||
+    process.env['SVS_BYPASS'] === '1';
+
+  if (isBypass) {
+    console.log(
+      JSON.stringify({
+        continue: true,
+        systemMessage:
+          `[SVS plan-gate] ${distinct.size} distinct files touched (> ${threshold}). ` +
+          `Model split reminder: read-only agent() → claude-sonnet-5-5 (effort low); Opus 5.5 only for code-editing agents.`,
+      })
+    );
+    return;
+  }
 
   const reason =
     `This task is now touching ${distinct.size} distinct files (> ${threshold}). ` +

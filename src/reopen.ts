@@ -61,6 +61,7 @@ export async function reopenMenu(opts: {
   forceHooks: boolean;
   noClaude: boolean;
   pkgVersion: string;
+  bypass?: boolean;
 }): Promise<'reconfig' | 'exit'> {
   const copy = messages(opts.lang);
   let existing: { name?: string; stack?: string; framework?: string; database?: string } = {};
@@ -89,6 +90,7 @@ export async function reopenMenu(opts: {
   };
 
   let autoApply = opts.autoApply;
+  let bypassMode = opts.bypass !== false;
   let bannerNotice: { kind: 'info' | 'warn'; text: string } | null = null;
   let lastReceipt: string[] | null = null;
   const icons: Record<string, string> = { claude: '🟠', kimi: '🌙', grok: '⚡', codex: '🟢' };
@@ -143,13 +145,21 @@ export async function reopenMenu(opts: {
       bannerNotice = null;
     }
 
+    const modeBadge = bypassMode
+      ? chalk.green('⚡ BypassMode')
+      : chalk.yellow('🛡️ Safe');
     const launchChoices = availableLaunchTargets()
       .filter((t) => !(t.id === 'claude' && opts.noClaude))
       .map((t) => ({
-        name: `${icons[t.id] || '🚀'}  ${copy.open(products[t.id] || t.label)}`,
+        name: `${icons[t.id] || '🚀'}  ${copy.open(products[t.id] || t.label)}  ${chalk.dim(`(${bypassMode ? t.bypassSummary : t.safeArgs.join(' ') || 'default'})`)}`,
         value: `launch:${t.id}`,
       }));
     if (launchChoices.length === 0) ui.warn(copy.noAgent);
+
+    const bypassToggleChoice = {
+      name: `${bypassMode ? '⚡' : '🛡️'}  ${opts.lang === 'pt' ? 'Modo:' : 'Mode:'} ${modeBadge}  ${chalk.dim(opts.lang === 'pt' ? '(alternar)' : '(toggle)')}`,
+      value: 'toggle-bypass',
+    };
 
     const updateChoice = {
       name: pendingTotal > 0 ? `📦  ${chalk.yellow(copy.update(pendingTotal))}` : `📦  ${copy.update(0)}`,
@@ -159,7 +169,7 @@ export async function reopenMenu(opts: {
     const menuChoices: unknown[] = [
       ...(pendingTotal > 0 ? [updateChoice, new inquirer.Separator()] : []),
       ...launchChoices,
-      ...(launchChoices.length > 0 ? [new inquirer.Separator()] : []),
+      ...(launchChoices.length > 0 ? [new inquirer.Separator(), bypassToggleChoice] : []),
       ...(pendingTotal > 0 ? [] : [updateChoice]),
       { name: `🔄  ${copy.reconfig}`, value: 'reconfig' },
       { name: `✕   ${chalk.dim(copy.exit)}`, value: 'exit' },
@@ -189,6 +199,10 @@ export async function reopenMenu(opts: {
         spin.stop();
       }
       lastReceipt = receiptLines(quiet);
+      continue;
+    }
+    if (action === 'toggle-bypass') {
+      bypassMode = !bypassMode;
       continue;
     }
     if (action === 'exit') return 'exit';
@@ -298,7 +312,7 @@ export async function reopenMenu(opts: {
 
     const resumeId = session || undefined;
     const product = products[targetId] || targetId;
-    const result = launchTarget(opts.projectDir, targetId, resumeId);
+    const result = launchTarget(opts.projectDir, targetId, resumeId, { bypass: bypassMode });
     bannerNotice = result.ok
       ? { kind: 'info', text: copy.ended(product) }
       : { kind: 'warn', text: copy.failed(product) };

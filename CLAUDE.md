@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.5.0
+Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), Claude (`--dangerously-skip-permissions`), and Cursor CLI (`.cursor/cli.json`), plus `--safe` / `SVS_BYPASS=0` toggle, `plan-gate` & `stop-validator`/`user-prompt-submit` fixes, and 9th test suite (`flow-simulation.test.ts`).
+
 ### 2026-12-04 · main · v3.4.1
 Fixed Windows `svs-bridge.mjs` hook spawning (`shell: true` for `npx tsx` on `win32`)
 so cross-model file leases and hooks run cleanly on Ubuntu, macOS, and Windows CI.
@@ -60,10 +63,6 @@ Major milestone release consolidating zero-latency `prompt-router.ts`, lean boot
 memories, cross-model multi-instance leases/handoffs, 5-stack Dec 2026 architecture
 & security baselines, rebuilt ~100 ms CLI/session picker UX, and full README overhaul.
 
-### 2026-12-04 · main · v2.134.0
-Rebuilt CLI terminal UX & session picker end-to-end: fast head/tail transcript
-reader (~100 ms), real `/rename` & `agent-name`, live dots, unified single-picker.
-
 ---
 
 ## 30 Seconds Overview
@@ -82,7 +81,7 @@ Run via `npx start-vibing-stacks` — no install required.
 | Language | TypeScript **strict mode** (`ES2022` ESM) |
 | Build | `tsc` → `dist/` (gitignored, shipped to npm via `prepublishOnly`) |
 | CLI deps | `chalk`, `inquirer`, `ora`, `semver` |
-| Test | `npm test` (8 offline suites) |
+| Test | `npm test` (9 offline suites) |
 | Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → test → tag/release → `npm publish --provenance`) |
 
 ---
@@ -101,7 +100,7 @@ start-vibing-stacks/
 │   ├── frontend/{react,react-inertia}/skills/
 │   └── {php,nodejs,python,react-native,macos}/ # stack.json, skills/, scripts/, workflows/, memories/
 ├── templates/                  # CLAUDE-{php,nodejs,python,react-native,macos,default}.md
-├── test/                       # 8 offline suites
+├── test/                       # 9 offline suites
 └── .github/workflows/          # ci.yml (3-OS), auto-release.yml, publish.yml
 ```
 
@@ -188,7 +187,7 @@ To opt out of release on a commit (e.g., docs-only): include `[skip release]` in
 
 ```bash
 npm run build   # tsc strict — MUST pass
-npm test        # 8 offline suites (prompt-router, multi-instance, repo-lint, setup-migrate, sessions-ui, compaction, skill-sync-platform, cursor-codex-doctor)
+npm test        # 9 offline suites (prompt-router, multi-instance, repo-lint, setup-migrate, sessions-ui, compaction, skill-sync-platform, cursor-codex-doctor, flow-simulation)
 ```
 
 Manual smoke test before release:

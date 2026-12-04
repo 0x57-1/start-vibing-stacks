@@ -11,10 +11,39 @@ const __dirname = dirname(__filename);
 const PACKAGE_ROOT = resolve(__dirname, '../..');
 const POLICY_PACK = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'policy-pack.md');
 
-/** Bump when the .mdc shape or the packed policy text changes. */
-export const CURSOR_RULES_VERSION = '2.0.0';
+/** Bump when the .mdc shape, .cursor/cli.json, or packed policy text changes. */
+export const CURSOR_RULES_VERSION = '2.1.0';
 
 export const CURSOR_RULES_REL = '.cursor/rules/svs-policy.mdc';
+export const CURSOR_CLI_CONFIG_REL = '.cursor/cli.json';
+
+const CURSOR_CLI_DEFAULT_ALLOW = [
+  'Read(**)',
+  'Write(**)',
+  'Shell(git:*)',
+  'Shell(npm:*)',
+  'Shell(npx:*)',
+  'Shell(pnpm:*)',
+  'Shell(bun:*)',
+  'Shell(node:*)',
+  'Shell(php:*)',
+  'Shell(composer:*)',
+  'Shell(python3:*)',
+  'Shell(pytest:*)',
+  'Shell(swift:*)',
+  'Shell(xcodebuild:*)',
+  'Mcp(*:*)',
+];
+
+const CURSOR_CLI_DEFAULT_DENY = [
+  'Read(.env)',
+  'Read(.env.*)',
+  'Write(**/.env)',
+  'Write(**/.env.*)',
+  'Write(**/*.key)',
+  'Write(**/*.pem)',
+  'Shell(rm:-rf /)',
+];
 
 export interface CursorRulesResult {
   written: boolean;
@@ -59,9 +88,10 @@ export function cursorRulesNeedsUpdate(projectDir: string): {
   installedVersion: string | null;
 } {
   const dest = join(projectDir, CURSOR_RULES_REL);
-  const missing = !existsSync(dest);
+  const cliDest = join(projectDir, CURSOR_CLI_CONFIG_REL);
+  const missing = !existsSync(dest) || !existsSync(cliDest);
   const installedVersion = parseInstalledCursorRulesVersion(dest);
-  if (missing) return { missing: true, outdated: false, installedVersion: null };
+  if (missing) return { missing: true, outdated: false, installedVersion };
   if (!installedVersion) return { missing: false, outdated: true, installedVersion: null };
   return {
     missing: false,
@@ -90,7 +120,7 @@ export function exportCursorRules(
 
   const body = [
     '---',
-    `description: start-vibing-stacks shared policy (hard limits, ads/donation, owned infra)`,
+    `description: start-vibing-stacks shared engineering, security, and multi-instance policy`,
     'alwaysApply: true',
     `svs-version: ${CURSOR_RULES_VERSION}`,
     'generated-by: start-vibing-stacks',
@@ -108,5 +138,61 @@ export function exportCursorRules(
 
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, body);
+  exportCursorCliConfig(projectDir, { force: opts.force });
   return { written: true, path: dest, version: CURSOR_RULES_VERSION };
+}
+
+/**
+ * Non-destructive merge of project-level Cursor CLI permissions (`.cursor/cli.json`).
+ * Gives Cursor Agent CLI smooth Bypass-like dev ergonomics (Read/Write/dev Shell/MCPs)
+ * while keeping secret-file deny guardrails intact. Preserves any user rules.
+ */
+export function exportCursorCliConfig(
+  projectDir: string,
+  opts: { force?: boolean } = {}
+): { written: boolean; path: string } {
+  const dest = join(projectDir, CURSOR_CLI_CONFIG_REL);
+  let existing: Record<string, unknown> = {};
+  const hadFile = existsSync(dest);
+  if (hadFile) {
+    try {
+      const parsed = JSON.parse(readFileSync(dest, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        existing = parsed as Record<string, unknown>;
+      }
+    } catch {
+      return { written: false, path: dest };
+    }
+  }
+
+  const prevPerms =
+    existing.permissions && typeof existing.permissions === 'object' && !Array.isArray(existing.permissions)
+      ? (existing.permissions as { allow?: unknown; deny?: unknown })
+      : {};
+  const prevAllow = Array.isArray(prevPerms.allow) ? prevPerms.allow.filter((x): x is string => typeof x === 'string') : [];
+  const prevDeny = Array.isArray(prevPerms.deny) ? prevPerms.deny.filter((x): x is string => typeof x === 'string') : [];
+
+  const mergedAllow = [...new Set([...prevAllow, ...CURSOR_CLI_DEFAULT_ALLOW])];
+  const mergedDeny = [...new Set([...prevDeny, ...CURSOR_CLI_DEFAULT_DENY])];
+
+  const unchanged =
+    hadFile &&
+    !opts.force &&
+    mergedAllow.length === prevAllow.length &&
+    mergedDeny.length === prevDeny.length;
+  if (unchanged) {
+    return { written: false, path: dest };
+  }
+
+  const next = {
+    ...existing,
+    permissions: {
+      ...prevPerms,
+      allow: mergedAllow,
+      deny: mergedDeny,
+    },
+  };
+  mkdirSync(dirname(dest), { recursive: true });
+  writeFileSync(dest, JSON.stringify(next, null, 2) + '\n');
+  return { written: true, path: dest };
 }

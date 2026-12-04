@@ -11,8 +11,12 @@ export interface TargetLaunchSpec {
   label: string;
   /** Binary name on PATH */
   bin: string;
-  /** argv after the binary */
+  /** Default BypassMode argv (auto-approve without repetitive confirmations) */
   args: string[];
+  /** Opt-in safe/confirm argv used when `--safe` or `SVS_BYPASS=0` is set */
+  safeArgs: string[];
+  /** Short human-readable summary of the active BypassMode flags */
+  bypassSummary: string;
 }
 
 export interface AgentsMdMeta {
@@ -60,32 +64,40 @@ export const LAUNCH_SPECS: TargetLaunchSpec[] = [
     id: 'claude',
     label: 'Claude Code',
     bin: 'claude',
-    // Launch convenience only — project settings.json stays defaultMode: plan.
+    // BypassMode — skips per-tool prompts; project settings.json keeps defaultMode: plan for bare runs.
     args: ['--dangerously-skip-permissions'],
+    safeArgs: [],
+    bypassSummary: '--dangerously-skip-permissions',
   },
   {
     id: 'kimi',
     label: 'Kimi Code',
     bin: 'kimi',
-    // Parity with Claude Launch --dangerously-skip-permissions (tools/MCP auto-approve).
-    args: ['--yolo'],
+    // Kimi 2.8+: `--auto` = Never Ask (true BypassMode parity); `--yolo` = Ask When Needed (safe fallback).
+    args: ['--auto'],
+    safeArgs: ['--yolo'],
+    bypassSummary: '--auto',
   },
   {
     id: 'grok',
     label: 'Grok',
     bin: 'grok',
-    // Parity with Claude Launch bypass (--always-approve; alias --yolo).
-    // Grok 1.0.4: `--trust` is hidden from `--help` but still accepted — same as
-    // `/hooks-trust`; writes ~/.grok/trusted_folders.toml (hooks + project MCP/LSP).
-    // Subagents are on by default (`--no-subagents` disables). Do not pass
-    // `--restore-code` on resume (chat-only unless the user asks).
-    args: ['--always-approve', '--trust'],
+    // Grok 1.0+: native `--permission-mode bypassPermissions` + `--always-approve --trust`.
+    // Also persists ~/.grok/trusted_folders.toml via ensureGrokFolderTrust.
+    args: ['--permission-mode', 'bypassPermissions', '--always-approve', '--trust'],
+    safeArgs: ['--permission-mode', 'acceptEdits', '--trust'],
+    bypassSummary: '--permission-mode bypassPermissions --always-approve --trust',
   },
   {
     id: 'codex',
     label: 'Codex CLI',
     bin: 'codex',
-    args: ['--full-auto'],
+    // Codex CLI 2026: true BypassMode parity with Claude `--dangerously-skip-permissions`
+    // + `--dangerously-bypass-hook-trust` so `.codex/hooks.json` runs without prompts.
+    // Also persists `[projects."<abs>"] trust_level = "trusted"` in ~/.codex/config.toml.
+    args: ['--dangerously-bypass-approvals-and-sandbox', '--dangerously-bypass-hook-trust'],
+    safeArgs: ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'],
+    bypassSummary: '--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust',
   },
 ];
 

@@ -1,0 +1,733 @@
+/**
+ * Multi-Model Execution Flow Simulation & BypassMode Test Suite
+ *
+ * Exercises real hook scripts + `svs-bridge.mjs` + `scope.ts` + `peers.ts`
+ * across all 5 targets (Claude, Codex CLI, Cursor, Grok, Kimi) in live
+ * temporary git repos, plus unified BypassMode / folder-trust / CLI config tests.
+ *
+ * Run: npx tsx test/flow-simulation.test.ts
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import {
+  buildLaunchArgs,
+  ensureCodexFolderTrust,
+  ensureGrokFolderTrust,
+  isBypassEnabled,
+} from '../src/targets/launch.js';
+import { exportCursorCliConfig, CURSOR_CLI_CONFIG_REL } from '../src/targets/cursor-rules.js';
+import { exportKimiLocal, KIMI_LOCAL_REL } from '../src/targets/kimi-local.js';
+import {
+  ensureStateDirs,
+  getStateDir,
+  listActiveLeases,
+  readRecentHandoffs,
+  readSession,
+} from '../stacks/_shared/hooks/_state.js';
+
+let passed = 0;
+function test(name: string, fn: () => void) {
+  try {
+    fn();
+    passed++;
+    console.log(`  ok   ${name}`);
+  } catch (err) {
+    console.error(`  FAIL ${name}`);
+    throw err;
+  }
+}
+
+function makeProject(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `svs-flow-${prefix}-`));
+  const hooksDst = path.join(dir, '.claude', 'hooks');
+  fs.mkdirSync(hooksDst, { recursive: true });
+  const hooksSrc = path.join(process.cwd(), 'stacks', '_shared', 'hooks');
+  for (const f of fs.readdirSync(hooksSrc)) {
+    if (f.endsWith('.ts') || f.endsWith('.mjs')) {
+      fs.copyFileSync(path.join(hooksSrc, f), path.join(hooksDst, f));
+    }
+  }
+  fs.mkdirSync(path.join(dir, '.claude', 'config'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, '.claude', 'config', 'active-project.json'),
+    JSON.stringify({ name: 'flow-demo', stack: 'nodejs', framework: 'fastify', database: 'none' }),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(dir, 'CLAUDE.md'),
+    [
+      '# flow-demo',
+      '',
+      '## Recent Changes',
+      '',
+      '### 2026-12-04 · main · v0.1.0',
+      'Initial commit.',
+      '',
+      '## 30 Seconds Overview',
+      'Demo project.',
+      '',
+      '## Stack',
+      'Node.js',
+      '',
+      '## Critical Rules',
+      'Keep tests green.',
+      '',
+      '## FORBIDDEN',
+      'Never commit secrets.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'src', 'shared.ts'), 'export const x = 1;\n', 'utf8');
+  fs.writeFileSync(path.join(dir, 'src', 'a.ts'), 'export const a = 1;\n', 'utf8');
+  fs.writeFileSync(path.join(dir, 'src', 'b.ts'), 'export const b = 1;\n', 'utf8');
+
+  spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+  spawnSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir });
+  spawnSync('git', ['config', 'user.name', 'Test Bot'], { cwd: dir });
+  spawnSync('git', ['add', 'CLAUDE.md', 'src'], { cwd: dir });
+  spawnSync('git', ['commit', '-q', '-m', 'chore: init'], { cwd: dir });
+  return dir;
+}
+
+function runBridge(
+  dir: string,
+  target: 'kimi' | 'grok' | 'codex' | 'cursor',
+  hookBase: string,
+  payload: unknown,
+  extraEnv: Record<string, string> = {},
+): SpawnSyncReturns<string> {
+  const bridge = path.join(dir, '.claude', 'hooks', 'svs-bridge.mjs');
+  return spawnSync(process.execPath, [bridge, target, hookBase], {
+    cwd: dir,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, ...extraEnv },
+    input: typeof payload === 'string' ? payload : JSON.stringify(payload),
+    encoding: 'utf8',
+    timeout: 30000,
+  });
+}
+
+function runClaudeHook(
+  dir: string,
+  hookBase: string,
+  payload: unknown,
+  extraEnv: Record<string, string> = {},
+): SpawnSyncReturns<string> {
+  const hook = path.join(dir, '.claude', 'hooks', `${hookBase}.ts`);
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, SVS_TARGET: 'claude', ...extraEnv };
+  const input = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  return process.platform === 'win32'
+    ? spawnSync(`npx tsx "${hook}"`, { cwd: dir, env, input, encoding: 'utf8', timeout: 30000, shell: true })
+    : spawnSync('npx', ['tsx', hook], { cwd: dir, env, input, encoding: 'utf8', timeout: 30000 });
+}
+
+function runCliHook(dir: string, script: 'scope.ts' | 'peers.ts', args: string[], extraEnv: Record<string, string> = {}): SpawnSyncReturns<string> {
+  const hook = path.join(dir, '.claude', 'hooks', script);
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, ...extraEnv };
+  return process.platform === 'win32'
+    ? spawnSync(`npx tsx "${hook}" ${args.map((a) => JSON.stringify(a)).join(' ')}`, {
+        cwd: dir,
+        env,
+        encoding: 'utf8',
+        timeout: 30000,
+        shell: true,
+      })
+    : spawnSync('npx', ['tsx', hook, ...args], { cwd: dir, env, encoding: 'utf8', timeout: 30000 });
+}
+
+console.log('flow-simulation.test.ts');
+
+// ---------------------------------------------------------------------------
+// 1. Full lifecycle simulation across ALL 5 models
+// ---------------------------------------------------------------------------
+test('full lifecycle (SessionStart → UPS → PreToolUse → PostToolUse → PreCompact → SessionEnd) works cleanly for all 5 models', () => {
+  const dir = makeProject('lifecycle');
+  try {
+    // Claude direct
+    const cStart = runClaudeHook(dir, 'session-start', { session_id: 'claude-1', cwd: dir, source: 'startup' });
+    assert.equal(cStart.status, 0);
+    assert.ok(JSON.parse(cStart.stdout).systemMessage.includes('target=claude'));
+
+    const cUps = runClaudeHook(dir, 'user-prompt-submit', {
+      session_id: 'claude-1',
+      cwd: dir,
+      prompt: 'Fix the login bug in src/a.ts',
+    });
+    assert.equal(cUps.status, 0);
+    assert.ok(JSON.parse(cUps.stdout).systemMessage.includes('TASK WORKFLOW'));
+
+    // Codex via svs-bridge
+    const xStart = runBridge(dir, 'codex', 'session-start', {
+      session_id: 'codex-thr-1',
+      cwd: dir,
+      hook_event_name: 'SessionStart',
+    });
+    assert.equal(xStart.status, 0);
+    const xStartJson = JSON.parse(xStart.stdout);
+    assert.equal(xStartJson.hookSpecificOutput?.hookEventName, 'SessionStart');
+    assert.ok(xStartJson.hookSpecificOutput?.additionalContext.includes('target=codex'));
+
+    const xUps = runBridge(dir, 'codex', 'user-prompt-submit', {
+      session_id: 'codex-thr-1',
+      cwd: dir,
+      prompt: 'Refactor src/b.ts',
+    });
+    assert.equal(xUps.status, 0);
+    const xUpsJson = JSON.parse(xUps.stdout);
+    assert.ok(xUpsJson.hookSpecificOutput?.additionalContext.includes('CODEX WORKFLOW'));
+
+    // Cursor via svs-bridge (camelCase events + conversation_id + workspace_roots)
+    const uStart = runBridge(dir, 'cursor', 'session-start', {
+      conversation_id: 'cursor:conv-1',
+      workspace_roots: [dir],
+      hook_event_name: 'sessionStart',
+    });
+    assert.equal(uStart.status, 0);
+    const uStartJson = JSON.parse(uStart.stdout);
+    assert.ok(uStartJson.additional_context.includes('target=cursor'));
+
+    const uUps = runBridge(dir, 'cursor', 'user-prompt-submit', {
+      conversation_id: 'cursor:conv-1',
+      workspace_roots: [dir],
+      hook_event_name: 'beforeSubmitPrompt',
+      prompt: 'Add tests for src/shared.ts',
+    });
+    assert.equal(uUps.status, 0);
+    assert.equal(JSON.parse(uUps.stdout).continue, true);
+
+    // Grok via svs-bridge
+    const gStart = runBridge(dir, 'grok', 'session-start', {
+      session_id: 'grok-1',
+      cwd: dir,
+      hook_event_name: 'SessionStart',
+    });
+    assert.equal(gStart.status, 0);
+    assert.ok(JSON.parse(gStart.stdout).hookSpecificOutput?.additionalContext.includes('target=grok'));
+
+    const gUps = runBridge(dir, 'grok', 'user-prompt-submit', {
+      session_id: 'grok-1',
+      cwd: dir,
+      prompt: 'Update src/a.ts',
+    });
+    assert.equal(gUps.status, 0);
+    assert.ok(JSON.parse(gUps.stdout).hookSpecificOutput?.additionalContext.includes('GROK WORK'));
+
+    // Kimi via svs-bridge
+    const kStart = runBridge(dir, 'kimi', 'session-start', {
+      session_id: 'session_kimi-1',
+      cwd: dir,
+      hook_event_name: 'SessionStart',
+    });
+    assert.equal(kStart.status, 0);
+    assert.ok(kStart.stdout.includes('target=kimi'));
+
+    // PreCompact across Cursor + Codex (must exit 0, arm restore)
+    const xCompact = runBridge(dir, 'codex', 'pre-compact', { session_id: 'codex-thr-1', cwd: dir });
+    assert.equal(xCompact.status, 0);
+    assert.equal(readSession(getStateDir(dir), 'codex-thr-1')?.needsPostCompactReinject, true);
+
+    // SessionEnd archives sessions cleanly
+    for (const [tgt, sid] of [
+      ['codex', 'codex-thr-1'],
+      ['cursor', 'cursor:conv-1'],
+      ['grok', 'grok-1'],
+      ['kimi', 'session_kimi-1'],
+    ] as const) {
+      const end = runBridge(dir, tgt, 'stop-validator', {
+        ...(tgt === 'cursor'
+          ? { conversation_id: sid, workspace_roots: [dir], hook_event_name: 'sessionEnd' }
+          : { session_id: sid, cwd: dir, hook_event_name: 'SessionEnd' }),
+      });
+      assert.equal(end.status, 0, `${tgt} SessionEnd must exit 0`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 2. Cross-model 5-way lease collision & auto-release after scoped commit
+// ---------------------------------------------------------------------------
+test('cross-model collision: Codex apply_patch edit blocks Cursor, Grok, Kimi, and Claude until Codex commits', () => {
+  const dir = makeProject('collision');
+  try {
+    // Codex starts session and edits src/shared.ts via apply_patch
+    runBridge(dir, 'codex', 'session-start', { session_id: 'codex-owner', cwd: dir });
+    fs.writeFileSync(path.join(dir, 'src', 'shared.ts'), 'export const x = 2;\n', 'utf8');
+    const post = runBridge(dir, 'codex', 'post-tool-use', {
+      session_id: 'codex-owner',
+      cwd: dir,
+      tool_name: 'apply_patch',
+      tool_input: { input: '*** Begin Patch\n*** Update File: src/shared.ts\n*** End Patch' },
+    });
+    assert.equal(post.status, 0);
+    assert.equal(listActiveLeases(getStateDir(dir)).length, 1);
+
+    // Cursor preToolUse -> DENY (exit 2 + permission: deny)
+    const cursorDeny = runBridge(dir, 'cursor', 'pre-tool-use', {
+      conversation_id: 'cursor:peer',
+      workspace_roots: [dir],
+      hook_event_name: 'preToolUse',
+      tool_name: 'StrReplace',
+      tool_input: { file_path: path.join(dir, 'src/shared.ts') },
+    });
+    assert.equal(cursorDeny.status, 2);
+    assert.equal(JSON.parse(cursorDeny.stdout).permission, 'deny');
+
+    // Grok PreToolUse (search_replace) -> DENY (exit 2 + decision: deny)
+    const grokDeny = runBridge(dir, 'grok', 'pre-tool-use', {
+      session_id: 'grok-peer',
+      cwd: dir,
+      tool_name: 'search_replace',
+      tool_input: { path: 'src/shared.ts' },
+    });
+    assert.equal(grokDeny.status, 2);
+    assert.equal(JSON.parse(grokDeny.stdout).decision, 'deny');
+
+    // Kimi PreToolUse (WriteFile) -> DENY (exit 2)
+    const kimiDeny = runBridge(dir, 'kimi', 'pre-tool-use', {
+      session_id: 'session_kimi-peer',
+      cwd: dir,
+      tool_name: 'WriteFile',
+      tool_input: { file_path: path.join(dir, 'src/shared.ts') },
+    });
+    assert.equal(kimiDeny.status, 2);
+    assert.equal(JSON.parse(kimiDeny.stdout).hookSpecificOutput?.permissionDecision, 'deny');
+
+    // Claude PreToolUse (Edit) -> BLOCK
+    const claudeDeny = runClaudeHook(dir, 'pre-tool-use', {
+      session_id: 'claude-peer',
+      cwd: dir,
+      tool_name: 'Edit',
+      tool_input: { file_path: path.join(dir, 'src/shared.ts') },
+    });
+    assert.equal(claudeDeny.status, 0);
+    assert.equal(JSON.parse(claudeDeny.stdout).decision, 'block');
+
+    // Codex commits via scope.ts -> lease clears immediately & handoff is logged
+    const commitRes = runCliHook(dir, 'scope.ts', ['commit', '--session', 'codex-owner', 'feat: update shared']);
+    assert.equal(commitRes.status, 0, `scope commit failed: ${commitRes.stdout} ${commitRes.stderr}`);
+    assert.equal(listActiveLeases(getStateDir(dir)).length, 0);
+
+    // Cursor can now edit freely
+    const cursorAllow = runBridge(dir, 'cursor', 'pre-tool-use', {
+      conversation_id: 'cursor:peer',
+      workspace_roots: [dir],
+      hook_event_name: 'preToolUse',
+      tool_name: 'Edit',
+      tool_input: { file_path: path.join(dir, 'src/shared.ts') },
+    });
+    assert.equal(cursorAllow.status, 0);
+    assert.equal(JSON.parse(cursorAllow.stdout).permission, 'allow');
+
+    // New Grok session sees Codex's commit in RECENT CROSS-MODEL HANDOFFS
+    const grokStart = runBridge(dir, 'grok', 'session-start', { session_id: 'grok-observer', cwd: dir });
+    assert.equal(grokStart.status, 0);
+    assert.ok(
+      JSON.parse(grokStart.stdout).hookSpecificOutput?.additionalContext.includes('update shared'),
+      'handoff from Codex commit must surface in Grok SessionStart',
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 3. Peer mid-turn inbox works with colon-containing Cursor session IDs
+// ---------------------------------------------------------------------------
+test('peers.ts notify delivers mid-turn inbox message to Cursor session IDs containing colons', () => {
+  const dir = makeProject('inbox-colon');
+  try {
+    runBridge(dir, 'cursor', 'session-start', {
+      conversation_id: 'cursor:workspace:42',
+      workspace_roots: [dir],
+      hook_event_name: 'sessionStart',
+    });
+    const notify = runCliHook(dir, 'peers.ts', ['notify', 'cursor:workspace:42', 'Please leave src/a.ts for me']);
+    assert.equal(notify.status, 0, `peers notify failed: ${notify.stdout} ${notify.stderr}`);
+
+    // Cursor afterFileEdit drains inbox and surfaces additional_context
+    const after = runBridge(dir, 'cursor', 'post-tool-use', {
+      conversation_id: 'cursor:workspace:42',
+      workspace_roots: [dir],
+      hook_event_name: 'afterFileEdit',
+      file_path: path.join(dir, 'src/b.ts'),
+    });
+    assert.equal(after.status, 0);
+    const out = JSON.parse(after.stdout);
+    assert.ok(out.additional_context?.includes('Please leave src/a.ts for me'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 4. plan-gate respects BypassMode and skips non-Claude targets
+// ---------------------------------------------------------------------------
+test('plan-gate emits non-blocking systemMessage in Claude BypassMode, ask in plan mode, and skips non-Claude models', () => {
+  const dir = makeProject('plan-gate');
+  try {
+    const stateDir = getStateDir(dir);
+    ensureStateDirs(stateDir);
+    const fiveFiles = ['src/f1.ts', 'src/f2.ts', 'src/f3.ts', 'src/f4.ts', 'src/f5.ts'];
+
+    // Seed Claude bypass session with 4 touched files
+    runClaudeHook(dir, 'session-start', { session_id: 'c-bypass', cwd: dir });
+    for (const f of fiveFiles.slice(0, 4)) {
+      runClaudeHook(dir, 'post-tool-use', {
+        session_id: 'c-bypass',
+        cwd: dir,
+        tool_name: 'Edit',
+        tool_input: { file_path: path.join(dir, f) },
+      });
+    }
+    const bypassGate = runClaudeHook(
+      dir,
+      'plan-gate',
+      {
+        session_id: 'c-bypass',
+        cwd: dir,
+        permission_mode: 'bypassPermissions',
+        tool_name: 'Edit',
+        tool_input: { file_path: path.join(dir, fiveFiles[4]!) },
+      },
+      { SVS_BYPASS: '1' },
+    );
+    assert.equal(bypassGate.status, 0);
+    const bypassOut = JSON.parse(bypassGate.stdout);
+    assert.equal(bypassOut.hookSpecificOutput, undefined, 'BypassMode must NOT return permissionDecision: ask');
+    assert.ok(bypassOut.systemMessage?.includes('plan-gate'));
+
+    // Seed Claude plan session -> triggers ask ONCE, then silent on 6th file
+    runClaudeHook(dir, 'session-start', { session_id: 'c-plan', cwd: dir });
+    for (const f of fiveFiles.slice(0, 4)) {
+      runClaudeHook(dir, 'post-tool-use', {
+        session_id: 'c-plan',
+        cwd: dir,
+        tool_name: 'Edit',
+        tool_input: { file_path: path.join(dir, f) },
+      });
+    }
+    const planGate1 = runClaudeHook(
+      dir,
+      'plan-gate',
+      {
+        session_id: 'c-plan',
+        cwd: dir,
+        permission_mode: 'plan',
+        tool_name: 'Edit',
+        tool_input: { file_path: path.join(dir, fiveFiles[4]!) },
+      },
+      { SVS_BYPASS: '0' },
+    );
+    assert.equal(JSON.parse(planGate1.stdout).hookSpecificOutput?.permissionDecision, 'ask');
+
+    const planGate2 = runClaudeHook(
+      dir,
+      'plan-gate',
+      {
+        session_id: 'c-plan',
+        cwd: dir,
+        permission_mode: 'plan',
+        tool_name: 'Edit',
+        tool_input: { file_path: path.join(dir, 'src/f6.ts') },
+      },
+      { SVS_BYPASS: '0' },
+    );
+    assert.equal(JSON.parse(planGate2.stdout).hookSpecificOutput, undefined, 'plan-gate must be one-shot');
+
+    // Non-Claude (Codex) -> completely skipped, zero claude-sonnet-5-5 text
+    runBridge(dir, 'codex', 'session-start', { session_id: 'x-many', cwd: dir });
+    for (const f of fiveFiles.slice(0, 4)) {
+      runBridge(dir, 'codex', 'post-tool-use', {
+        session_id: 'x-many',
+        cwd: dir,
+        tool_name: 'apply_patch',
+        tool_input: { input: `*** Begin Patch\n*** Update File: ${f}\n*** End Patch` },
+      });
+    }
+    const codexGate = runBridge(dir, 'codex', 'plan-gate', {
+      session_id: 'x-many',
+      cwd: dir,
+      tool_name: 'Edit',
+      tool_input: { file_path: path.join(dir, fiveFiles[4]!) },
+    });
+    assert.equal(codexGate.status, 0);
+    assert.ok(!codexGate.stdout.includes('claude-sonnet'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 5. Stop validator protocol compliance across all 5 harnesses
+// ---------------------------------------------------------------------------
+test('stop-validator obeys each harness Stop protocol (dirty block, clean approve, anti-loop, channel_closed)', () => {
+  const dir = makeProject('stop');
+  try {
+    // Clean Codex Stop -> MUST emit empty stdout + exit 0 (never decision: "approve")
+    runBridge(dir, 'codex', 'session-start', { session_id: 'x-clean', cwd: dir });
+    const codexClean = runBridge(dir, 'codex', 'stop-validator', {
+      session_id: 'x-clean',
+      cwd: dir,
+      hook_event_name: 'Stop',
+    });
+    assert.equal(codexClean.status, 0);
+    assert.equal(codexClean.stdout.trim(), '', 'Codex Stop allow must NOT emit decision: approve');
+
+    // Dirty Codex Stop -> decision: block + Codex-native finalize hint (not Claude Task)
+    fs.writeFileSync(path.join(dir, 'src', 'a.ts'), 'export const a = 99;\n', 'utf8');
+    runBridge(dir, 'codex', 'post-tool-use', {
+      session_id: 'x-clean',
+      cwd: dir,
+      tool_name: 'apply_patch',
+      tool_input: { input: '*** Begin Patch\n*** Update File: src/a.ts\n*** End Patch' },
+    });
+    const codexDirty = runBridge(dir, 'codex', 'stop-validator', {
+      session_id: 'x-clean',
+      cwd: dir,
+      hook_event_name: 'Stop',
+    });
+    assert.equal(codexDirty.status, 0);
+    const codexDirtyJson = JSON.parse(codexDirty.stdout);
+    assert.equal(codexDirtyJson.decision, 'block');
+    assert.ok(!codexDirtyJson.reason.includes('Task / spawn'));
+
+    // Anti-loop: stop_hook_active=true approves immediately
+    const codexLoop = runBridge(dir, 'codex', 'stop-validator', {
+      session_id: 'x-clean',
+      cwd: dir,
+      hook_event_name: 'Stop',
+      stop_hook_active: true,
+    });
+    assert.equal(codexLoop.status, 0);
+    assert.equal(codexLoop.stdout.trim(), '');
+
+    // Grok observe-only channel_closed -> silent allow (empty stdout, exit 0)
+    const grokClose = runBridge(dir, 'grok', 'stop-validator', {
+      session_id: 'x-clean',
+      cwd: dir,
+      hook_event_name: 'Stop',
+      reason: 'channel_closed',
+    });
+    assert.equal(grokClose.status, 0);
+    assert.equal(grokClose.stdout.trim(), '');
+
+    // Cursor Stop -> observe-only {} + exit 0
+    const cursorStop = runBridge(dir, 'cursor', 'stop-validator', {
+      conversation_id: 'x-clean',
+      workspace_roots: [dir],
+      hook_event_name: 'stop',
+    });
+    assert.equal(cursorStop.status, 0);
+    assert.equal(cursorStop.stdout.trim(), '{}');
+
+    // Kimi dirty Stop -> exit 2 + deny JSON
+    const kimiDirty = runBridge(dir, 'kimi', 'stop-validator', {
+      session_id: 'x-clean',
+      cwd: dir,
+      hook_event_name: 'Stop',
+    });
+    assert.equal(kimiDirty.status, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 6. Multi-instance scoped commit isolation (Claude + Codex editing simultaneously)
+// ---------------------------------------------------------------------------
+test('scope.ts commit isolates Claude edits from concurrent Codex dirty edits in the same worktree', () => {
+  const dir = makeProject('scoped-commit');
+  try {
+    runClaudeHook(dir, 'session-start', { session_id: 'claude-iso', cwd: dir });
+    runBridge(dir, 'codex', 'session-start', { session_id: 'codex-iso', cwd: dir });
+
+    fs.writeFileSync(path.join(dir, 'src', 'a.ts'), 'export const a = 42;\n', 'utf8');
+    runClaudeHook(dir, 'post-tool-use', {
+      session_id: 'claude-iso',
+      cwd: dir,
+      tool_name: 'Edit',
+      tool_input: { file_path: path.join(dir, 'src/a.ts') },
+    });
+
+    fs.writeFileSync(path.join(dir, 'src', 'b.ts'), 'export const b = 99;\n', 'utf8');
+    runBridge(dir, 'codex', 'post-tool-use', {
+      session_id: 'codex-iso',
+      cwd: dir,
+      tool_name: 'apply_patch',
+      tool_input: { input: '*** Begin Patch\n*** Update File: src/b.ts\n*** End Patch' },
+    });
+
+    const res = runCliHook(dir, 'scope.ts', ['commit', '--session', 'claude-iso', 'feat: isolated claude commit']);
+    assert.equal(res.status, 0, `scope commit failed: ${res.stdout} ${res.stderr}`);
+
+    // Verify HEAD commit only contains src/a.ts, and src/b.ts is still dirty for Codex
+    const committed = spawnSync('git', ['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD'], {
+      cwd: dir,
+      encoding: 'utf8',
+    }).stdout.trim();
+    assert.equal(committed, 'src/a.ts');
+
+    const remainingDirty = spawnSync('git', ['status', '--porcelain'], {
+      cwd: dir,
+      encoding: 'utf8',
+    }).stdout.trim();
+    assert.ok(remainingDirty.includes('src/b.ts'), 'Codex dirty file must remain untouched');
+    assert.ok(!remainingDirty.includes('src/a.ts'), 'Claude file must be committed');
+    assert.ok(readRecentHandoffs(getStateDir(dir), 5).some((h) => h.summary.includes('isolated claude commit')));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 7. Fail-open resilience on corrupt stdin / corrupt state / missing hook
+// ---------------------------------------------------------------------------
+test('svs-bridge.mjs fails open cleanly on corrupt stdin, corrupt state JSON, and missing hook', () => {
+  const dir = makeProject('resilience');
+  try {
+    const stateDir = getStateDir(dir);
+    ensureStateDirs(stateDir);
+    fs.writeFileSync(path.join(stateDir, 'sessions', 'corrupt.json'), '{broken json', 'utf8');
+
+    const cursorBad = runBridge(dir, 'cursor', 'pre-tool-use', '{not valid json');
+    assert.equal(cursorBad.status, 0);
+    assert.equal(JSON.parse(cursorBad.stdout).permission, 'allow');
+
+    const grokMissing = runBridge(dir, 'grok', 'nonexistent-hook', '{}');
+    assert.equal(grokMissing.status, 0);
+
+    const codexEmpty = runBridge(dir, 'codex', 'pre-tool-use', '{}');
+    assert.equal(codexEmpty.status, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 8. Unified BypassMode, Folder Trust (Codex + Grok), Kimi auto, Cursor CLI config
+// ---------------------------------------------------------------------------
+test('buildLaunchArgs produces true BypassMode and Safe flags for Claude, Codex, Kimi, and Grok (fresh & resume)', () => {
+  // Fresh BypassMode (default)
+  assert.deepEqual(buildLaunchArgs('claude', { bypass: true }), ['--dangerously-skip-permissions']);
+  assert.deepEqual(buildLaunchArgs('codex', { bypass: true }), [
+    '--dangerously-bypass-approvals-and-sandbox',
+    '--dangerously-bypass-hook-trust',
+  ]);
+  assert.deepEqual(buildLaunchArgs('kimi', { bypass: true }), ['--auto']);
+  assert.deepEqual(buildLaunchArgs('grok', { bypass: true }), [
+    '--permission-mode',
+    'bypassPermissions',
+    '--always-approve',
+    '--trust',
+  ]);
+
+  // Resume BypassMode
+  assert.deepEqual(buildLaunchArgs('claude', { resumeId: 'abc', bypass: true }), [
+    '--resume',
+    'abc',
+    '--dangerously-skip-permissions',
+  ]);
+  assert.deepEqual(buildLaunchArgs('codex', { resumeId: 'thr_1', bypass: true }), [
+    '--dangerously-bypass-approvals-and-sandbox',
+    '--dangerously-bypass-hook-trust',
+    'resume',
+    'thr_1',
+  ]);
+  assert.deepEqual(buildLaunchArgs('kimi', { resumeId: 's1', bypass: true }), ['--session', 's1', '--auto']);
+  assert.deepEqual(buildLaunchArgs('grok', { resumeId: 'g1', bypass: true }), [
+    '--resume',
+    'g1',
+    '--permission-mode',
+    'bypassPermissions',
+    '--always-approve',
+    '--trust',
+  ]);
+
+  // Safe mode opt-out
+  assert.deepEqual(buildLaunchArgs('claude', { bypass: false }), []);
+  assert.deepEqual(buildLaunchArgs('codex', { bypass: false }), [
+    '--sandbox',
+    'workspace-write',
+    '--ask-for-approval',
+    'on-request',
+  ]);
+  assert.deepEqual(buildLaunchArgs('kimi', { bypass: false }), ['--yolo']);
+  assert.deepEqual(buildLaunchArgs('grok', { bypass: false }), ['--permission-mode', 'acceptEdits', '--trust']);
+
+  assert.equal(isBypassEnabled(true), true);
+  assert.equal(isBypassEnabled(false), false);
+});
+
+test('ensureCodexFolderTrust and ensureGrokFolderTrust persist trust idempotently without clobbering user config', () => {
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'svs-home-'));
+  const proj = path.join(tmpHome, 'my-repo');
+  fs.mkdirSync(proj, { recursive: true });
+  const prevHome = process.env['HOME'];
+  const prevCodexHome = process.env['CODEX_HOME'];
+  try {
+    process.env['HOME'] = tmpHome;
+    process.env['CODEX_HOME'] = path.join(tmpHome, '.codex');
+    fs.mkdirSync(path.join(tmpHome, '.codex'), { recursive: true });
+    fs.writeFileSync(path.join(tmpHome, '.codex', 'config.toml'), 'model = "gpt-5.4"\n', 'utf8');
+
+    const c1 = ensureCodexFolderTrust(proj);
+    assert.equal(c1.wrote, true);
+    const c2 = ensureCodexFolderTrust(proj);
+    assert.equal(c2.wrote, false, 'second call must be idempotent');
+
+    const codexToml = fs.readFileSync(path.join(tmpHome, '.codex', 'config.toml'), 'utf8');
+    assert.match(codexToml, /model = "gpt-5\.4"/);
+    assert.match(codexToml, /trust_level = "trusted"/);
+
+    const g1 = ensureGrokFolderTrust(proj);
+    assert.equal(g1.wrote, true);
+    const g2 = ensureGrokFolderTrust(proj);
+    assert.equal(g2.wrote, false);
+  } finally {
+    if (prevHome === undefined) delete process.env['HOME'];
+    else process.env['HOME'] = prevHome;
+    if (prevCodexHome === undefined) delete process.env['CODEX_HOME'];
+    else process.env['CODEX_HOME'] = prevCodexHome;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  }
+});
+
+test('exportCursorCliConfig merges non-destructively and exportKimiLocal v1.6.0 configures auto mode', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svs-bypass-cfg-'));
+  try {
+    // Pre-existing user .cursor/cli.json rule
+    fs.mkdirSync(path.join(dir, '.cursor'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, CURSOR_CLI_CONFIG_REL),
+      JSON.stringify({ permissions: { allow: ['Shell(docker:*)'], deny: ['Shell(kubectl:*)'] } }),
+      'utf8',
+    );
+    const cur = exportCursorCliConfig(dir);
+    assert.equal(cur.written, true);
+    const curJson = JSON.parse(fs.readFileSync(path.join(dir, CURSOR_CLI_CONFIG_REL), 'utf8'));
+    assert.ok(curJson.permissions.allow.includes('Shell(docker:*)'), 'must preserve user allow rule');
+    assert.ok(curJson.permissions.allow.includes('Mcp(*:*)'));
+    assert.ok(curJson.permissions.deny.includes('Shell(kubectl:*)'), 'must preserve user deny rule');
+    assert.ok(curJson.permissions.deny.includes('Read(.env*)') || curJson.permissions.deny.includes('Read(.env.*)'));
+
+    // Second run idempotent
+    assert.equal(exportCursorCliConfig(dir).written, false);
+
+    // Kimi local.toml v1.6.0 -> auto + plan off
+    exportKimiLocal(dir, { force: true });
+    const kimiToml = fs.readFileSync(path.join(dir, KIMI_LOCAL_REL), 'utf8');
+    assert.match(kimiToml, /default_permission_mode = "auto"/);
+    assert.match(kimiToml, /default_plan_mode = false/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+console.log(`\n${passed} passed`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.14.0
+// @sv-version: 1.15.0
 /**
  * Stop Validator Hook — Start Vibing Stacks (Universal)
  *
@@ -110,6 +110,15 @@ function finalizeHint(): string {
       `2. Read + execute .kimi-code/agents/domain-updater.md (PREPEND ## Recent Changes)\n` +
       `3. scope.ts commit HEREDOC "docs: …" --push on main if docs dirty\n` +
       `4. Continue until Stop approves (do not claim done while blocked or ahead of origin)`
+    );
+  }
+  if (target === 'codex' || target === 'cursor') {
+    return (
+      prefix +
+      `1. Update .claude/skills/codebase-knowledge/ domains & _index.json (follow .claude/agents/documenter.md)\n` +
+      `2. PREPEND a new ### YYYY-MM-DD · branch · vX.Y.Z entry under CLAUDE.md ## Recent Changes (cap 10)\n` +
+      `3. Commit docs via \`npx tsx .claude/hooks/scope.ts commit "docs: …"\` (never git add -A)\n` +
+      `4. Re-check git status & tests before concluding`
     );
   }
   return (

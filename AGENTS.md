@@ -25,10 +25,13 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 | Build | `tsc` → `dist/` (ESM) |
 | Distribution | npm package; `bin: dist/index.js` (`start-vibing-stacks`, `svs`) |
 | CLI deps | `chalk`, `inquirer`, `ora`, `semver` |
-| Test | `npm test` (8 offline suites + 3-OS GitHub Actions CI matrix) |
+| Test | `npm test` (9 offline suites + 3-OS GitHub Actions CI matrix) |
 | Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → test → release → `npm publish --provenance`) |
 
 ## Recent Changes (mirrored from CLAUDE.md)
+
+### 2026-12-04 · main · v3.5.0
+Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), Claude (`--dangerously-skip-permissions`), and Cursor CLI (`.cursor/cli.json`), plus `--safe` / `SVS_BYPASS=0` toggle, hook fixes (`plan-gate`, `stop-validator`, `user-prompt-submit`), and 9th test suite (`flow-simulation.test.ts`).
 
 ### 2026-12-04 · main · v3.4.1
 Fixed Windows `svs-bridge.mjs` hook spawning (`shell: true` for `npx tsx` on `win32`)
@@ -47,10 +50,6 @@ Node 24 + npm provenance.
 Added post-quantum cryptography (`crypto-post-quantum` v1.0.0) and `apple-security`
 (v1.0.0) skills, updated 2026 crypto/JWT CVEs, hardened all 5 stacks' crypto rules,
 and added on-demand crypto routing in `prompt-router.ts`.
-
-### 2026-12-04 · main · v3.2.2
-Re-enabled `auto-release.yml` with `workflow_dispatch`, updated `package.json`
-author social link (`x.com/0x57_1`), and verified public release & 3-OS CI badges.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)
