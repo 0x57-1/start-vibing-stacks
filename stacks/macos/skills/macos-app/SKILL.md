@@ -1,6 +1,6 @@
 ---
 name: macos-app
-version: 1.4.0
+version: 1.4.1
 description: Native macOS app process. SwiftUI and AppKit in the same
   app, from a debug build through a signed and notarized DMG or pkg.
   Use when the project is an .xcodeproj, an .xcworkspace, or the user
@@ -88,6 +88,7 @@ Gatekeeper rejects a downloaded app that is not notarized. Sign the app before i
 
 ## See also
 
+- `macos-ui-hig` — SwiftUI 6+ / Liquid Glass, AppKit bridging, keyboard Commands, VoiceOver, and Xcode Preview/XCUITest verification
 - `swift-macos` — the local build and `open` commands
 - `apple-metal` — GPU and CPU on Mac and iPhone
 - `apple-persistence` — SwiftData, Core Data, and CloudKit

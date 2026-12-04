@@ -105,6 +105,16 @@ test('post-quantum cryptography and apple-security skills ship with valid frontm
   assert.equal(existsSync(join(ROOT, 'stacks/macos/skills/apple-security/SKILL.md')), true);
 });
 
+test('frontend Angular, hardened Axios, and macOS HIG skills ship in proper stack scopes', () => {
+  assert.equal(existsSync(join(ROOT, 'stacks/_shared/skills/axios-http-client/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/frontend/angular/skills/angular-standards/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/frontend/angular/skills/angular-ui-patterns/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/frontend/angular/skills/angular-testing/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/macos/skills/macos-ui-hig/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/macos/skills/swift-macos/SKILL.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/_shared/skills/swift-macos/SKILL.md')), false);
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

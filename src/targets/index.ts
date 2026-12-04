@@ -134,3 +134,15 @@ export {
   countPendingTargetUpdates,
 } from './status.js';
 export type { TargetStatusLine } from './status.js';
+export {
+  DESIGN_SYSTEM_SKILL_REL,
+  DESIGN_SYSTEM_MIRROR_RELS,
+  GROK_DESIGN_SYSTEM_REL,
+  AGENTS_DESIGN_SYSTEM_REL,
+  KIMI_DESIGN_SYSTEM_REL,
+  hasFrontendLayout,
+  projectDesignSystemNeedsSeed,
+  ensureProjectDesignSystem,
+  mirrorDesignSystemToTargets,
+  ensureProjectUi,
+} from './project-ui.js';

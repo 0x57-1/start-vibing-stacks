@@ -109,6 +109,35 @@ test('cryptography / post-quantum prompts route crypto-post-quantum (+ apple-sec
   assert.ok(macOut.includes('.grok/skills/apple-security/SKILL.md'), macOut);
 });
 
+test('Angular, React Native, macOS UI, and Axios prompts route stack-specific skills across targets', () => {
+  const ng = routePrompt('crie um componente Angular zoneless com @defer e Tailwind', 'nodejs')!;
+  assert.equal(ng.visualUi, false);
+  const ngOut = renderRouteDirective(ng, 'codex');
+  assert.ok(ngOut.includes('.agents/skills/angular-standards/SKILL.md'), ngOut);
+  assert.ok(ngOut.includes('.agents/skills/angular-ui-patterns/SKILL.md'), ngOut);
+  assert.ok(ngOut.includes('.agents/skills/tailwind-patterns/SKILL.md'), ngOut);
+
+  const rn = routePrompt('ajuste o dark mode, SafeArea edge-to-edge e Reanimated na tela mobile', 'react-native')!;
+  assert.equal(rn.visualUi, false);
+  const rnOut = renderRouteDirective(rn, 'cursor');
+  assert.ok(rnOut.includes('.agents/skills/react-native-theme/SKILL.md'), rnOut);
+  assert.ok(rnOut.includes('.agents/skills/react-native-a11y/SKILL.md'), rnOut);
+
+  const mac = routePrompt('melhore a NavigationSplitView com Liquid Glass e atalhos de teclado SwiftUI', 'macos')!;
+  assert.equal(mac.visualUi, false);
+  const macOut = renderRouteDirective(mac, 'claude');
+  assert.ok(macOut.includes('.claude/skills/macos-ui-hig/SKILL.md'), macOut);
+
+  const axNode = routePrompt('configure o cliente Axios com single-flight refresh token e AbortSignal', 'nodejs')!;
+  assert.ok(renderRouteDirective(axNode, 'claude').includes('.claude/skills/axios-http-client/SKILL.md'));
+
+  const axPhp = routePrompt('corrija o interceptor Axios do Sanctum CSRF 419', 'php')!;
+  assert.ok(renderRouteDirective(axPhp, 'claude').includes('.claude/skills/axios-laravel-api/SKILL.md'));
+
+  const axRn = routePrompt('corrija o interceptor Axios refresh token no Expo', 'react-native')!;
+  assert.ok(renderRouteDirective(axRn, 'claude').includes('.claude/skills/react-native-http/SKILL.md'));
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

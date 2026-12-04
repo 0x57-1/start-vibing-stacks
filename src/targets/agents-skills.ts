@@ -25,7 +25,7 @@ import {
 import { OPTIONAL_PRELINE_SKILLS } from './skill-corpus.js';
 import { wantsPrelineMoon } from './project-ui.js';
 
-export const AGENTS_SKILLS_VERSION = '1.0.0';
+export const AGENTS_SKILLS_VERSION = '1.1.0';
 export const AGENTS_SKILLS_DIR_REL = '.agents/skills';
 export const AGENTS_SKILLS_NATIVE_REL = '.agents/skills/svs-policy/SKILL.md';
 export const AGENTS_SKILLS_MANIFEST_REL = '.agents/skills/.svs-managed.json';

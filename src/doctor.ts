@@ -21,6 +21,9 @@ import {
   bundledAgentsMdVersion,
   bundledPackageVersion,
   cursorRulesNeedsUpdate,
+  DESIGN_SYSTEM_MIRROR_RELS,
+  DESIGN_SYSTEM_SKILL_REL,
+  hasFrontendLayout,
   hooksExportNeedsUpdate,
   isMysqlMissingEnv,
   mcpExportNeedsUpdate,
@@ -767,6 +770,82 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
   ];
 }
 
+function checkFrontendHealth(projectDir: string): DoctorCheck[] {
+  const checks: DoctorCheck[] = [];
+  let stack: string | undefined;
+  let frontend: string | undefined;
+  const activeCfg = join(projectDir, '.claude', 'config', 'active-project.json');
+  if (existsSync(activeCfg)) {
+    try {
+      const cfg = JSON.parse(readFileSync(activeCfg, 'utf8')) as { stack?: string; frontend?: string };
+      stack = cfg.stack;
+      frontend = cfg.frontend;
+    } catch { /* ignore */ }
+  }
+
+  if (!hasFrontendLayout(projectDir, frontend, stack)) return checks;
+
+  const missingDs: string[] = [];
+  if (!existsSync(join(projectDir, DESIGN_SYSTEM_SKILL_REL))) {
+    missingDs.push(DESIGN_SYSTEM_SKILL_REL);
+  }
+  for (const rel of DESIGN_SYSTEM_MIRROR_RELS) {
+    if (!existsSync(join(projectDir, rel))) missingDs.push(rel);
+  }
+
+  if (missingDs.length > 0) {
+    checks.push({
+      id: 'frontend.design-system',
+      category: 'Frontend',
+      severity: 'warn',
+      message: `design-system skill missing in ${missingDs.length} target(s): ${missingDs.join(', ')}`,
+      fix: 'Run `npx start-vibing-stacks migrate --apply` to seed/mirror design-system across Claude, .agents, Grok, and Kimi.',
+    });
+  } else {
+    checks.push({
+      id: 'frontend.design-system',
+      category: 'Frontend',
+      severity: 'ok',
+      message: 'design-system skill present and mirrored across Claude, .agents, Grok, and Kimi',
+    });
+  }
+
+  const pkgJson = join(projectDir, 'package.json');
+  if (existsSync(pkgJson)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgJson, 'utf8')) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+
+      const twVer = deps['tailwindcss'] ? semver.coerce(deps['tailwindcss']) : null;
+      if (twVer && twVer.major >= 4 && (existsSync(join(projectDir, 'tailwind.config.js')) || existsSync(join(projectDir, 'tailwind.config.ts')))) {
+        checks.push({
+          id: 'frontend.tailwind-v4-legacy-config',
+          category: 'Frontend',
+          severity: 'warn',
+          message: 'Tailwind CSS 4 detected alongside legacy tailwind.config.{js,ts}',
+          fix: 'Migrate tokens to CSS-first `@theme` (`npx @tailwindcss/upgrade@latest`) and remove tailwind.config.{js,ts} when no longer needed.',
+        });
+      }
+
+      const ngVer = deps['@angular/core'] ? semver.coerce(deps['@angular/core']) : null;
+      if (ngVer && ngVer.major < 19) {
+        checks.push({
+          id: 'frontend.angular-floor',
+          category: 'Frontend',
+          severity: 'warn',
+          message: `Angular ${ngVer.version} is below the modern standalone+signals floor (>= 19.0.0)`,
+          fix: 'Upgrade to Angular >= 19.2 (prefer 20/21) for standalone-by-default, Signals, and zoneless change detection.',
+        });
+      }
+    } catch { /* ignore */ }
+  }
+
+  return checks;
+}
+
 export function runDoctor(projectDir: string, opts: DoctorOptions = {}): DoctorReport {
   const checks: DoctorCheck[] = [
     ...checkSetupAndManifest(projectDir),
@@ -775,6 +854,7 @@ export function runDoctor(projectDir: string, opts: DoctorOptions = {}): DoctorR
     ...checkTargetsAndHooks(projectDir),
     ...checkMcpConfigs(projectDir),
     ...checkMultiInstanceBus(projectDir),
+    ...checkFrontendHealth(projectDir),
     ...checkLockfileCves(projectDir),
   ];
 

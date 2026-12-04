@@ -2,7 +2,7 @@
  * Human-readable multi-target artefact status for migrate / resume.
  */
 
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import {
   agentsMdNeedsUpdate,
@@ -253,6 +253,16 @@ export function countPendingTargetUpdates(projectDir: string): number {
   if (mcp.missing || mcp.outdated) n++;
   const pkg = packageManifestNeedsUpdate(projectDir);
   if (pkg.missing || pkg.outdated) n++;
-  if (projectDesignSystemNeedsSeed(projectDir)) n++;
+  let activeFrontend: string | undefined;
+  let activeStack: string | undefined;
+  try {
+    const cfgPath = join(projectDir, '.claude', 'config', 'active-project.json');
+    if (existsSync(cfgPath)) {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf8')) as { frontend?: string; stack?: string };
+      activeFrontend = cfg.frontend;
+      activeStack = cfg.stack;
+    }
+  } catch { /* ignore */ }
+  if (projectDesignSystemNeedsSeed(projectDir, activeFrontend, activeStack)) n++;
   return n;
 }

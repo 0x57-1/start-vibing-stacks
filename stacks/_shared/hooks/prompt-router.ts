@@ -1,4 +1,4 @@
-// @sv-version: 2.1.0
+// @sv-version: 2.2.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -153,18 +153,78 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     });
   }
 
-  // 4. Visual UI / Theme Parity (Web React only; ignore CLI script mentions)
+  // 4. Visual UI / Theme Parity (Web React; ignore CLI script mentions)
+  const isCliScript = /\b(cli\s+script|node\s+scripts\/|bash\s+script)\b/i.test(clean);
+  const mentionsAngular =
+    /\b(angular|@angular|angular\s+material|angular\s+cdk|spartan\s+ui|ng\s+serve|zoneless|rxresource|@defer|ngoptimizedimage)\b/i.test(
+      clean
+    );
   const visualUi =
     !isNativeStack &&
-    !/\b(cli\s+script|node\s+scripts\/|bash\s+script)\b/i.test(clean) &&
-    /\b(dark\s*mode|light\s*mode|tema\s+(claro|escuro)|design[- ]system|preline|tailwind|css\s+tokens?|button\s+variant|layout\s+da\s+p[aá]gina|estiliza[cç][aã]o|visual\s+ui|componentes?\s+ui)\b/i.test(
+    !mentionsAngular &&
+    !isCliScript &&
+    /\b(dark\s*mode|light\s*mode|tema\s+(claro|escuro)|design[- ]system|preline|tailwind|css\s+tokens?|button\s+variant|layout\s+da\s+p[aá]gina|estiliza[cç][aã]o|visual\s+ui|componentes?\s+ui|shadcn)\b/i.test(
       clean
     );
   if (visualUi) {
     addMatch({
       domain: 'visual-ui',
       memories: ['react-theme-parity.md'],
-      skills: ['react-theme-apply'],
+      skills: ['react-theme-apply', 'tailwind-patterns', 'ui-ux-audit'],
+    });
+  }
+
+  // 4b. Angular Web UI / Standards
+  if (!isNativeStack && !isCliScript && mentionsAngular) {
+    addMatch({
+      domain: 'angular-ui',
+      memories: [],
+      skills: ['angular-standards', 'angular-ui-patterns', 'tailwind-patterns'],
+    });
+  }
+
+  // 4c. Native UI Routing (React Native / Expo & macOS SwiftUI/AppKit)
+  if (
+    stackNorm === 'react-native' &&
+    /\b(dark\s*mode|light\s*mode|tema\s+(claro|escuro)|design[- ]system|nativewind|uniwind|safe\s*area|edge[- ]to[- ]edge|reanimated|flashlist|flatlist|expo[- ]ui|maestro|dynamic\s+type|tela|screen|layout|navega[cç][aã]o|bottom\s+tab|a11y|acessibilidade)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'react-native-ui',
+      memories: ['react-native-theme.md'],
+      skills: ['react-native-theme', 'react-native-patterns', 'react-native-a11y'],
+    });
+  } else if (
+    stackNorm === 'macos' &&
+    /\b(swiftui|appkit|uikit|liquid\s+glass|glasseffect|hig\b|navigationsplitview|inspector|menubarextra|settings\s+scene|sidebar|toolbar|dark\s*mode|light\s*mode|tema\s+(claro|escuro)|voiceover|focusstate|xcuitest|atalhos?|keyboard\s+shortcut|janela|window)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'macos-ui',
+      memories: [],
+      skills: ['macos-ui-hig', 'macos-app'],
+    });
+  }
+
+  // 4d. Axios / HTTP Client Hardening
+  if (
+    stackNorm !== 'macos' &&
+    /\b(axios|interceptor|withxsrftoken|allowabsoluteurls|sanctum\/csrf|csrf[- ]cookie|refresh\s+token|single[- ]flight|err_canceled|abort\s*signal|idempotency[- ]key|retry[- ]after|419\b)\b/i.test(
+      clean
+    )
+  ) {
+    const httpSkill =
+      stackNorm === 'php'
+        ? 'axios-laravel-api'
+        : stackNorm === 'react-native'
+          ? 'react-native-http'
+          : 'axios-http-client';
+    addMatch({
+      domain: 'http-axios',
+      memories: [],
+      skills: [httpSkill],
     });
   }
 
@@ -230,7 +290,13 @@ export function renderRouteDirective(decision: RouteDecision, target: SvsTarget)
   if (decision.matches.length === 0) return '';
   const memPrefix = '.claude/memories/';
   const skillPrefix =
-    target === 'grok' ? '.grok/skills/' : target === 'kimi' ? '.kimi-code/skills/' : '.claude/skills/';
+    target === 'grok'
+      ? '.grok/skills/'
+      : target === 'kimi'
+        ? '.kimi-code/skills/'
+        : target === 'codex' || target === 'cursor'
+          ? '.agents/skills/'
+          : '.claude/skills/';
 
   const memPaths = new Set<string>();
   const skillPaths = new Set<string>();

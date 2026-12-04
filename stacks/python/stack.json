@@ -60,6 +60,7 @@
   ],
   "frontendOptions": [
     { "id": "react", "name": "React (SPA)", "icon": "⚛️", "frameworks": ["fastapi", "flask", "django"] },
+    { "id": "angular", "name": "Angular 19–21 (SPA)", "icon": "🅰️", "skillsDir": "angular", "frameworks": ["fastapi", "flask", "django"] },
     { "id": "htmx", "name": "HTMX + Jinja2", "icon": "🔄", "frameworks": ["fastapi", "flask", "django"] },
     { "id": "none", "name": "API only / CLI only", "icon": "🔌", "default": true }
   ],

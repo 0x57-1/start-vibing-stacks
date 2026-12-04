@@ -31,7 +31,7 @@ const __dirname = dirname(__filename);
 const PACKAGE_ROOT = resolve(__dirname, '../..');
 const POLICY_PACK = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'policy-pack.md');
 
-export const GROK_SKILLS_VERSION = '2.2.0';
+export const GROK_SKILLS_VERSION = '2.3.0';
 export const GROK_NATIVE_SKILL_REL = '.grok/skills/svs-policy/SKILL.md';
 export const GROK_SKILLS_DIR_REL = '.grok/skills';
 export const GROK_SKILLS_MANIFEST_REL = '.grok/skills/.svs-managed.json';
@@ -68,6 +68,8 @@ export const GROK_UNIVERSAL_SKILL_NAMES = [
   'playwright-automation',
   'podman-patterns',
   'ui-ux-audit',
+  'accessibility-wcag22',
+  'axios-http-client',
   // Project-owned (not in the npm tree). Allowlist keeps prune from deleting it.
   'design-system',
   // Thin pointer only — never mirror a 100 MB capture into .grok/skills
@@ -103,8 +105,14 @@ export const GROK_CURATED_SKILL_NAMES = [
   'bun-runtime',
   'react-server-components',
   'react-patterns',
+  'react-standards',
+  'react-ui-patterns',
+  'shadcn-ui',
   'tailwind-patterns',
   'zod-validation',
+  'angular-standards',
+  'angular-ui-patterns',
+  'angular-testing',
   'fastapi-patterns',
   'django-patterns',
   'pydantic-validation',
@@ -117,6 +125,7 @@ export const GROK_CURATED_SKILL_NAMES = [
   'expo-official',
   'swift-macos',
   'macos-app',
+  'macos-ui-hig',
   'apple-security',
   'apple-metal',
   'apple-persistence',
@@ -178,7 +187,7 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
     }
     for (const s of STACK_BUNDLED_EXTRA[stack] || []) out.add(s);
 
-    // Include frontend skills matching the project (react-api / react-inertia inherit react base)
+    // Include frontend skills matching the project (react-api / react-inertia inherit react base; angular inherits tailwind-patterns)
     if (frontend && frontend !== 'none' && frontend !== 'native') {
       for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', frontend, 'skills'))) {
         out.add(s);
@@ -187,6 +196,11 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
         for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', 'react', 'skills'))) {
           out.add(s);
         }
+      } else if (frontend === 'angular') {
+        out.add('tailwind-patterns');
+        out.delete('react-theme-apply');
+        out.delete('preline-moon');
+        out.delete('preline-ui');
       }
     } else if (stack === 'nodejs') {
       // Node/Next defaults to React UI skills unless explicitly frontend=none
@@ -195,13 +209,23 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
       }
     }
 
-    // Drop web-only UI skills on native/API-only projects
+    // Drop web-only UI skills on native/API-only projects (keep design-system on native)
     if (stack === 'macos' || stack === 'react-native' || frontend === 'none') {
       out.delete('react-theme-apply');
       out.delete('preline-moon');
       out.delete('preline-ui');
-      out.delete('project-ui-standard');
       out.delete('playwright-automation');
+      if (frontend === 'none' && stack !== 'macos') {
+        out.delete('project-ui-standard');
+      }
+      if (stack === 'macos') {
+        out.delete('axios-http-client');
+        out.delete('accessibility-wcag22');
+      }
+      if (stack === 'react-native') {
+        // React Native uses its dedicated react-native-http & react-native-a11y skills
+        out.delete('axios-http-client');
+      }
     }
   } else {
     // Fallback when active-project.json is absent: include safe skills present in .claude/skills
@@ -670,7 +694,7 @@ function bundledSkillMd(name: string): string | null {
   if (isBlockedSkillName(name)) return null;
   const shared = join(PACKAGE_ROOT, 'stacks', '_shared', 'skills', name, 'SKILL.md');
   if (existsSync(shared)) return shared;
-  for (const fe of ['react', 'react-api', 'react-inertia'] as const) {
+  for (const fe of ['react', 'react-api', 'react-inertia', 'angular'] as const) {
     const p = join(PACKAGE_ROOT, 'stacks', 'frontend', fe, 'skills', name, 'SKILL.md');
     if (existsSync(p)) return p;
   }

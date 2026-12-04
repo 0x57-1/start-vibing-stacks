@@ -1,7 +1,7 @@
 ---
 name: axios-laravel-api
-version: 2.2.0
-description: "Axios ≥1.21.0 HTTP client for Laravel JSON APIs (precompiled Vite React SPA with token or Sanctum cookie auth, plus async fetches inside client-side Inertia pages — no Inertia SSR server). Boolean `withCredentials` + `withXSRFToken`, `allowAbsoluteUrls: false`, bounded 419 retry, CSRF priming, interceptors for 401/403/422/5xx."
+version: 2.3.0
+description: "Axios >=1.21.0 HTTP client for Laravel JSON APIs (precompiled Vite React/Angular SPA with token or Sanctum cookie auth, plus async fetches inside client-side Inertia pages — no Inertia SSR server). Boolean `withCredentials` + `withXSRFToken`, `allowAbsoluteUrls: false`, single-flight CSRF priming, `ERR_CANCELED` guard, bounded 419 retry, safe 401 redirect, idempotent retry, and typed interceptors."
 ---
 
 # Axios + Laravel Sanctum / Token API Client
@@ -41,17 +41,32 @@ data widgets inside client-side `Inertia::render` pages when Inertia is chosen.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-## The Axios Instance — `resources/js/lib/api.js`
+## The Axios Instance — `resources/js/lib/api.ts`
 
-```js
-import axios from 'axios';
+```ts
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
+
+declare module 'axios' {
+    export interface InternalAxiosRequestConfig {
+        _csrfRetry?: boolean;
+        _retryCount?: number;
+        _skipAuthRedirect?: boolean;
+    }
+    export interface AxiosError {
+        validation?: Record<string, string[]>;
+    }
+}
+
+const IDEMPOTENT_METHODS = new Set(['get', 'head', 'options']);
+const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
+const PUBLIC_AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL || '/',
     withCredentials: true,        // MUST be boolean — session cookies
     withXSRFToken: true,          // MUST be boolean true (CVE-2026-42042)
     allowAbsoluteUrls: false,     // block absolute-URL override (CVE-2025-27152)
-    timeout: 15000,
+    timeout: 15_000,
     maxContentLength: 10_000_000,
     maxBodyLength: 10_000_000,
     headers: {
@@ -60,16 +75,30 @@ const api = axios.create({
     },
 });
 
-// ── 1. CSRF cookie cache (avoid hitting /sanctum/csrf-cookie on every POST) ──
+// ── 1. Single-flight CSRF cookie cache ──────────────────────────────────────
+// Deduplicates concurrent POST/PATCH/DELETE mutations on first mount.
 let csrfReady = false;
-async function ensureCsrf() {
+let csrfPromise: Promise<void> | null = null;
+let redirectingToLogin = false;
+
+async function ensureCsrf(): Promise<void> {
     if (csrfReady) return;
-    await api.get('/sanctum/csrf-cookie');
-    csrfReady = true;
+    csrfPromise ??= api
+        .get('/sanctum/csrf-cookie', { _skipAuthRedirect: true })
+        .then(() => {
+            csrfReady = true;
+        })
+        .finally(() => {
+            csrfPromise = null;
+        });
+    return csrfPromise;
 }
 
-// ── 2. Request interceptor — fetch CSRF cookie before any unsafe method ──
+// ── 2. Request interceptor — guard absolute URLs + prime CSRF before mutations
 api.interceptors.request.use(async (config) => {
+    if (config.url && /^(?:https?:)?\/\//i.test(config.url)) {
+        throw new Error(`Blocked absolute URL on Laravel API client: ${config.url}`);
+    }
     const method = (config.method ?? 'get').toLowerCase();
     if (['post', 'put', 'patch', 'delete'].includes(method)) {
         await ensureCsrf();
@@ -77,44 +106,62 @@ api.interceptors.request.use(async (config) => {
     return config;
 });
 
-// ── 3. Response interceptor — centralized error handling ──
+// ── 3. Response interceptor — cancellation guard + centralized error handling
 api.interceptors.response.use(
     (response) => response,
-    async (error) => {
+    async (error: AxiosError<{ message?: string; errors?: Record<string, string[]> }>) => {
+        // Ignore canceled requests (TanStack Query unmount / route navigation)
+        if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+            return Promise.reject(error);
+        }
+
+        const config = error.config as InternalAxiosRequestConfig | undefined;
         const status = error.response?.status;
 
         if (status === 401) {
-            // Session expired or not authenticated → bounce to login
             csrfReady = false;
-            if (window.location.pathname !== '/login') {
-                window.location.assign(
-                    `/login?redirect=${encodeURIComponent(window.location.pathname)}`,
-                );
+            const path = window.location.pathname;
+            const isPublicAuth = PUBLIC_AUTH_PATHS.some((p) => path.startsWith(p));
+            if (!config?._skipAuthRedirect && !isPublicAuth && !redirectingToLogin) {
+                redirectingToLogin = true;
+                // Keep relative path only to prevent open-redirect vectors
+                const safeNext = `${path}${window.location.search}`.replace(/^\/+/, '/');
+                window.location.assign(`/login?redirect=${encodeURIComponent(safeNext)}`);
             }
         }
 
-        if (status === 419 && !error.config?._csrfRetry) {
-            // CSRF token mismatch — re-prime cookie and retry ONCE
+        if (status === 419 && config && !config._csrfRetry) {
+            // CSRF token mismatch — re-prime cookie (single-flight) and retry ONCE
             csrfReady = false;
-            error.config._csrfRetry = true;
+            config._csrfRetry = true;
             await ensureCsrf();
-            return api.request(error.config);
+            return api.request(config);
         }
 
         if (status === 403) {
-            // Authorization (Policy) failed — surface as toast
             window.dispatchEvent(new CustomEvent('api:forbidden', {
                 detail: error.response?.data?.message ?? 'Forbidden',
             }));
         }
 
         if (status === 422) {
-            // Validation errors — return shaped error so callers can render
-            const errors = error.response?.data?.errors ?? {};
-            error.validation = errors;
+            error.validation = error.response?.data?.errors ?? {};
         }
 
-        if (status >= 500) {
+        // Bounded backoff retry ONLY on idempotent reads for transient 429/502/503/504
+        const method = (config?.method ?? 'get').toLowerCase();
+        const attempt = config?._retryCount ?? 0;
+        if (config && IDEMPOTENT_METHODS.has(method) && status && RETRYABLE_STATUS.has(status) && attempt < 2) {
+            config._retryCount = attempt + 1;
+            const retryAfter = Number(error.response?.headers?.['retry-after']);
+            const delayMs = Number.isFinite(retryAfter)
+                ? Math.min(retryAfter * 1000, 30_000)
+                : Math.round(300 * 2 ** attempt * (0.8 + Math.random() * 0.4));
+            await new Promise((r) => setTimeout(r, delayMs));
+            return api.request(config);
+        }
+
+        if (status && status >= 500) {
             window.dispatchEvent(new CustomEvent('api:server-error', {
                 detail: error.response?.data?.message ?? 'Server error',
             }));
@@ -137,10 +184,13 @@ export default api;
 - `allowAbsoluteUrls: false` is MANDATORY — a caller-controlled absolute URL
   must not override `baseURL` and walk cookies/headers off-origin
   (CVE-2025-27152). Paths stay relative (`/api/users`).
-- The `csrfReady` cache avoids hitting `/sanctum/csrf-cookie` on every POST.
-  Reset it on any 401/419 so the next mutation re-primes.
+- Use **single-flight CSRF priming** (`csrfPromise` lock) so parallel mutations on mount only call `/sanctum/csrf-cookie` once; reset `csrfReady` on any 401/419.
+- Always short-circuit `axios.isCancel(error) || error.code === 'ERR_CANCELED'` before redirecting or dispatching error events.
+- Pass `_skipAuthRedirect: true` on boot probes (`GET /api/user`) so public landing pages never bounce visitors to `/login`.
 - 419 retry is bounded by `_csrfRetry` on `error.config` — one attempt only.
-- 401 → redirect, 403 → toast, 422 → return for inline form errors,
+- Auto-retry transient `429/502/503/504` ONLY on idempotent methods (`GET`/`HEAD`/`OPTIONS`); send `Idempotency-Key` on payment/order `POST`s.
+- For multipart `FormData` uploads, pass `FormData` directly and never set `Content-Type: multipart/form-data` manually (preserves boundary).
+- 401 → guarded redirect, 403 → toast, 422 → return for inline form errors,
   5xx → toast. NEVER swallow errors silently.
 - TanStack Query: `queryFn: ({ signal }) => api.get(url, { signal })`.
 

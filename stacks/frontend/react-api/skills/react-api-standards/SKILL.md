@@ -1,6 +1,6 @@
 ---
 name: react-api-standards
-version: 2.2.0
+version: 2.3.0
 description: "Precompiled Vite React SPA + async Axios client standards for Laravel JSON APIs (panels & dynamic frontends, with token or Sanctum cookie auth and strict API security — no Inertia SSR server). Also applies to async data fetches inside client-side Inertia pages."
 ---
 
@@ -133,8 +133,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import api from '@/lib/api';
 
-const fetchOrders = async (params: { page: number; per_page: number; status?: string }) => {
-    const { data } = await api.get('/api/orders', { params });
+const fetchOrders = async (
+    params: { page: number; per_page: number; status?: string },
+    signal?: AbortSignal,
+): Promise<PaginatedResponse<Order>> => {
+    const { data } = await api.get<PaginatedResponse<Order>>('/api/orders', { params, signal });
     return data;
 };
 
@@ -145,7 +148,7 @@ export default function OrdersIndexPage() {
 
     const { data, error, isPending, refetch } = useQuery({
         queryKey: ['orders', { page, status }],
-        queryFn: () => fetchOrders({ page, per_page: 25, status }),
+        queryFn: ({ signal }) => fetchOrders({ page, per_page: 25, status }, signal),
         placeholderData: (prev) => prev,        // smooth pagination
     });
 

@@ -46,7 +46,7 @@ npx --yes start-vibing-stacks@latest
 > ```
 
 ```text
-  ┃ ⚡ START VIBING STACKS  v3.6.0
+  ┃ ⚡ START VIBING STACKS  v3.7.0
   ┃ 🐘 PHP · 📦 Node · 🐍 Python · 📱 Expo · 🍎 macOS
   ┃ workflow for your stack
 
@@ -89,13 +89,13 @@ npx --yes start-vibing-stacks@latest
 
 | | Stack | Detected From | Architecture & Defaults |
 |---|---|---|---|
-| 🐘 | **PHP ≥ 8.3** | `composer.json`, `artisan` | Laravel 13 & Octane. Precompiled Vite React SPA + secured async Axios API (`routes/api.php`), or optional client-side Inertia (no SSR server). Headless Playwright verification on `127.0.0.1`. |
-| 📦 | **Node.js ≥ 22** | `package.json` | Next.js 16 (`proxy.ts`, `'use cache'`), Fastify, tRPC, Express, Mongoose/Prisma, TypeScript strict, Tailwind v4. Node 24 LTS recommended for new apps. |
+| 🐘 | **PHP ≥ 8.3** | `composer.json`, `artisan` | Laravel 13 & Octane. Precompiled Vite React or Angular SPA + secured async Axios API (`routes/api.php`), or optional client-side Inertia (no SSR server). Headless Playwright verification on `127.0.0.1`. |
+| 📦 | **Node.js ≥ 22** | `package.json`, `angular.json` | Next.js 16 (`proxy.ts`, `'use cache'`), Angular 19–21 (standalone + Signals + zoneless), Fastify, tRPC, Express, Mongoose/Prisma, TypeScript strict, Tailwind CSS 4.3, hardened Axios ≥ 1.21.0. Node 24 LTS recommended for new apps. |
 | 🐍 | **Python ≥ 3.12** | `pyproject.toml`, `requirements.txt` | FastAPI, Django 6, Pydantic v2, SQLAlchemy async, pytest, argon2 password hashing, SSRF/IDOR hardening. |
-| 📱 | **React Native** | `app.json`, Expo config | Expo SDK 58 + Expo Router, SecureStore, TanStack Query, Zod, Jest + RNTL first, static `EXPO_PUBLIC_*` secret checks. Can scaffold a fresh app when `app.json` is absent. |
-| 🍎 | **macOS / Apple** | `.xcodeproj`, `.xcworkspace`, `Package.swift` | SwiftUI, AppKit, UIKit, Metal 4, MLX Swift, FoundationModels, GRDB + `sqlite-vec` + FTS5 hybrid search, entitlement audits, `xcodebuild` testing, signed DMG/pkg shipping. |
+| 📱 | **React Native** | `app.json`, Expo config | Expo SDK 58 + Expo Router, SecureStore, hardened Axios (`react-native-http`), TanStack Query, Zod, Reanimated 4, FlashList v2, `@expo/ui`, Jest + RNTL + Maestro E2E, static `EXPO_PUBLIC_*` secret checks. |
+| 🍎 | **macOS / Apple** | `.xcodeproj`, `.xcworkspace`, `Package.swift` | SwiftUI 6+ (Liquid Glass, `NavigationSplitView`, `Settings`, `Commands`) + AppKit/UIKit (`macos-ui-hig`), Metal 4, MLX Swift, FoundationModels, GRDB + `sqlite-vec` + FTS5, entitlement audits, `xcodebuild` + `XCUITest`, signed DMG/pkg shipping. |
 
-**Web frontend tracks** (when applicable): ⚛️ `react` · 🔌 `react-api` · 🌀 `react-inertia`.
+**Web frontend tracks** (when applicable): ⚛️ `react` · 🅰️ `angular` · 🔌 `react-api` · 🌀 `react-inertia`.
 
 ---
 

@@ -178,6 +178,18 @@ export async function setupProject(
         );
       }
 
+      // Angular projects share tailwind-patterns without duplicating the skill in stacks/frontend/angular
+      if (frontendId === 'angular') {
+        const twSrc = join(PACKAGE_ROOT, 'stacks', 'frontend', 'react', 'skills', 'tailwind-patterns');
+        if (existsSync(twSrc)) {
+          feSkillCount += copyDirRecursive(
+            twSrc,
+            join(claudeDir, 'skills', 'tailwind-patterns'),
+            options.force
+          );
+        }
+      }
+
       spinner.text = `Loaded ${feSkillCount} frontend skills`;
     }
 
@@ -570,6 +582,7 @@ export async function setupProject(
 
     const uiState = ensureProjectUi(projectDir, {
       frontend: config.frontend,
+      stack: config.stack,
       projectName: config.name,
       prelineMoon: config.prelineMoon,
     });
@@ -577,7 +590,7 @@ export async function setupProject(
       ui.info('Seeded .claude/skills/design-system/ from existing project sources (protected — migrate will not overwrite)');
     }
     if (uiState.designSystem.mirrored) {
-      ui.info('Mirrored design-system → .grok/skills/ (copy, not symlink)');
+      ui.info(`Mirrored design-system → ${uiState.designSystem.mirroredTargets.join(', ')} (copies, not symlinks)`);
     }
     if (uiState.preline.written) {
       ui.info('Wrote preline-moon pointer — Read ~/.claude/skills/preline-moon for the 5.0 capture');

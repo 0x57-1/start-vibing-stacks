@@ -35,6 +35,13 @@
       "skills": ["nextjs-app-router"]
     },
     {
+      "id": "angular",
+      "name": "Angular 19–21 (Standalone + Signals + Tailwind 4)",
+      "icon": "🅰️",
+      "detectFiles": ["angular.json"],
+      "skills": ["angular-standards", "angular-ui-patterns", "angular-testing", "tailwind-patterns", "axios-http-client"]
+    },
+    {
       "id": "nuxt",
       "name": "Nuxt",
       "icon": "💚",
@@ -86,6 +93,14 @@
       "skills": ["react-server-components"]
     },
     {
+      "id": "angular",
+      "name": "Angular 19–21 / TailwindCSS 4+",
+      "icon": "🅰️",
+      "skillsDir": "angular",
+      "frameworks": ["angular", "express", "fastify", "vanilla"],
+      "skills": ["angular-standards", "angular-ui-patterns", "angular-testing", "tailwind-patterns"]
+    },
+    {
       "id": "vue",
       "name": "Vue.js / Nuxt",
       "icon": "💚",
@@ -110,6 +125,7 @@
     "typescript-strict",
     "bun-runtime",
     "zod-validation",
+    "axios-http-client",
     "api-security-node",
     "openapi-design",
     "docker-patterns",

@@ -1,6 +1,6 @@
 ---
 name: swift-macos
-version: 1.3.0
+version: 1.3.1
 description: >-
   Build and run a native Swift app on a Mac: Swift Package, Xcode
   macOS app, or iOS Simulator when the project is iOS. Use when the
@@ -77,6 +77,6 @@ environment. Do not write it into the repo.
 | Notarize, or build a DMG or pkg | Skill `macos-app`, and only when the user asked to ship |
 | Commit an API key | The key stays in the environment |
 
-Signing, a DMG, a pkg, Metal, and on-device AI are the `macos` stack:
-`macos-app`, `apple-metal`, `apple-ai`. A SwiftUI store on Mac or iPhone
+Signing, a DMG, a pkg, Metal, UI/HIG, and on-device AI are the `macos` stack:
+`macos-app`, `macos-ui-hig`, `apple-metal`, `apple-ai`. A SwiftUI store on Mac or iPhone
 is `apple-persistence` (SwiftData or Core Data) or `grdb-sqlite`.

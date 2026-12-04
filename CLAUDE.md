@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-04 · main · v3.7.0
+Full Frontend & Axios overhaul across Web (React 19 + Tailwind 4 + new Angular 19–21 track), React Native/Expo (`react-native-theme` v1.2.0, `react-native-http` v1.2.0), and macOS (`macos-ui-hig` v1.0.0 + moved `swift-macos` out of `_shared/`): added `axios-http-client` v1.0.0, hardened `axios-laravel-api` v2.3.0 & `react-api-standards` v2.3.0 (single-flight CSRF/refresh lock, `ERR_CANCELED`, `AbortSignal`), stack-aware 4-target `design-system` mirroring, multi-stack UI/Axios `prompt-router` v2.2.0, curated React/Angular/HIG export to `.agents/skills`/Grok/Kimi, and `svs doctor` Frontend checks.
+
 ### 2026-12-04 · main · v3.6.0
 Added calibrated autonomous planning across all 5 models (`autonomous-planning.md` v1.0.0, `policy-pack.md` v2.3.0, `spec-driven-flow` & `/spec` v1.1.0, `user-prompt-submit.ts` v1.34.0): agents plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans or real ambiguity, and replan tactical errors mid-flight autonomously.
 
@@ -50,12 +53,6 @@ author social link (`x.com/0x57_1`), and verified public release & 3-OS CI badge
 Fixed Windows CRLF (`\r\n`) frontmatter parsing across `migrate.ts`, target
 exporters, and `test/repo-lint.test.ts` so all 3 OS runners (Ubuntu, macOS,
 Windows) pass CI cleanly.
-
-### 2026-12-04 · main · v3.2.0
-Removed personal/niche packs & memories and scrubbed all private host/project names;
-added `skill-authoring-sync.md` + automatic bidirectional custom skill mirroring
-(`skill-sync.ts` via `post-tool-use.ts`) across Claude/Grok/Kimi; added cross-OS
-support (`src/platform.ts` for macOS/Linux/WSL/Windows) and 3-OS GitHub Actions CI + test gate.
 
 ---
 

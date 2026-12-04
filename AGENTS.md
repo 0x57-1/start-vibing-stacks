@@ -1,5 +1,5 @@
 ---
-svs-version: 2.3.0
+svs-version: 2.4.0
 generated-by: start-vibing-stacks
 targets: kimi, grok, codex, cursor
 ---
@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-04 · main · v3.7.0
+Full Frontend & Axios overhaul across Web (React 19 + Tailwind 4 + new Angular 19–21 track), React Native/Expo (`react-native-theme` v1.2.0, `react-native-http` v1.2.0), and macOS (`macos-ui-hig` v1.0.0 + moved `swift-macos` out of `_shared/`): added `axios-http-client` v1.0.0, hardened `axios-laravel-api` v2.3.0 & `react-api-standards` v2.3.0, stack-aware 4-target `design-system` mirroring, multi-stack UI/Axios `prompt-router` v2.2.0, and `svs doctor` Frontend checks.
+
 ### 2026-12-04 · main · v3.6.0
 Added calibrated autonomous planning across all 5 models (`autonomous-planning.md` v1.0.0, `policy-pack.md` v2.3.0, `spec-driven-flow` & `/spec` v1.1.0, `user-prompt-submit.ts` v1.34.0): plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans or real ambiguity, and replan tactical errors mid-flight autonomously.
 
@@ -38,9 +41,6 @@ Hardened Claude BypassMode: migrated project `.claude/settings.json` `permission
 
 ### 2026-12-04 · main · v3.5.1
 Fixed infinite "1 update waiting" loop in `mcpExportNeedsUpdate()` (`src/targets/manifest.ts`) where a legacy `1.[2-9]` regex rejected `.grok/config.toml` `# svs-version: 2.0.0`; expanded `runMigrateQuiet()` receipts and added `syncTargets` zero-pending regression test.
-
-### 2026-12-04 · main · v3.5.0
-Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), Claude (`--dangerously-skip-permissions`), and Cursor CLI (`.cursor/cli.json`), plus `--safe` / `SVS_BYPASS=0` toggle, hook fixes (`plan-gate`, `stop-validator`, `user-prompt-submit`), and 9th test suite (`flow-simulation.test.ts`).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)
@@ -64,10 +64,10 @@ Condensed always-on engineering rules from `start-vibing-stacks` memories. Claud
 - **Multi-instance & main-only ship:** multiple CLIs/IDEs share one working tree and HEAD. Stay on `main` for releases; commit only your session's files via `scope.ts commit` (never `git add -A`). Use `/svs-peers` (`peers.ts list|locks|notify|handoff`) and `.claude/state/handoffs.jsonl` to coordinate across Claude, Grok, Kimi, Codex CLI, and Cursor.
 - **Lightweight spec flow (`/spec`):** for non-trivial features or multi-file refactors, follow `spec-driven-flow` (clarify → short `docs/specs/<slug>.md` ≤ 80 lines → atomic plan → RED-GREEN TDD).
 - **Custom project skills (auto-synced across CLIs):** when the user asks to save a reusable pattern/workflow as a skill — or after solving a recurring project-specific task worth capturing — create `.claude/skills/<slug>/SKILL.md` (or `.agents/skills/<slug>/SKILL.md` / `.grok/skills/<slug>/SKILL.md` / `.kimi-code/skills/<slug>/SKILL.md`) with valid YAML frontmatter (`name`, narrow `description`, `version: 1.0.0`) and critical rules at the **top** (post-compact safe). The SVS `post-tool-use` hook automatically mirrors the skill directory across Claude, `.agents/skills/` (Cursor/Codex/OpenCode/Gemini), Grok, and Kimi and logs a peer handoff so parallel sessions immediately pick it up. Never delete user-created skills on migrate.
-- **Local UI verification (php / nodejs / python):** run headless Chromium via Playwright on `127.0.0.1` before finishing web UI changes. PHP with `resources/js`: `php artisan serve --host=127.0.0.1 --port=8000` + `npm run dev -- --host 127.0.0.1 --port 5173`. React Native uses Jest + RNTL; macOS uses `xcodebuild`. Never browse third-party sites in the verification harness.
-- **React / Laravel UI:** read project `design-system` first (copy per target — never symlink, never delete on migrate). Apply CSS-first tokens → recipe `.js` → `<Button variant size>`. On Laravel, prefer a **precompiled Vite React SPA** fetching async data via Axios from secured `routes/api.php` endpoints (no Inertia SSR server; client-side `Inertia::render` optional). Keep services and jobs under `app/Services/<Domain>/` and `app/Jobs/<Domain>/`, and run `node scripts/check-laravel-layout.mjs`. Current floors: React ≥ 19.3.1, Tailwind ≥ 4.3, Axios ≥ 1.21.0 (`allowAbsoluteUrls: false`).
-- **Expo / React Native:** native `View`/`Text`, Expo Router, SecureStore, TanStack Query, Zod, Jest + RNTL. No secrets in `EXPO_PUBLIC_*`.
-- **macOS / Apple:** SwiftUI + AppKit/UIKit, SwiftData/GRDB + `sqlite-vec` + FTS5, Metal 4, MLX Swift / FoundationModels, `xcodebuild` tests, entitlement checks.
+- **Local UI verification (php / nodejs / python):** run headless Chromium via Playwright on `127.0.0.1` across `375 / 768 / 1280` viewports (zero `console.error` / `pageerror`) before finishing web UI changes. Next.js: `127.0.0.1:3000`; Vite SPA: `127.0.0.1:5173`; Angular: `ng serve --host 127.0.0.1 --port 4200`; PHP with `resources/js`: `php artisan serve --host=127.0.0.1 --port=8000` + `npm run dev -- --host 127.0.0.1 --port 5173`. React Native uses Jest + RNTL + `npx expo export` (+ Maestro E2E when present); macOS uses `xcodebuild` + Xcode Previews (`xcrun mcpbridge`) + `XCUITest`. Never browse third-party sites in the verification harness.
+- **Web UI (React / Angular / Tailwind 4 / Axios):** read project `design-system` first (real copy per target under `.claude/`, `.agents/`, `.grok/`, `.kimi-code/` — never symlink, never delete on migrate). Prefer CSS-first Tailwind 4 `@theme` tokens + component variants (`cva()`/`cn()` on shadcn/ui, or Angular Material M3 / CDK on Angular 19–21 standalone + Signals + zoneless `OnPush`; use `uiStyles.js`/Preline only when the repo already uses Preline). On Laravel, prefer a **precompiled Vite React (or Angular) SPA** fetching async data via hardened Axios from secured `routes/api.php` endpoints (no Inertia SSR server; client-side `Inertia::render` optional). Pin React ≥ 19.3.1, Tailwind ≥ 4.3, Angular ≥ 19.2, Axios ≥ 1.21.0 (`allowAbsoluteUrls: false`, literal boolean `withXSRFToken: true`, single-flight CSRF/refresh lock, `ERR_CANCELED` guard, `AbortSignal` threaded from queries). Keep Laravel services/jobs under `app/Services/<Domain>/` and `app/Jobs/<Domain>/`, and run `node scripts/check-laravel-layout.mjs`.
+- **Expo / React Native:** native `View`/`Text`/`Pressable` + `@expo/ui`, Expo Router, SecureStore, hardened Axios (`react-native-http` single-flight refresh, `maxRedirects: 0`), TanStack Query, Zod, `react-native-theme` (Edge-to-Edge SafeArea, Dynamic Type, Reanimated 4, FlashList v2), Jest + RNTL + `expo export` + Maestro E2E. No secrets in `EXPO_PUBLIC_*`.
+- **macOS / Apple:** SwiftUI 6+ (`NavigationSplitView`, Liquid Glass `.glassEffect()`, `Settings` scene, `Commands`) + AppKit/UIKit (`macos-ui-hig`, `macos-app`), SwiftData/GRDB + `sqlite-vec` + FTS5, Metal 4, MLX Swift / FoundationModels, `xcodebuild` + `XCUITest`, entitlement checks.
 - **Security review & Post-Quantum Crypto:** defensive OWASP/CWE review of owned code only. Check `security-baseline/cve-watchlist.md` on lockfile hit (or run `npx start-vibing-stacks doctor`). Prefer hybrid PQC (TLS 1.3 `X25519MLKEM768`, `ML-KEM`/`ML-DSA`/`SLH-DSA`, 256-bit AEAD, Argon2id, crypto-agile envelopes — see `crypto-post-quantum`); forbid AES-128 (`Fernet`), unkeyed blind indexes, and non-constant-time MAC compares. `security-auditor` VETO applies to CRIT/HIGH findings.
 - **Grok finalize & subagents:** one `documenter` spawn (`why=` `slug=` `gotcha=` if any) stamps `codebase-knowledge` domains + prepends `CLAUDE.md ## Recent Changes` + Attention crumb. `capability_mode: all`, `background: true`, `isolation: none`, do not pass `reasoning_effort` or `model` on spawn; writer roles pin `low`. Parent-inline when ≤ 5 files. Do not `--push` C1 before documenter; push after C2 on `main`.
 

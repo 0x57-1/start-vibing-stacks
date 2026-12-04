@@ -31,6 +31,10 @@ const STACK_SIGNATURES: StackSignature[] = [
   { id: 'nodejs', files: ['next.config.js'], weight: 95, reason: 'Next.js config detected' },
   { id: 'nodejs', files: ['next.config.ts'], weight: 95, reason: 'Next.js TS config detected' },
   { id: 'nodejs', files: ['next.config.mjs'], weight: 95, reason: 'Next.js config detected' },
+  { id: 'nodejs', files: ['angular.json'], weight: 95, reason: 'Angular workspace detected' },
+
+  // macOS / Swift
+  { id: 'macos', files: ['Package.swift'], weight: 85, reason: 'Swift Package.swift detected' },
 
   // Python
   { id: 'python', files: ['requirements.txt'], weight: 80, reason: 'requirements.txt detected' },
@@ -159,6 +163,7 @@ export function detectNodeFramework(projectDir: string): string | null {
     existsSync(join(projectDir, 'next.config.mjs'))
   )
     return 'nextjs';
+  if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
   if (existsSync(join(projectDir, 'nuxt.config.ts'))) return 'nuxt';
   if (existsSync(join(projectDir, 'astro.config.mjs')) || existsSync(join(projectDir, 'astro.config.ts'))) return 'astro';
   if (existsSync(join(projectDir, 'svelte.config.js')) || existsSync(join(projectDir, 'svelte.config.ts'))) return 'svelte';
@@ -168,6 +173,7 @@ export function detectNodeFramework(projectDir: string): string | null {
     try {
       const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
       const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+      if (deps['@angular/core']) return 'angular';
       if (deps['express']) return 'express';
       if (deps['fastify']) return 'fastify';
       if (deps['hono']) return 'hono';
@@ -176,6 +182,32 @@ export function detectNodeFramework(projectDir: string): string | null {
     }
   }
 
+  return null;
+}
+
+/** Detect web/native frontend track from project dependencies & markers. */
+export function detectFrontend(projectDir: string, stack?: string): string | null {
+  if (stack === 'react-native') return 'native';
+  if (stack === 'macos') return 'none';
+  if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
+
+  const pkgPath = join(projectDir, 'package.json');
+  if (existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+      if (deps['@angular/core']) return 'angular';
+      if (deps['@inertiajs/react']) return 'react-inertia';
+      if (deps['react']) return stack === 'php' ? 'react-api' : 'react-tailwind';
+      if (deps['vue'] || deps['nuxt']) return 'vue';
+      if (deps['svelte'] || deps['@sveltejs/kit']) return 'svelte';
+    } catch {
+      // ignore parse errors
+    }
+  }
   return null;
 }
 

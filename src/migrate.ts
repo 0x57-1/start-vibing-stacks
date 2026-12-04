@@ -325,6 +325,16 @@ function listSkillSources(
       }
     }
   }
+
+  // Angular projects share tailwind-patterns without duplicating the skill folder
+  const effectiveFe = frontendSkillsDir || frontendId;
+  if (effectiveFe === 'angular' && !seen.has('tailwind-patterns')) {
+    const twSkill = join(CLI_ROOT, 'stacks', 'frontend', 'react', 'skills', 'tailwind-patterns', 'SKILL.md');
+    if (existsSync(twSkill)) {
+      seen.add('tailwind-patterns');
+      out.push({ source: twSkill, name: 'tailwind-patterns' });
+    }
+  }
   return out;
 }
 
@@ -362,7 +372,7 @@ function listMemorySources(stack?: string): Array<{ source: string; name: string
 
 function projectUiNeedsSeed(projectDir: string): boolean {
   const cfg = loadProjectConfig(projectDir);
-  return projectDesignSystemNeedsSeed(projectDir, cfg?.frontend);
+  return projectDesignSystemNeedsSeed(projectDir, cfg?.frontend, cfg?.stack);
 }
 
 function loadProjectConfig(projectDir: string): MigrateProjectConfig | null {
@@ -1471,6 +1481,7 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
   const projectCfg = loadProjectConfig(projectDir);
   const uiState = ensureProjectUi(projectDir, {
     frontend: projectCfg?.frontend,
+    stack: projectCfg?.stack,
     projectName: projectCfg?.name,
     prelineMoon: projectCfg?.prelineMoon,
   });
@@ -1478,7 +1489,7 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
     ui.success('project UI: seeded .claude/skills/design-system/ (protected)');
   }
   if (uiState.designSystem.mirrored) {
-    ui.success('project UI: mirrored design-system → .grok/skills/');
+    ui.success(`project UI: mirrored design-system → ${uiState.designSystem.mirroredTargets.join(', ')}`);
   }
   if (uiState.preline.written) {
     ui.success('project UI: preline-moon pointer (Read ~/.claude/skills/preline-moon)');

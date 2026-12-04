@@ -64,6 +64,13 @@
       "baseSkillsDir": "react"
     },
     {
+      "id": "angular",
+      "name": "Angular 19–21 + TailwindCSS 4 (Sanctum / Token SPA API)",
+      "icon": "🅰️",
+      "skillsDir": "angular",
+      "frameworks": ["laravel", "laravel-octane"]
+    },
+    {
       "id": "react-inertia",
       "name": "ReactJS 19 + Inertia.js (LEGACY)",
       "icon": "🪦",

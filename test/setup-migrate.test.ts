@@ -12,6 +12,16 @@ import {
 import { exportGrokSkills, resolveProjectCuratedSkills } from '../src/targets/grok-skills.ts';
 import { exportKimiAgents } from '../src/targets/kimi-agents.ts';
 import { exportKimiSkills } from '../src/targets/kimi-skills.ts';
+import { detectFrontend, detectNodeFramework, detectProject } from '../src/detector.ts';
+import {
+  AGENTS_DESIGN_SYSTEM_REL,
+  DESIGN_SYSTEM_SKILL_REL,
+  ensureProjectDesignSystem,
+  GROK_DESIGN_SYSTEM_REL,
+  KIMI_DESIGN_SYSTEM_REL,
+  projectDesignSystemNeedsSeed,
+} from '../src/targets/project-ui.ts';
+import { runDoctor } from '../src/doctor.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -153,6 +163,103 @@ test('check-apple-entitlements catches ATS disable and passes clean fixture', ()
     assert.throws(() => execFileSync(process.execPath, [script, dir], { stdio: 'pipe' }));
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Angular detection, curated skills, and 4-target design-system mirroring work cleanly', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svs-angular-'));
+  try {
+    writeFileSync(join(dir, 'angular.json'), JSON.stringify({ version: 1 }));
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ name: 'ng-app', dependencies: { '@angular/core': '^20.1.0', tailwindcss: '^4.3.0' } })
+    );
+    mkdirSync(join(dir, '.claude', 'config'), { recursive: true });
+    writeFileSync(
+      join(dir, '.claude', 'config', 'active-project.json'),
+      JSON.stringify({ stack: 'nodejs', frontend: 'angular' })
+    );
+
+    const detected = detectProject(dir);
+    assert.equal(detected.stacks[0]?.id, 'nodejs');
+    assert.equal(detectNodeFramework(dir), 'angular');
+    assert.equal(detectFrontend(dir, 'nodejs'), 'angular');
+
+    const resolved = resolveProjectCuratedSkills(dir);
+    assert.ok(resolved.includes('angular-standards'));
+    assert.ok(resolved.includes('angular-ui-patterns'));
+    assert.ok(resolved.includes('angular-testing'));
+    assert.ok(resolved.includes('tailwind-patterns'));
+    assert.ok(resolved.includes('axios-http-client'));
+    assert.ok(resolved.includes('accessibility-wcag22'));
+    assert.ok(!resolved.includes('preline-moon'));
+    assert.ok(!resolved.includes('react-theme-apply'));
+
+    assert.equal(projectDesignSystemNeedsSeed(dir, 'angular', 'nodejs'), true);
+    const ds = ensureProjectDesignSystem(dir, { frontend: 'angular', stack: 'nodejs', projectName: 'ng-app' });
+    assert.equal(ds.seeded, true);
+    assert.equal(ds.mirroredTargets.length, 3);
+    assert.equal(existsSync(join(dir, DESIGN_SYSTEM_SKILL_REL)), true);
+    assert.equal(existsSync(join(dir, GROK_DESIGN_SYSTEM_REL)), true);
+    assert.equal(existsSync(join(dir, AGENTS_DESIGN_SYSTEM_REL)), true);
+    assert.equal(existsSync(join(dir, KIMI_DESIGN_SYSTEM_REL)), true);
+    assert.equal(projectDesignSystemNeedsSeed(dir, 'angular', 'nodejs'), false);
+    const body = readFileSync(join(dir, DESIGN_SYSTEM_SKILL_REL), 'utf8');
+    assert.ok(body.includes('Angular'), 'expected Angular design-system seed');
+    assert.ok(!body.includes('uiStyles.js'), 'Angular seed must not reference Preline uiStyles.js');
+
+    // Doctor detects legacy tailwind.config.js on Tailwind 4
+    writeFileSync(join(dir, 'tailwind.config.js'), 'module.exports = {};\n');
+    const report = runDoctor(dir);
+    assert.ok(
+      report.checks.some((c) => c.id === 'frontend.tailwind-v4-legacy-config' && c.severity === 'warn'),
+      'expected doctor to warn on legacy tailwind.config.js with Tailwind 4'
+    );
+    assert.ok(
+      report.checks.some((c) => c.id === 'frontend.design-system' && c.severity === 'ok'),
+      'expected doctor design-system check ok after 4-target mirror'
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('React curated skills include react-standards/react-ui-patterns/shadcn-ui and macOS receives macos-ui-hig + native seed', () => {
+  const reactDir = mkdtempSync(join(tmpdir(), 'svs-react-curated-'));
+  const macDir = mkdtempSync(join(tmpdir(), 'svs-mac-ui-'));
+  try {
+    mkdirSync(join(reactDir, '.claude', 'config'), { recursive: true });
+    writeFileSync(
+      join(reactDir, '.claude', 'config', 'active-project.json'),
+      JSON.stringify({ stack: 'nodejs', frontend: 'react-tailwind' })
+    );
+    const reactResolved = resolveProjectCuratedSkills(reactDir);
+    assert.ok(reactResolved.includes('react-standards'));
+    assert.ok(reactResolved.includes('react-ui-patterns'));
+    assert.ok(reactResolved.includes('shadcn-ui'));
+    assert.ok(reactResolved.includes('accessibility-wcag22'));
+    assert.ok(reactResolved.includes('axios-http-client'));
+
+    mkdirSync(join(macDir, '.claude', 'config'), { recursive: true });
+    writeFileSync(join(macDir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    writeFileSync(
+      join(macDir, '.claude', 'config', 'active-project.json'),
+      JSON.stringify({ stack: 'macos', frontend: 'none' })
+    );
+    const macResolved = resolveProjectCuratedSkills(macDir);
+    assert.ok(macResolved.includes('macos-ui-hig'));
+    assert.ok(macResolved.includes('swift-macos'));
+    assert.ok(!macResolved.includes('axios-http-client'));
+    assert.ok(!macResolved.includes('playwright-automation'));
+
+    const macDs = ensureProjectDesignSystem(macDir, { frontend: 'none', stack: 'macos', projectName: 'MacTool' });
+    assert.equal(macDs.seeded, true);
+    assert.equal(macDs.mirroredTargets.length, 3);
+    const macBody = readFileSync(join(macDir, DESIGN_SYSTEM_SKILL_REL), 'utf8');
+    assert.ok(macBody.includes('macOS / Apple HIG'));
+  } finally {
+    rmSync(reactDir, { recursive: true, force: true });
+    rmSync(macDir, { recursive: true, force: true });
   }
 });
 
