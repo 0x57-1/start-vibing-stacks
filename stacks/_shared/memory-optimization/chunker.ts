@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { createHash } from 'crypto';
 
 export interface MemoryChunk {
   id: string;
@@ -8,46 +8,62 @@ export interface MemoryChunk {
   endLine?: number;
 }
 
+function chunkId(sourceFile: string, startLine: number, text: string): string {
+  return createHash('sha256')
+    .update(`${sourceFile}\0${startLine}\0${text}`)
+    .digest('hex')
+    .slice(0, 16);
+}
+
 /**
- * Semantic chunker (placeholder).
- * In a real implementation, this would use LLM to split memories into
- * semantically coherent chunks instead of naive line-based splitting.
+ * Deterministic Markdown-aware chunker.
+ *
+ * A heading starts a new semantic unit. Long sections are split at paragraph
+ * boundaries so every source line remains attributable without requiring an
+ * external model.
  */
-export function chunkMemory(content: string, sourceFile: string): MemoryChunk[] {
+export function chunkMemory(
+  content: string,
+  sourceFile: string,
+  maxChars = 4_000,
+): MemoryChunk[] {
   const lines = content.split('\n');
   const chunks: MemoryChunk[] = [];
   let currentChunk: string[] = [];
   let startLine = 1;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    currentChunk.push(line);
+  const flush = (endLine: number) => {
+    const text = currentChunk.join('\n').trim();
+    if (text) {
+      chunks.push({
+        id: chunkId(sourceFile, startLine, text),
+        text,
+        sourceFile,
+        startLine,
+        endLine,
+      });
+    }
+    currentChunk = [];
+  };
 
-    // Naive heuristic: split on double newlines or section headers
-    if (line.trim() === '' || line.startsWith('##')) {
-      if (currentChunk.length > 3) {
-        chunks.push({
-          id: randomUUID(),
-          text: currentChunk.join('\n').trim(),
-          sourceFile,
-          startLine,
-          endLine: i + 1
-        });
-        currentChunk = [];
-        startLine = i + 2;
-      }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    const startsSection = /^#{1,3}\s+\S/.test(line);
+    if (startsSection && currentChunk.some((part) => part.trim())) {
+      flush(i);
+      startLine = i + 1;
+    }
+
+    currentChunk.push(line);
+    const nextLine = lines[i + 1] ?? '';
+    const paragraphBoundary = line.trim() === '' && nextLine.trim() !== '';
+    if (currentChunk.join('\n').length >= maxChars && paragraphBoundary) {
+      flush(i + 1);
+      startLine = i + 2;
     }
   }
 
-  if (currentChunk.length > 3) {
-    chunks.push({
-      id: randomUUID(),
-      text: currentChunk.join('\n').trim(),
-      sourceFile,
-      startLine,
-      endLine: lines.length
-    });
-  }
+  flush(lines.length);
 
   return chunks;
 }

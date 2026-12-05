@@ -56,18 +56,9 @@ function getVersion(command: string, versionFlag: string, regex: string): string
  * Install Homebrew on macOS
  */
 function installHomebrew(): boolean {
-  const spinner = ora('Installing Homebrew...').start();
-  try {
-    execSync(
-      '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"',
-      { stdio: 'inherit', timeout: 300000 }
-    );
-    spinner.succeed('Homebrew installed');
-    return true;
-  } catch {
-    spinner.fail('Failed to install Homebrew');
-    return false;
-  }
+  ui.warn('Homebrew is required but is not installed.');
+  ui.info('Install it from https://brew.sh after reviewing the official instructions, then re-run SVS.');
+  return false;
 }
 
 /**
@@ -221,34 +212,9 @@ export async function installComposer(): Promise<boolean> {
     return false;
   }
 
-  ui.warn('Composer not found. Installing via PHP...');
-
-  const phpVersion = getVersion('php', '-v', 'PHP\\s+(\\d+\\.\\d+\\.\\d+)');
-  if (!phpVersion) {
-    ui.error('PHP not found. Install PHP first.');
-    return false;
-  }
-
-  const spinner = ora('Installing Composer...').start();
-  try {
-    const commands = [
-      'php -r "copy(\'https://getcomposer.org/installer\', \'composer-setup.php\');"',
-      'php composer-setup.php',
-      'php -r "unlink(\'composer-setup.php\');"',
-      'sudo mv composer.phar /usr/local/bin/composer',
-    ];
-
-    for (const cmd of commands) {
-      execSync(cmd, { stdio: 'pipe', timeout: 60000 });
-    }
-
-    spinner.succeed('Composer installed globally');
-    return true;
-  } catch {
-    spinner.fail('Failed to install Composer');
-    ui.info('Manual install: https://getcomposer.org/download/');
-    return false;
-  }
+  ui.warn('Composer is required but is not installed.');
+  ui.info('Install it from https://getcomposer.org/download/ after verifying the published SHA-384 checksum.');
+  return false;
 }
 
 /**

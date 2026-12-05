@@ -1,5 +1,5 @@
 ---
-svs-version: 2.5.0
+svs-version: 2.6.0
 generated-by: start-vibing-stacks
 targets: kimi, grok, codex, cursor
 ---
@@ -29,6 +29,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 | Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → test → release → `npm publish --provenance`) |
 
 ## Recent Changes (mirrored from CLAUDE.md)
+
+### 2026-12-05 · main · v3.9.0
+Added fail-closed npm disclosure and active recommendation gates, completed the deterministic offline Memory Optimization Pipeline, added PHP/Python Vue+Svelte parity, and made `svs doctor` source-aware with nested/multi-lockfile Dec-2026 CVE checks. Raised new-project floors to Python 3.15.2, PHP 8.3.37, Expo 58/RN 0.88.1/React 19.3.1; hardened installers, security agents, release actions, package scans, and adversarial memory/directive evaluation.
 
 ### 2026-12-04 · main · v3.8.0
 Closed all remaining stack gaps & completed Dec 2026 security audit: added Vue 3.5/Nuxt 4 (`vue-nuxt-standards`) & Svelte 5/SvelteKit 2 (`svelte-kit-standards`), Node `drizzle-prisma-orm` + `hono-api`, React Native CI & hardened Axios templates, removed duplicate `stacks/php/skills/inertia-react/`; upgraded Python for fast local automations (`scripting-automation` v2.1.0, `python-automation.md`, `check-python-security.mjs`) + `sqlalchemy-alembic`; added macOS `macos-dev.mjs`, hardened `check-apple-entitlements.mjs` v1.1.0, and expanded `apple-ai` v1.2.0; updated `security-auditor` v2.5.0 / Grok v1.8.0, `cve-watchlist.md`, `prompt-router` v2.3.0, and synced `svs doctor` CVE floors (`PyJWT >= 2.14.0`, `@fastify/jwt >= 10.2.5`, `react-router >= 7.13.2`, `vite >= 6.3.4`, `starlette >= 1.3.1`, `pyproject.toml`).
@@ -69,7 +72,7 @@ Condensed always-on engineering rules from `start-vibing-stacks` memories. Claud
 - **Node.js / Python:** Node uses `drizzle-prisma-orm` (parameterized SQL only) and `hono-api` / `fastify-api` / `nextjs-app-router` with Zod `.strict()`. Python defaults to fast local automations (`uv run --script` PEP 723, `typer` + `rich`, `httpx.AsyncClient` + Semaphore, SQLite WAL checkpoints, `fcntl.flock`, `launchd`/`systemd`) and scales cleanly to FastAPI + `sqlalchemy-alembic` async; run `node scripts/check-python-security.mjs`.
 - **Expo / React Native:** native `View`/`Text`/`Pressable` + `@expo/ui`, Expo Router, SecureStore, hardened Axios (`react-native-http` single-flight refresh, `maxRedirects: 0`), TanStack Query, Zod, `react-native-theme` (Edge-to-Edge SafeArea, Dynamic Type, Reanimated 4, FlashList v2), Jest + RNTL + `expo export` + Maestro E2E. No secrets in `EXPO_PUBLIC_*`.
 - **macOS / Apple:** SwiftUI 6+ (`NavigationSplitView`, Liquid Glass `.glassEffect()`, `Settings` scene, `Commands`) + AppKit/UIKit (`macos-ui-hig`, `macos-app`), SwiftData/GRDB + `sqlite-vec` + FTS5, Metal 4, Apple AI (`apple-ai`: Foundation Models `@Generable`/`@Guide`/`Tool`, MLX Swift, Core ML `MLTensor`, `SpeechAnalyzer`, `RecognizeDocumentsRequest`, `TranslationSession`, `AppIntents`), `node scripts/macos-dev.mjs` (`build|test|lint|format|run`) + `XCUITest`, and `node scripts/check-apple-entitlements.mjs`.
-- **Security review & Post-Quantum Crypto:** defensive OWASP/CWE/LLM-Agentic review of owned code only. Check `security-baseline/cve-watchlist.md` on lockfile hit (or run `npx start-vibing-stacks doctor`). Prefer hybrid PQC (TLS 1.3 `X25519MLKEM768`, `ML-KEM`/`ML-DSA`/`SLH-DSA`, 256-bit AEAD, Argon2id, crypto-agile envelopes — see `crypto-post-quantum`); forbid AES-128 (`Fernet`), `python-jose`, `PyJWT < 2.14.0`, `@fastify/jwt < 10.2.5`, unkeyed blind indexes, and non-constant-time MAC compares. `security-auditor` VETO applies to CRIT/HIGH findings.
+- **Security review & Post-Quantum Crypto:** defensive OWASP/CWE/LLM-Agentic review of owned code only. On lockfile hits, read `security-baseline/cve-watchlist.md` **and** run `npx start-vibing-stacks doctor`; the doctor is a fast floor check, not a substitute for the complete watchlist or ecosystem audit. Prefer hybrid PQC (TLS 1.3 `X25519MLKEM768`, `ML-KEM`/`ML-DSA`/`SLH-DSA`, 256-bit AEAD, Argon2id, crypto-agile envelopes — see `crypto-post-quantum`); forbid AES-128 (`Fernet`), `python-jose`, `PyJWT < 2.14.0`, `@fastify/jwt < 10.2.5`, unkeyed blind indexes, and non-constant-time MAC compares. `security-auditor` VETO applies to CRIT/HIGH findings.
 - **Grok finalize & subagents:** one `documenter` spawn (`why=` `slug=` `gotcha=` if any) stamps `codebase-knowledge` domains + prepends `CLAUDE.md ## Recent Changes` + Attention crumb. `capability_mode: all`, `background: true`, `isolation: none`, do not pass `reasoning_effort` or `model` on spawn; writer roles pin `low`. Parent-inline when ≤ 5 files. Do not `--push` C1 before documenter; push after C2 on `main`.
 
 ## MCP discovery & migration (Kimi / Grok / Codex / Cursor)

@@ -1,6 +1,6 @@
 {
   "name": "start-vibing-stacks",
-  "version": "3.8.0",
+  "version": "3.9.0",
   "description": "One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok. Agents, .agents/skills, MCP sync, hooks, post-quantum security, and multi-instance coordination for PHP, Node.js, Python, Expo, and macOS.",
   "type": "module",
   "bin": {
@@ -11,8 +11,9 @@
     "build": "npx -p typescript tsc",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
-    "test": "tsx test/prompt-router.test.ts && tsx test/multi-instance.test.ts && tsx test/repo-lint.test.ts && tsx test/setup-migrate.test.ts && tsx test/sessions-ui.test.ts && tsx test/compaction.test.ts && tsx test/skill-sync-platform.test.ts && tsx test/cursor-codex-doctor.test.ts && tsx test/flow-simulation.test.ts",
-    "prepublishOnly": "npm run build"
+    "test": "tsx test/prompt-router.test.ts && tsx test/multi-instance.test.ts && tsx test/repo-lint.test.ts && tsx test/setup-migrate.test.ts && tsx test/package-security.test.ts && tsx test/library-recommendations.test.ts && tsx test/memory-optimization.test.ts && tsx test/sessions-ui.test.ts && tsx test/compaction.test.ts && tsx test/skill-sync-platform.test.ts && tsx test/cursor-codex-doctor.test.ts && tsx test/flow-simulation.test.ts",
+    "prepack": "npm run build && node scripts/check-npm-package.mjs",
+    "prepublishOnly": "npm test"
   },
   "keywords": [
     "claude-code",
@@ -53,7 +54,9 @@
     "dist/",
     "stacks/",
     "templates/",
-    "README.md"
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md"
   ],
   "dependencies": {
     "chalk": "^5.3.0",

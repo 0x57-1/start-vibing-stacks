@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 1.8.0
+version: 1.9.0
 description: >
   AFTER tester / BEFORE commit when auth, sessions, tokens, crypto, APIs,
   queries, uploads, webhooks, AI tool calls, SecureStore, or public env changed.
@@ -75,6 +75,7 @@ that matches `$STACK`. Add § Frontend only when `$STACK` is **not**
 
 ```bash
 command -v gitleaks >/dev/null && gitleaks protect --staged --redact --verbose || true
+command -v gitleaks >/dev/null && gitleaks detect --redact || true
 ```
 
 ## 2. Dependency CVEs (mandatory)
@@ -83,9 +84,25 @@ HIGH / CRITICAL advisory = VETO unless the path is unreachable **and** you say s
 
 ```bash
 case "$STACK" in
-  nodejs|react-native) command -v npm >/dev/null && npm audit --audit-level=high || true ;;
-  python) command -v pip-audit >/dev/null && pip-audit --strict || command -v safety >/dev/null && safety check || true ;;
-  php)    command -v composer >/dev/null && composer audit --locked --no-interaction || true ;;
+  nodejs|react-native)
+    if [ -f pnpm-lock.yaml ]; then pnpm audit --audit-level=high
+    elif [ -f yarn.lock ]; then yarn npm audit --severity high
+    elif [ -f bun.lock ] || [ -f bun.lockb ]; then bun audit --audit-level=high
+    else npm audit --audit-level=high
+    fi ;;
+  python)
+    if command -v pip-audit >/dev/null; then pip-audit --strict --locked .
+    elif command -v safety >/dev/null; then safety scan
+    else echo "Install pip-audit before approval" >&2; false
+    fi ;;
+  php)
+    if command -v composer >/dev/null; then composer audit --locked --no-interaction
+    else echo "Install Composer before approval" >&2; false
+    fi ;;
+  macos)
+    if command -v osv-scanner >/dev/null; then osv-scanner scan source -r .
+    else swift package show-dependencies --format json && echo "OSV scan unavailable; inspect SwiftPM pins manually" >&2
+    fi ;;
 esac
 ```
 

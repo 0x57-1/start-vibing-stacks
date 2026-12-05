@@ -14,7 +14,7 @@ Initial project setup with start-vibing-stacks (Python).
 
 ## 30 Seconds Overview
 
-{{PROJECT_NAME}} is a Python 3.13+ project using {{FRAMEWORK}} (local automation, scripting, ops, or API workloads).
+{{PROJECT_NAME}} is a Python 3.15.2+ project using {{FRAMEWORK}} (local automation, scripting, ops, or API workloads).
 
 ## Stack
 

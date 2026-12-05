@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 2.5.0
+version: 2.6.0
 description: "AUTOMATICALLY invoke when code touches auth, sessions, user data, passwords, tokens, cryptography/encryption/signing/TLS, API routes, database queries, cookies, env vars, file uploads, SSRF surface, deserialization, webhook handlers, AI/LLM tool calls, SecureStore, or Expo public env. Stack-aware: forks into PHP/Laravel+Octane+Sanctum, Node.js (Next.js/Fastify/Hono/Express + Drizzle/Prisma), Python (FastAPI/Django/uv automations), React Native/Expo, or macOS/Swift, plus Web Frontend overlay (React/Angular/Vue/Svelte). VETO POWER — blocks insecure code with CWE-mapped findings (including weak/non-PQC crypto & AI/agentic flaws). Named CVEs: Read security-baseline/cve-watchlist.md on lockfile hit only (not in skills:). Runs AFTER tester, BEFORE quality-gate."
 model: claude-opus-5-5
 tools: Read, Grep, Glob, Bash
@@ -286,13 +286,29 @@ Native Apple app (macOS / iOS). Do **not** run web cookie/CSP checks, §5 overla
 ```bash
 # Dependency CVEs (run for the active stack)
 case "$STACK" in
-  nodejs|react-native) command -v npm >/dev/null && npm audit --audit-level=high || true ;;
-  python) command -v pip-audit >/dev/null && pip-audit --strict || command -v safety >/dev/null && safety check ;;
-  php)    command -v composer >/dev/null && composer audit --locked --no-interaction || true ;;
+  nodejs|react-native)
+    if [ -f pnpm-lock.yaml ]; then pnpm audit --audit-level=high
+    elif [ -f yarn.lock ]; then yarn npm audit --severity high
+    elif [ -f bun.lock ] || [ -f bun.lockb ]; then bun audit --audit-level=high
+    else npm audit --audit-level=high
+    fi ;;
+  python)
+    if command -v pip-audit >/dev/null; then pip-audit --strict --locked .
+    elif command -v safety >/dev/null; then safety scan
+    else echo "Install pip-audit before approval" >&2; false
+    fi ;;
+  php)
+    if command -v composer >/dev/null; then composer audit --locked --no-interaction
+    else echo "Install Composer before approval" >&2; false
+    fi ;;
+  macos)
+    if command -v osv-scanner >/dev/null; then osv-scanner scan source -r .
+    else swift package show-dependencies --format json && echo "OSV scan unavailable; inspect SwiftPM pins manually" >&2
+    fi ;;
 esac
 
 # Secret history scan (catches secrets in older commits)
-command -v gitleaks >/dev/null && gitleaks detect --no-git --redact || true
+command -v gitleaks >/dev/null && gitleaks detect --redact || true
 
 # PHP only — Larastan + PHPStan with security rules if installed
 [ -f vendor/bin/phpstan ] && vendor/bin/phpstan analyse --no-progress --memory-limit=512M || true

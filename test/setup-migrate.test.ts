@@ -294,6 +294,35 @@ test('Vue/Svelte curated skills + Python automation memory + static Python/Apple
   }
 });
 
+test('PHP and Python expose Vue/Svelte parity and Python consistently requires patched 3.15+', () => {
+  const php = JSON.parse(readFileSync(join(ROOT, 'stacks/php/stack.json'), 'utf8')) as {
+    frontendOptions: Array<{ id: string; skillsDir?: string }>;
+  };
+  const python = JSON.parse(readFileSync(join(ROOT, 'stacks/python/stack.json'), 'utf8')) as {
+    runtime: string;
+    minVersion: string;
+    frontendOptions: Array<{ id: string; skillsDir?: string }>;
+    requirements: Array<{
+      name: string;
+      minVersion: string;
+      installCommand: Record<string, string>;
+    }>;
+  };
+
+  for (const stack of [php, python]) {
+    assert.equal(stack.frontendOptions.find((option) => option.id === 'vue')?.skillsDir, 'vue');
+    assert.equal(stack.frontendOptions.find((option) => option.id === 'svelte')?.skillsDir, 'svelte');
+  }
+
+  assert.match(python.runtime, /3\.15\.2\+/);
+  assert.equal(python.minVersion, '3.15.2');
+  const requirement = python.requirements.find((item) => item.name === 'Python');
+  assert.equal(requirement?.minVersion, '3.15.2');
+  assert.match(requirement?.installCommand.macos ?? '', /3\.15/);
+  assert.match(requirement?.installCommand.linux ?? '', /3\.15\.2/);
+  assert.doesNotMatch(JSON.stringify(python), /curl\s.*\|\s*(?:sh|bash)/);
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

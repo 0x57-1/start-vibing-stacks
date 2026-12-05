@@ -1,17 +1,17 @@
 ---
 name: python-patterns
-version: 2.1.0
-description: "Python architecture decisions for Python 3.13 (Oct 2024) / 3.14 (Oct 2025) projects. Framework selection (FastAPI / Django 5.2 LTS / Flask / scripts), async vs sync rules, free-threaded mode awareness (officially supported in 3.14 via PEP 779), modern typing (`X | None`, `TypeIs`, type-param defaults), project structure per app type, error handling, background-task choice. Pairs with the per-framework skills (fastapi-patterns, django-patterns, scripting-automation). Invoke for any new Python project, framework choice, or architectural decision."
+version: 2.2.0
+description: "Python architecture decisions for Python 3.15.2+ new projects and patched 3.13/3.14 maintenance lines. Framework selection (FastAPI / Django 5.2 LTS / Flask / scripts), async vs sync rules, free-threaded mode awareness (officially supported in 3.14 via PEP 779), modern typing (`X | None`, `TypeIs`, type-param defaults), project structure per app type, error handling, background-task choice. Pairs with the per-framework skills (fastapi-patterns, django-patterns, scripting-automation). Invoke for any new Python project, framework choice, or architectural decision."
 ---
 
-# Python Patterns — Architecture & Decisions (3.13 / 3.14)
+# Python Patterns — Architecture & Decisions (3.15.2+)
 
 **ALWAYS invoke when making Python architecture decisions.**
 
 ## Version Policy (Dec 2026)
 
-- **Python 3.13** — minimum for new projects
-- **Python 3.14 / 3.15** — recommended (**3.15.2** Oct 2026 security release; 3.14+ brings officially supported free-threaded mode via PEP 779, template strings via PEP 750, deferred annotation evaluation)
+- **Python 3.15.2+** — minimum for generated new projects (Oct 2026 security release)
+- **Python 3.13 / 3.14** — maintenance only; use the latest patched release in the selected line
 - **Package manager: `uv`** (Astral, acquired by OpenAI Mar 2026) — 10–100× faster than pip, 10–20× faster than Poetry; surpassed Poetry in monthly downloads in early 2026. Pin `uv` for new projects unless a constraint forces Poetry/pip.
 - **Lint + format: `ruff`** (one Rust binary; replaces flake8 + isort + black + pydocstyle + pyupgrade + autoflake)
 - **Type checker: `pyright`** for correctness (97.8% conformance), `ty` (Astral) when Pyright is too slow on huge codebases — still beta but 10–60× faster

@@ -159,6 +159,7 @@ Running multiple Claude Code, Codex CLI, Cursor, Grok, or Kimi sessions in the s
 ## 🛡️ Security & Verification Built In
 
 - **Pre-commit `security-auditor` with VETO power:** checks auth, IDOR, SSRF, SQLi/XSS, secret exposure, OWASP Agentic Top 10 (2026), and current CVE floors from `security-baseline/cve-watchlist.md`.
+- **Fail-closed release gates:** the exact npm tarball is checked for unexpected files, private paths, binary payloads, and credential patterns; source recommendations and multi-ecosystem lockfiles are checked against Dec 2026 floors.
 - **Automated local verification:** web UI changes run headless Playwright checks on `127.0.0.1`; Expo runs Jest + RNTL; macOS runs `xcodebuild`; static stack scripts validate Vite manifests, Laravel layouts, Expo `EXPO_PUBLIC_*` env vars, and Apple entitlements.
 - **Clear safety boundaries:** installed policies strictly refuse impersonation (phishing, fake bank/charity branding) and unauthorized scanning of third-party systems, and never attempt to bypass model provider safety controls.
 
@@ -194,7 +195,7 @@ If installed locally/globally, the short alias `svs` is also available.
 ```bash
 npm ci
 npm run build   # TypeScript strict compile → dist/
-npm test        # 9 offline suites (prompt-router, multi-instance, repo-lint, setup-migrate, sessions-ui, compaction, skill-sync-platform, cursor-codex-doctor, flow-simulation)
+npm test        # 12 offline suites, including package disclosure, recommendation/CVE, memory-pipeline, doctor, migration, and flow checks
 ```
 
 Pushing a `package.json` version bump to `main` triggers [`.github/workflows/auto-release.yml`](.github/workflows/auto-release.yml), which builds, tags, creates a GitHub Release, and publishes to npm. Include `[skip release]` in the commit body for non-release commits.

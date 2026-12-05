@@ -1,7 +1,4 @@
 {
-  "model": "sonnet",
-  "temperature": 0.3,
-  "maxTokensPerCall": 4000,
   "criteria": {
     "relevance": 0.30,
     "specificity": 0.25,
@@ -15,15 +12,12 @@
     "archiveThreshold": 0.40
   },
   "evolutionary": {
-    "enabled": false,
-    "generations": 5,
     "populationSize": 20,
-    "elitismRate": 0.20,
-    "crossoverRate": 0.60,
-    "mutationRate": 0.20
+    "elitismRate": 0.20
   },
   "limits": {
     "maxChunksPerMemory": 200,
+    "maxMemoryFileBytes": 512000,
     "maxReportLength": 3000
   }
 }

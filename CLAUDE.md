@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-05 · main · v3.9.0
+Added fail-closed npm disclosure and active recommendation gates, completed the deterministic offline Memory Optimization Pipeline, added PHP/Python Vue+Svelte parity, and made `svs doctor` source-aware with nested/multi-lockfile Dec-2026 CVE checks. Raised new-project floors to Python 3.15.2, PHP 8.3.37, Expo 58/RN 0.88.1/React 19.3.1; hardened installers, security agents, release actions, package scans, and adversarial memory/directive evaluation.
+
 ### 2026-12-04 · main · v3.8.0
 Closed all remaining stack gaps & completed Dec 2026 security audit: added Vue 3.5/Nuxt 4 (`vue-nuxt-standards`) & Svelte 5/SvelteKit 2 (`svelte-kit-standards`) frontend tracks, Node `drizzle-prisma-orm` + `hono-api` skills, React Native CI workflow & hardened Axios templates, removed duplicate `stacks/php/skills/inertia-react/`; upgraded Python for fast local automations (`scripting-automation` v2.1.0, `python-automation.md`, `check-python-security.mjs`) + complex scale-up (`sqlalchemy-alembic`); added macOS command automation (`macos-dev.mjs` + wired `stack.json`), hardened `check-apple-entitlements.mjs` v1.1.0, and expanded `apple-ai` v1.2.0 (Foundation Models, MLX Swift, Core ML `MLTensor`, `SpeechAnalyzer`, Vision OCR, `TranslationSession`, `AppIntents`); updated `security-auditor` v2.5.0 / Grok v1.8.0, `cve-watchlist.md`, `prompt-router` v2.3.0, and synced `svs doctor` CVE floors (`PyJWT >= 2.14.0`, `@fastify/jwt >= 10.2.5`, `react-router >= 7.13.2`, `vite >= 6.3.4`, `starlette >= 1.3.1`, `pyproject.toml`).
 
@@ -48,10 +51,6 @@ Added post-quantum cryptography (`crypto-post-quantum` v1.0.0) and `apple-securi
 (keyed blind indexes, 256-bit AEAD, Argon2id 64 MiB, PQ TLS 1.3 `X25519MLKEM768`,
 ML-KEM/ML-DSA/SLH-DSA), and added on-demand crypto routing in `prompt-router.ts`.
 
-### 2026-12-04 · main · v3.2.2
-Re-enabled `auto-release.yml` with `workflow_dispatch`, updated `package.json`
-author social link (`x.com/0x57_1`), and verified public release & 3-OS CI badges.
-
 ---
 
 ## 30 Seconds Overview
@@ -70,7 +69,7 @@ Run via `npx start-vibing-stacks` — no install required.
 | Language | TypeScript **strict mode** (`ES2022` ESM) |
 | Build | `tsc` → `dist/` (gitignored, shipped to npm via `prepublishOnly`) |
 | CLI deps | `chalk`, `inquirer`, `ora`, `semver` |
-| Test | `npm test` (9 offline suites) |
+| Test | `npm test` (12 offline suites) |
 | Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → test → tag/release → `npm publish --provenance`) |
 
 ---

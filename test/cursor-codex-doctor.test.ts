@@ -36,6 +36,7 @@ import {
 } from '../stacks/_shared/hooks/_state.js';
 
 let passed = 0;
+const ROOT = path.resolve(import.meta.dirname, '..');
 function test(name: string, fn: () => void) {
   try {
     fn();
@@ -458,6 +459,91 @@ test('runDoctor enforces Dec 2026 CVE floors across pyproject.toml, @fastify/jwt
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('runDoctor catches nested, alternate-lockfile, EOL, RSC, Remix, and Symfony risks', () => {
+  const dir = makeTempDir('doctor-cve-lockfiles');
+  try {
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ dependencies: { next: '14.2.0', vite: '5.4.0' } }),
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'package-lock.json'),
+      JSON.stringify({
+        packages: {
+          'node_modules/next': { version: '14.2.0' },
+          'node_modules/vite': { version: '5.4.0' },
+          'node_modules/example/node_modules/react-server-dom-webpack': { version: '19.3.0' },
+        },
+      }),
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'pnpm-lock.yaml'),
+      "lockfileVersion: '9.0'\npackages:\n  '@remix-run/react@2.17.2': {}\n",
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'composer.lock'),
+      JSON.stringify({
+        packages: [{ name: 'symfony/html-sanitizer', version: 'v7.4.11' }],
+        'packages-dev': [
+          { name: 'symfony/http-client', version: 'v7.4.12' },
+          { name: 'laravel/framework', version: 'v11.9.0' },
+        ],
+      }),
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'pyproject.toml'),
+      '[tool.poetry.dependencies]\ndjango = "4.2.0"\n',
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'uv.lock'),
+      '[[package]]\nname = "pyjwt"\nversion = "2.13.0"\n',
+      'utf-8',
+    );
+    fs.mkdirSync(path.join(dir, 'requirements'));
+    fs.writeFileSync(
+      path.join(dir, 'requirements', 'base.txt'),
+      'fastapi==0.120.0\n',
+      'utf-8',
+    );
+
+    const report = runDoctor(dir);
+    const cve = report.checks.find((check) => check.id === 'security.cve-watchlist');
+    assert.ok(cve && cve.severity === 'fail', `Expected CVE fail, got ${JSON.stringify(cve)}`);
+    for (const needle of [
+      'next',
+      'vite',
+      'react-server-dom-webpack',
+      '@remix-run/react',
+      'symfony/html-sanitizer',
+      'symfony/http-client',
+      'laravel/framework',
+      'django',
+      'pyjwt',
+      'fastapi',
+    ]) {
+      assert.ok(cve.message.includes(needle), `Expected ${needle} in ${cve.message}`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runDoctor recognizes the SVS source tree without circular generated-install warnings', () => {
+  const report = runDoctor(ROOT);
+  assert.ok(report.checks.some((check) => check.id === 'source.repository' && check.severity === 'ok'));
+  assert.ok(report.checks.some((check) => check.id === 'source.package-gate' && check.severity === 'ok'));
+  assert.ok(report.checks.some((check) => check.id === 'source.skills' && check.severity === 'ok'));
+  for (const skipped of ['setup.manifest', 'targets.agents-skills', 'targets.mcp-sync', 'mcp.cursor']) {
+    assert.ok(!report.checks.some((check) => check.id === skipped), `source mode should skip ${skipped}`);
+  }
+  assert.equal(report.counts.fail, 0, JSON.stringify(report.checks));
 });
 
 console.log(`\n${passed} passed`);

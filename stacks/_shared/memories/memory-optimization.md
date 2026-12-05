@@ -1,5 +1,5 @@
 ---
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Memory: Memory Optimization Pipeline (MOP)
@@ -13,7 +13,7 @@ That copy is core. Running `memory optimize --apply` still needs an explicit yes
 
 ## O que é o MOP
 
-O Memory Optimization Pipeline (MOP) é uma ferramenta que avalia, densifica e evolui as memórias estáticas do projeto (`.claude/memories/*.md`) usando **LLM-as-Judge** e, opcionalmente, técnicas evolutivas (GEPA).
+O Memory Optimization Pipeline (MOP) é uma ferramenta offline e determinística que avalia, densifica e evolui as memórias estáticas do projeto (`.claude/memories/*.md`). O judge usa métricas locais de relevância, especificidade, actionability, unicidade e freshness; não envia memórias para APIs ou modelos externos. A seleção evolutiva local (`--gepa`) é opcional.
 
 **Princípio fundamental:** O MOP **nunca modifica** os arquivos originais. Ele sempre gera versões otimizadas (`.optimized.md`) e relatórios de mudanças para revisão humana.
 
@@ -41,7 +41,12 @@ O agente deve sugerir o uso do MOP quando detectar:
 - Memória estática não atualizada há mais de 30 dias
 - Sinais de degradação de qualidade de memória (perda de decisões, padrões ou gotchas)
 
-Do not run `memory optimize --apply` without an explicit yes. The directory install is already done (`npx start-vibing-stacks memory optimize --apply`).
+Do not run `optimize --apply` without an explicit yes. The directory install is already done:
+
+```bash
+npx --yes tsx .claude/memory-optimization/pipeline.ts optimize --dry-run
+npx --yes tsx .claude/memory-optimization/pipeline.ts optimize --apply
+```
 
 ---
 
@@ -52,7 +57,8 @@ Quando o usuário pedir para otimizar memórias, o agente deve:
 1. Executar o pipeline em modo dry-run primeiro
 2. Apresentar o relatório gerado
 3. Só aplicar mudanças após confirmação explícita
-4. Nunca sobrescrever memórias originais sem criar backup explícito
+4. Revisar `.claude/memory-optimization/output/report.md` e os `.optimized.md`
+5. O MOP nunca sobrescreve as memórias originais; sobrescritas de artefatos gerados criam `.bak`
 
 ---
 

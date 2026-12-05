@@ -2,8 +2,8 @@
   "id": "php",
   "name": "PHP",
   "icon": "🐘",
-  "runtime": "PHP 8.3+",
-  "minVersion": "8.3.0",
+  "runtime": "PHP 8.3.37+",
+  "minVersion": "8.3.37",
   "packageManager": "composer",
   "extensions": [".php", ".blade.php"],
   "testExtensions": ["*Test.php", "*_test.php"],
@@ -71,6 +71,22 @@
       "frameworks": ["laravel", "laravel-octane"]
     },
     {
+      "id": "vue",
+      "name": "Vue 3.5+ / Nuxt 4 + TailwindCSS 4 (Sanctum / Token SPA API)",
+      "icon": "💚",
+      "skillsDir": "vue",
+      "frameworks": ["laravel", "laravel-octane"],
+      "skills": ["vue-nuxt-standards", "tailwind-patterns", "axios-http-client"]
+    },
+    {
+      "id": "svelte",
+      "name": "Svelte 5 / SvelteKit 2 + TailwindCSS 4 (Sanctum / Token SPA API)",
+      "icon": "🔥",
+      "skillsDir": "svelte",
+      "frameworks": ["laravel", "laravel-octane"],
+      "skills": ["svelte-kit-standards", "tailwind-patterns", "axios-http-client"]
+    },
+    {
       "id": "react-inertia",
       "name": "ReactJS 19 + Inertia.js (LEGACY)",
       "icon": "🪦",
@@ -119,7 +135,7 @@
       "name": "PHP",
       "command": "php",
       "versionFlag": "-v",
-      "minVersion": "8.3.0",
+      "minVersion": "8.3.37",
       "installCommand": {
         "macos": "brew install php@8.4",
         "linux": "sudo apt install -y php8.4-cli php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip"
@@ -133,7 +149,7 @@
       "minVersion": "2.0.0",
       "installCommand": {
         "macos": "brew install composer",
-        "linux": "curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer"
+        "linux": "sudo apt-get update && sudo apt-get install -y composer"
       },
       "versionRegex": "(\\d+\\.\\d+\\.\\d+)"
     },
@@ -144,7 +160,7 @@
       "minVersion": "22.0.0",
       "installCommand": {
         "macos": "brew install node",
-        "linux": "curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash - && sudo apt install -y nodejs"
+        "linux": "sudo apt-get update && sudo apt-get install -y nodejs npm"
       },
       "versionRegex": "v?(\\d+\\.\\d+\\.\\d+)"
     }

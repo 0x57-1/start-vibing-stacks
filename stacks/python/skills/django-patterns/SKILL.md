@@ -1,6 +1,6 @@
 ---
 name: django-patterns
-version: 2.1.0
+version: 2.1.1
 description: "Django 6.1 / 6.0 (built-in CSP, Background Tasks, Template Partials) and Django 5.2 LTS (supported through April 2028) patterns for Python. Covers Composite Primary Keys, `select_related`/`prefetch_related` N+1 prevention, fat-model/thin-view discipline, scoped DRF ViewSets (IDOR-safe), async views + `sync_to_async()` ORM caveat, `pyproject.toml` + uv setup, and Dec 2026 security floors (6.1.4 / 6.0.11 / 5.2.20)."
 ---
 
@@ -21,7 +21,7 @@ description: "Django 6.1 / 6.0 (built-in CSP, Background Tasks, Template Partial
 
 ```bash
 uv init my-django-app && cd my-django-app
-uv add django>=5.2 djangorestframework psycopg[binary] django-environ
+uv add "django>=5.2.20" djangorestframework "psycopg[binary]" django-environ
 uv add --dev pytest pytest-django ruff mypy django-stubs
 
 uv run django-admin startproject config .

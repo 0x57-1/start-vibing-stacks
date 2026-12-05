@@ -14,7 +14,7 @@
 import chalk from 'chalk';
 import * as semver from 'semver';
 import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
-import { join } from 'path';
+import { dirname, join, relative } from 'path';
 import {
   agentsMdNeedsUpdate,
   agentsSkillsNeedsUpdate,
@@ -30,6 +30,12 @@ import {
   packageManifestNeedsUpdate,
   recentChangesDrifted,
 } from './targets/index.js';
+import {
+  evaluateVersionAgainstRule,
+  JS_SECURITY_FLOORS,
+  PHP_SECURITY_FLOORS,
+  PY_SECURITY_FLOORS,
+} from './security-floors.js';
 
 export type CheckSeverity = 'ok' | 'warn' | 'fail';
 
@@ -65,6 +71,164 @@ const CURSOR_BUILTIN_VARS = new Set([
   'pathSeparator',
   '/',
 ]);
+
+function isSvsSourceRepository(projectDir: string): boolean {
+  const packagePath = join(projectDir, 'package.json');
+  if (!existsSync(packagePath)) return false;
+  try {
+    const pkg = JSON.parse(readFileSync(packagePath, 'utf8')) as { name?: string };
+    return (
+      pkg.name === 'start-vibing-stacks' &&
+      existsSync(join(projectDir, 'src', 'index.ts')) &&
+      existsSync(join(projectDir, 'stacks', '_shared'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function listRecursiveFiles(dir: string, fileName: string): string[] {
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listRecursiveFiles(path, fileName));
+    else if (entry.name === fileName) out.push(path);
+  }
+  return out;
+}
+
+function listRecursiveMatchingFiles(
+  dir: string,
+  matches: (fileName: string, filePath: string) => boolean,
+): string[] {
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listRecursiveMatchingFiles(path, matches));
+    else if (matches(entry.name, path)) out.push(path);
+  }
+  return out;
+}
+
+function checkSourceRepository(projectDir: string): DoctorCheck[] {
+  const checks: DoctorCheck[] = [
+    {
+      id: 'source.repository',
+      category: 'Source',
+      severity: 'ok',
+      message: 'start-vibing-stacks source repository mode (generated-install checks skipped)',
+    },
+  ];
+
+  const requiredDocs = ['CLAUDE.md', 'AGENTS.md', 'README.md', 'SECURITY.md', 'CHANGELOG.md'];
+  const missingDocs = requiredDocs.filter((name) => !existsSync(join(projectDir, name)));
+  checks.push({
+    id: 'source.docs',
+    category: 'Source',
+    severity: missingDocs.length === 0 ? 'ok' : 'fail',
+    message:
+      missingDocs.length === 0
+        ? 'Source documentation set present'
+        : `Missing source documentation: ${missingDocs.join(', ')}`,
+  });
+
+  const claudePath = join(projectDir, 'CLAUDE.md');
+  if (existsSync(claudePath)) {
+    const text = readFileSync(claudePath, 'utf8');
+    const bytes = Buffer.byteLength(text, 'utf8');
+    const recentCount = (text.match(/^### \d{4}-\d{2}-\d{2} ·/gm) ?? []).length;
+    checks.push({
+      id: 'source.claude-md',
+      category: 'Source',
+      severity: bytes > CLAUDE_MD_WARN_BYTES || recentCount > 10 ? 'fail' : 'ok',
+      message: `CLAUDE.md ${(bytes / 1024).toFixed(1)} KB; ${recentCount} Recent Changes entries`,
+      fix:
+        bytes > CLAUDE_MD_WARN_BYTES || recentCount > 10
+          ? 'Compact CLAUDE.md to ≤20 KB and cap Recent Changes at 10.'
+          : undefined,
+    });
+  }
+
+  try {
+    const pkg = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8')) as {
+      scripts?: Record<string, string>;
+      files?: string[];
+    };
+    const prepack = pkg.scripts?.prepack ?? '';
+    const requiredFiles = ['dist/', 'stacks/', 'templates/', 'README.md', 'SECURITY.md', 'CHANGELOG.md'];
+    const missingFiles = requiredFiles.filter((entry) => !pkg.files?.includes(entry));
+    const gateReady =
+      existsSync(join(projectDir, 'scripts', 'check-npm-package.mjs')) &&
+      prepack.includes('check-npm-package.mjs') &&
+      missingFiles.length === 0;
+    checks.push({
+      id: 'source.package-gate',
+      category: 'Source',
+      severity: gateReady ? 'ok' : 'fail',
+      message: gateReady
+        ? 'npm pack disclosure gate and explicit package allowlist configured'
+        : `npm pack gate incomplete${missingFiles.length ? `; missing files entries: ${missingFiles.join(', ')}` : ''}`,
+      fix: 'Wire scripts/check-npm-package.mjs into prepack and keep package.json#files explicit.',
+    });
+  } catch {
+    checks.push({
+      id: 'source.package-gate',
+      category: 'Source',
+      severity: 'fail',
+      message: 'package.json is invalid JSON',
+    });
+  }
+
+  const stackErrors: string[] = [];
+  for (const stack of ['php', 'nodejs', 'python', 'react-native', 'macos']) {
+    const path = join(projectDir, 'stacks', stack, 'stack.json');
+    try {
+      JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+      stackErrors.push(stack);
+    }
+  }
+  checks.push({
+    id: 'source.stack-configs',
+    category: 'Source',
+    severity: stackErrors.length === 0 ? 'ok' : 'fail',
+    message:
+      stackErrors.length === 0
+        ? 'All 5 stack.json files parse'
+        : `Invalid stack.json: ${stackErrors.join(', ')}`,
+  });
+
+  const skillErrors: string[] = [];
+  const skillFiles = listRecursiveFiles(join(projectDir, 'stacks'), 'SKILL.md').filter(
+    (path) => !path.replaceAll('\\', '/').includes('/upstream/'),
+  );
+  for (const path of skillFiles) {
+    const text = readFileSync(path, 'utf8');
+    const frontmatter = /^---\s*\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+    if (
+      !/^name:/m.test(frontmatter) ||
+      !/^description:/m.test(frontmatter) ||
+      !/^version:/m.test(frontmatter)
+    ) {
+      skillErrors.push(relative(projectDir, path).replaceAll('\\', '/'));
+    }
+  }
+  checks.push({
+    id: 'source.skills',
+    category: 'Source',
+    severity: skillErrors.length === 0 ? 'ok' : 'fail',
+    message:
+      skillErrors.length === 0
+        ? `${skillFiles.length} bundled skills have name/description/version frontmatter`
+        : `${skillErrors.length} bundled skills have invalid frontmatter: ${skillErrors.slice(0, 3).join(', ')}`,
+  });
+
+  return checks;
+}
 
 function checkSetupAndManifest(projectDir: string): DoctorCheck[] {
   const checks: DoctorCheck[] = [];
@@ -618,55 +782,9 @@ function checkMultiInstanceBus(projectDir: string): DoctorCheck[] {
   return checks;
 }
 
-interface CveRule {
-  pkg: string;
-  minVersion?: string;
-  majorMin?: Record<number, string>;
-  banned?: boolean;
-  advisory: string;
-}
-
-const JS_CVE_RULES: CveRule[] = [
-  { pkg: 'react', minVersion: '19.3.1', advisory: 'React RSC CVE floor (>= 19.3.1)' },
-  { pkg: 'axios', minVersion: '1.21.0', advisory: 'Axios Nov 2026 wave floor (>= 1.21.0)' },
-  { pkg: 'next', majorMin: { 16: '16.4.5', 15: '15.5.29' }, advisory: 'Next.js Dec 2026 security floor' },
-  { pkg: 'react-router', majorMin: { 7: '7.13.2' }, advisory: 'react-router 7 XSS floor (>= 7.13.2)' },
-  { pkg: 'react-router-dom', majorMin: { 7: '7.13.2' }, advisory: 'react-router-dom 7 XSS floor (>= 7.13.2)' },
-  { pkg: 'vite', majorMin: { 6: '6.3.4' }, advisory: 'Vite 6 dev-server fs.deny floor (>= 6.3.4)' },
-  { pkg: '@fastify/jwt', minVersion: '10.2.5', advisory: '@fastify/jwt GHSA-j4cx/9x4w/f5gh (>= 10.2.5)' },
-  { pkg: 'expo-jwt', banned: true, advisory: 'expo-jwt CVE-2026-143977 (never enforce authz client-side; pin >= 1.8.3 if decoding)' },
-];
-
-const PHP_CVE_RULES: CveRule[] = [
-  { pkg: 'laravel/framework', majorMin: { 13: '13.43.0', 12: '12.73.0' }, advisory: 'Laravel Nov 2026 security floor' },
-  { pkg: 'laravel/passport', majorMin: { 13: '13.7.1' }, advisory: 'Laravel Passport CVE-2026-39976 (>= 13.7.1)' },
-  { pkg: 'livewire/livewire', majorMin: { 3: '3.8.3', 4: '4.3.4' }, advisory: 'Livewire CVE-2026-81887 DOM XSS floor' },
-];
-
-const PY_CVE_RULES: CveRule[] = [
-  { pkg: 'fastapi', minVersion: '0.163.2', advisory: 'FastAPI GHSA-f56c-v883-vx8r (>= 0.163.2)' },
-  { pkg: 'starlette', minVersion: '1.3.1', advisory: 'Starlette floor (>= 1.3.1)' },
-  { pkg: 'django', majorMin: { 6: '6.1.4', 5: '5.2.20' }, advisory: 'Django Dec 2026 security floor' },
-  { pkg: 'pyjwt', minVersion: '2.14.0', advisory: 'PyJWT CVE-2026-102268 (>= 2.14.0)' },
-  { pkg: 'cryptography', minVersion: '51.0.0', advisory: 'cryptography GHSA-537c-gmf6-5ccf + PQC (>= 51.0.0)' },
-  { pkg: 'python-jose', banned: true, advisory: 'python-jose CVE-2026-120459 (unmaintained; migrate to PyJWT >= 2.14.0)' },
-];
-
-function evaluateVersionAgainstRule(versionRaw: string, rule: CveRule): string | null {
-  if (rule.banned) return `${rule.pkg}@${versionRaw} — ${rule.advisory}`;
-  const coerced = semver.coerce(versionRaw);
-  if (!coerced) return null;
-  if (rule.majorMin) {
-    const floor = rule.majorMin[coerced.major];
-    if (floor && semver.lt(coerced, floor)) {
-      return `${rule.pkg}@${coerced.version} < ${floor} (${rule.advisory})`;
-    }
-    return null;
-  }
-  if (rule.minVersion && semver.lt(coerced, rule.minVersion)) {
-    return `${rule.pkg}@${coerced.version} < ${rule.minVersion} (${rule.advisory})`;
-  }
-  return null;
+interface PackageLockDependency {
+  version?: string;
+  dependencies?: Record<string, PackageLockDependency>;
 }
 
 function checkLockfileCves(projectDir: string): DoctorCheck[] {
@@ -675,43 +793,96 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
   // Node.js (package-lock.json preferred, fallback package.json)
   const pkgLock = join(projectDir, 'package-lock.json');
   const pkgJson = join(projectDir, 'package.json');
-  const jsVersions = new Map<string, string>();
+  const jsVersions = new Map<string, Set<string>>();
+  const addJsVersion = (name: string, version: string): void => {
+    const versions = jsVersions.get(name) ?? new Set<string>();
+    versions.add(version);
+    jsVersions.set(name, versions);
+  };
 
   if (existsSync(pkgLock)) {
     try {
       const lock = JSON.parse(readFileSync(pkgLock, 'utf8')) as {
         packages?: Record<string, { version?: string }>;
-        dependencies?: Record<string, { version?: string }>;
+        dependencies?: Record<string, PackageLockDependency>;
       };
       if (lock.packages) {
         for (const [k, v] of Object.entries(lock.packages)) {
-          if (!v?.version || !k.startsWith('node_modules/')) continue;
-          const pkgName = k.slice('node_modules/'.length);
-          if (!pkgName.includes('node_modules/')) jsVersions.set(pkgName, v.version);
+          if (!v?.version || !k.includes('node_modules/')) continue;
+          const pkgName = k.slice(k.lastIndexOf('node_modules/') + 'node_modules/'.length);
+          addJsVersion(pkgName, v.version);
         }
       } else if (lock.dependencies) {
-        for (const [k, v] of Object.entries(lock.dependencies)) {
-          if (v?.version) jsVersions.set(k, v.version);
-        }
+        const visitDependencies = (
+          dependencies: Record<string, PackageLockDependency>,
+        ): void => {
+          for (const [name, dependency] of Object.entries(dependencies)) {
+            if (dependency?.version) addJsVersion(name, dependency.version);
+            if (dependency?.dependencies) visitDependencies(dependency.dependencies);
+          }
+        };
+        visitDependencies(lock.dependencies);
       }
     } catch {}
-  } else if (existsSync(pkgJson)) {
+  }
+  const hasJsLock = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock'].some(
+    (name) => existsSync(join(projectDir, name)),
+  );
+  if (!hasJsLock && existsSync(pkgJson)) {
     try {
       const pkg = JSON.parse(readFileSync(pkgJson, 'utf8')) as {
         dependencies?: Record<string, string>;
         devDependencies?: Record<string, string>;
       };
       for (const [k, v] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
-        jsVersions.set(k, v);
+        addJsVersion(k, v);
       }
     } catch {}
   }
 
-  for (const rule of JS_CVE_RULES) {
-    const ver = jsVersions.get(rule.pkg);
-    if (!ver) continue;
-    const hit = evaluateVersionAgainstRule(ver, rule);
-    if (hit) hits.push(hit);
+  for (const lockName of ['pnpm-lock.yaml', 'bun.lock']) {
+    const lockPath = join(projectDir, lockName);
+    if (!existsSync(lockPath)) continue;
+    try {
+      const raw = readFileSync(lockPath, 'utf8');
+      const packageVersion =
+        /(?:^|[\s"'[/])(@[^@\s"'\]]+\/[^@\s"'\]]+|[A-Za-z0-9_.-]+)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/gm;
+      let match: RegExpExecArray | null;
+      while ((match = packageVersion.exec(raw)) !== null) {
+        if (match[1] && match[2]) addJsVersion(match[1], match[2]);
+      }
+    } catch {}
+  }
+
+  const yarnLock = join(projectDir, 'yarn.lock');
+  if (existsSync(yarnLock)) {
+    try {
+      const lines = readFileSync(yarnLock, 'utf8').split(/\r?\n/);
+      let pending: string[] = [];
+      for (const line of lines) {
+        if (line && !/^\s/.test(line) && line.endsWith(':')) {
+          pending = Array.from(
+            line.matchAll(/(?:^|,\s*|")(@[^@\s"]+\/[^@\s"]+|[A-Za-z0-9_.-]+)@/g),
+            (match) => match[1] as string,
+          );
+          continue;
+        }
+        const version =
+          /^\s+version\s+"([^"]+)"/.exec(line)?.[1] ??
+          /^\s+version:\s*"?([^"\s]+)"?/.exec(line)?.[1];
+        if (version) {
+          for (const name of pending) addJsVersion(name, version);
+          pending = [];
+        }
+      }
+    } catch {}
+  }
+
+  for (const rule of JS_SECURITY_FLOORS) {
+    for (const version of jsVersions.get(rule.pkg) ?? []) {
+      const hit = evaluateVersionAgainstRule(version, rule);
+      if (hit) hits.push(hit);
+    }
   }
 
   // PHP (composer.lock)
@@ -720,12 +891,13 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
     try {
       const lock = JSON.parse(readFileSync(composerLock, 'utf8')) as {
         packages?: Array<{ name?: string; version?: string }>;
+        'packages-dev'?: Array<{ name?: string; version?: string }>;
       };
       const phpMap = new Map<string, string>();
-      for (const p of lock.packages || []) {
+      for (const p of [...(lock.packages || []), ...(lock['packages-dev'] || [])]) {
         if (p.name && p.version) phpMap.set(p.name.toLowerCase(), p.version);
       }
-      for (const rule of PHP_CVE_RULES) {
+      for (const rule of PHP_SECURITY_FLOORS) {
         const ver = phpMap.get(rule.pkg);
         if (!ver) continue;
         const hit = evaluateVersionAgainstRule(ver, rule);
@@ -736,8 +908,12 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
 
   // Python (requirements.txt and pyproject.toml)
   const pyDeps: Array<{ name: string; ver: string }> = [];
-  const reqTxt = join(projectDir, 'requirements.txt');
-  if (existsSync(reqTxt)) {
+  const requirementFiles = listRecursiveMatchingFiles(projectDir, (name, filePath) =>
+    /^requirements.*\.txt$/i.test(name) ||
+    (dirname(filePath).split(/[\\/]/).at(-1)?.toLowerCase() === 'requirements' &&
+      /\.txt$/i.test(name)),
+  );
+  for (const reqTxt of requirementFiles) {
     try {
       const lines = readFileSync(reqTxt, 'utf8').split(/\r?\n/);
       for (const rawLine of lines) {
@@ -766,11 +942,45 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
           ver: m[3] || '0.0.0',
         });
       }
+      const poetryDepRe =
+        /^\s*([A-Za-z0-9_.-]+)\s*=\s*["'](?:[~^]|>=|==)?\s*([0-9][^"',;\s]*)["']/gm;
+      while ((m = poetryDepRe.exec(raw)) !== null) {
+        if (!m[1] || !m[2]) continue;
+        pyDeps.push({
+          name: m[1].toLowerCase().replace(/_/g, '-'),
+          ver: m[2],
+        });
+      }
+      const poetryInlineRe =
+        /^\s*([A-Za-z0-9_.-]+)\s*=\s*\{[^}\n]*version\s*=\s*["'](?:[~^]|>=|==)?\s*([0-9][^"',;\s}]*)["'][^}\n]*\}/gm;
+      while ((m = poetryInlineRe.exec(raw)) !== null) {
+        if (!m[1] || !m[2]) continue;
+        pyDeps.push({
+          name: m[1].toLowerCase().replace(/_/g, '-'),
+          ver: m[2],
+        });
+      }
+    } catch {}
+  }
+  for (const lockName of ['uv.lock', 'poetry.lock']) {
+    const lockPath = join(projectDir, lockName);
+    if (!existsSync(lockPath)) continue;
+    try {
+      const raw = readFileSync(lockPath, 'utf8');
+      const packageBlock = /\[\[package\]\]([\s\S]*?)(?=\n\[\[package\]\]|\s*$)/g;
+      let block: RegExpExecArray | null;
+      while ((block = packageBlock.exec(raw)) !== null) {
+        const name = /^\s*name\s*=\s*["']([^"']+)["']/m.exec(block[1] ?? '')?.[1];
+        const version = /^\s*version\s*=\s*["']([^"']+)["']/m.exec(block[1] ?? '')?.[1];
+        if (name && version) {
+          pyDeps.push({ name: name.toLowerCase().replace(/_/g, '-'), ver: version });
+        }
+      }
     } catch {}
   }
   const seenPyHits = new Set<string>();
   for (const dep of pyDeps) {
-    const rule = PY_CVE_RULES.find((r) => r.pkg === dep.name);
+    const rule = PY_SECURITY_FLOORS.find((r) => r.pkg === dep.name);
     if (!rule) continue;
     if (!rule.banned && dep.ver === '0.0.0') continue;
     const hit = evaluateVersionAgainstRule(dep.ver, rule);
@@ -879,16 +1089,23 @@ function checkFrontendHealth(projectDir: string): DoctorCheck[] {
 }
 
 export function runDoctor(projectDir: string, opts: DoctorOptions = {}): DoctorReport {
-  const checks: DoctorCheck[] = [
-    ...checkSetupAndManifest(projectDir),
-    ...checkClaudeAndAgentsMd(projectDir),
-    ...checkSkillsSpec(projectDir),
-    ...checkTargetsAndHooks(projectDir),
-    ...checkMcpConfigs(projectDir),
-    ...checkMultiInstanceBus(projectDir),
-    ...checkFrontendHealth(projectDir),
-    ...checkLockfileCves(projectDir),
-  ];
+  const sourceRepository = isSvsSourceRepository(projectDir);
+  const checks: DoctorCheck[] = sourceRepository
+    ? [
+        ...checkSourceRepository(projectDir),
+        ...checkFrontendHealth(projectDir),
+        ...checkLockfileCves(projectDir),
+      ]
+    : [
+        ...checkSetupAndManifest(projectDir),
+        ...checkClaudeAndAgentsMd(projectDir),
+        ...checkSkillsSpec(projectDir),
+        ...checkTargetsAndHooks(projectDir),
+        ...checkMcpConfigs(projectDir),
+        ...checkMultiInstanceBus(projectDir),
+        ...checkFrontendHealth(projectDir),
+        ...checkLockfileCves(projectDir),
+      ];
 
   const counts = {
     ok: checks.filter((c) => c.severity === 'ok').length,

@@ -1,14 +1,44 @@
+export interface EvolutionCandidate {
+  id: string;
+  text: string;
+  fitness: number;
+}
+
+export interface EvolutionConfig {
+  populationSize?: number;
+  elitismRate?: number;
+}
+
+function fingerprint(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
 /**
- * Evolutionary (GEPA) layer (stub).
+ * Deterministic local evolutionary selection.
  *
- * This file exists for future expansion.
- * GEPA is disabled by default in config.json.
- * When enabled, this module would implement:
- * - Population management
- * - Crossover / Mutation operators
- * - Fitness selection over generations
+ * This intentionally performs no stochastic mutation and no remote model call:
+ * it keeps the fittest unique candidates and preserves stable ordering.
  */
-export function runGEPA(chunks: any[], config: any): any[] {
-  console.log('[GEPA] Evolutionary optimization is disabled by default.');
-  return chunks;
+export function runGEPA<T extends EvolutionCandidate>(
+  candidates: T[],
+  config: EvolutionConfig = {},
+): T[] {
+  const populationSize = Math.max(1, config.populationSize ?? candidates.length);
+  const elitismRate = Math.max(0, Math.min(1, config.elitismRate ?? 0.2));
+  const eliteCount = Math.max(1, Math.ceil(populationSize * elitismRate));
+  const seen = new Set<string>();
+  const ranked = [...candidates].sort(
+    (a, b) => b.fitness - a.fitness || a.id.localeCompare(b.id),
+  );
+  const selected: T[] = [];
+
+  for (const candidate of ranked) {
+    const key = fingerprint(candidate.text);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    selected.push(candidate);
+    if (selected.length >= Math.max(eliteCount, populationSize)) break;
+  }
+
+  return selected.sort((a, b) => a.id.localeCompare(b.id));
 }

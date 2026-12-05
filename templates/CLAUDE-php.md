@@ -11,13 +11,13 @@ Initial project setup with start-vibing-stacks (PHP — precompiled Vite React S
 
 ## 30 Seconds Overview
 
-{{PROJECT_NAME}} is a PHP 8.3+ project using {{FRAMEWORK}} on Octane. Prefer a precompiled Vite React SPA (`resources/js`) fetching async data via Axios from secured `routes/api.php` endpoints (FormRequest → Policy → Service → Resource). Authentication uses Laravel Sanctum (HttpOnly session cookie + CSRF or scoped tokens). Client-side `Inertia::render` (no SSR server) is optional when chosen.
+{{PROJECT_NAME}} is a PHP 8.3.37+ project using {{FRAMEWORK}} on Octane. Prefer a precompiled Vite React SPA (`resources/js`) fetching async data via Axios from secured `routes/api.php` endpoints (FormRequest → Policy → Service → Resource). Authentication uses Laravel Sanctum (HttpOnly session cookie + CSRF or scoped tokens). Client-side `Inertia::render` (no SSR server) is optional when chosen.
 
 ## Stack
 
 | Component | Technology |
 |-----------|------------|
-| Language | PHP >= 8.3 |
+| Language | PHP >= 8.3.37 |
 | Framework | {{FRAMEWORK}} |
 | Server | Octane + RoadRunner |
 | Auth | Sanctum SPA (HttpOnly cookie + CSRF) |
@@ -165,7 +165,7 @@ project/
 
 ### PHP / Laravel
 
-- **PHP >= 8.3** — readonly, enums, typed constants, match expressions
+- **PHP >= 8.3.37** — readonly, enums, typed constants, match expressions
 - **`declare(strict_types=1)`** in EVERY PHP file
 - **Octane-safe code** — no static state, no globals, no `die()`/`exit()`
 - **Dependency Injection** — use DI over `app()` or `resolve()`

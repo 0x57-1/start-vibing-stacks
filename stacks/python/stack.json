@@ -1,9 +1,9 @@
 {
   "id": "python",
-  "name": "Python 3.13+",
+  "name": "Python 3.15.2+",
   "icon": "🐍",
-  "runtime": "Python 3.13+ (3.15 current)",
-  "minVersion": "3.13.0",
+  "runtime": "Python 3.15.2+",
+  "minVersion": "3.15.2",
   "packageManager": "uv|pip",
   "extensions": [".py", ".pyi"],
   "testExtensions": ["test_*.py", "*_test.py"],
@@ -60,8 +60,10 @@
     { "id": "none", "name": "No database", "icon": "⬜" }
   ],
   "frontendOptions": [
-    { "id": "react", "name": "React (SPA)", "icon": "⚛️", "frameworks": ["fastapi", "flask", "django"] },
+    { "id": "react", "name": "React 19+ (SPA)", "icon": "⚛️", "skillsDir": "react", "frameworks": ["fastapi", "flask", "django"] },
     { "id": "angular", "name": "Angular 19–21 (SPA)", "icon": "🅰️", "skillsDir": "angular", "frameworks": ["fastapi", "flask", "django"] },
+    { "id": "vue", "name": "Vue 3.5+ / Nuxt 4 (SPA/SSR)", "icon": "💚", "skillsDir": "vue", "frameworks": ["fastapi", "flask", "django"], "skills": ["vue-nuxt-standards", "tailwind-patterns", "axios-http-client"] },
+    { "id": "svelte", "name": "Svelte 5 / SvelteKit 2 (SPA/SSR)", "icon": "🔥", "skillsDir": "svelte", "frameworks": ["fastapi", "flask", "django"], "skills": ["svelte-kit-standards", "tailwind-patterns", "axios-http-client"] },
     { "id": "htmx", "name": "HTMX + Jinja2", "icon": "🔄", "frameworks": ["fastapi", "flask", "django"] },
     { "id": "none", "name": "API only / CLI only", "icon": "🔌", "default": true }
   ],
@@ -85,25 +87,25 @@
   "requirements": [
     {
       "name": "Python",
-      "command": "python3",
+      "command": "python3.15",
       "versionFlag": "--version",
-      "minVersion": "3.12.0",
+      "minVersion": "3.15.2",
       "installCommand": {
-        "macos": "brew install python@3.12",
-        "linux": "sudo apt install -y python3.12 python3.12-venv"
+        "macos": "brew install python@3.15 uv",
+        "linux": "sudo apt-get update && sudo apt-get install -y pipx && pipx install uv && \"$HOME/.local/bin/uv\" python install 3.15.2 --default"
       },
       "versionRegex": "Python\\s+(\\d+\\.\\d+\\.\\d+)"
     },
     {
-      "name": "pip",
-      "command": "pip3",
+      "name": "uv",
+      "command": "uv",
       "versionFlag": "--version",
-      "minVersion": "23.0.0",
+      "minVersion": "0.9.0",
       "installCommand": {
-        "macos": "python3 -m ensurepip --upgrade",
-        "linux": "python3 -m ensurepip --upgrade"
+        "macos": "brew install uv",
+        "linux": "sudo apt-get update && sudo apt-get install -y pipx && pipx install uv"
       },
-      "versionRegex": "pip\\s+(\\d+\\.\\d+\\.?\\d*)"
+      "versionRegex": "uv\\s+(\\d+\\.\\d+\\.?\\d*)"
     }
   ]
 }
