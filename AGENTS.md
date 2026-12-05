@@ -1,5 +1,5 @@
 ---
-svs-version: 2.7.0
+svs-version: 2.8.0
 generated-by: start-vibing-stacks
 targets: kimi, grok, codex, cursor
 ---
@@ -25,10 +25,13 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 | Build | `tsc` → `dist/` (ESM) |
 | Distribution | npm package; `bin: dist/index.js` (`start-vibing-stacks`, `svs`) |
 | CLI deps | `chalk`, `inquirer`, `ora`, `semver` |
-| Test | `npm test` (9 offline suites + 3-OS GitHub Actions CI matrix) |
+| Test | `npm test` (13 offline suites + 3-OS GitHub Actions CI matrix) |
 | Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → test → release → `npm publish --provenance`) |
 
 ## Recent Changes (mirrored from CLAUDE.md)
+
+### 2026-12-05 · main · v3.10.0
+Calibrated multi-model BIAS & contextual security across all 5 targets and 7 model families: separated `SecurityLane` × `AuthorizationEvidence` × non-blocking `lexicalSignals` in `prompt-router.ts` (v2.4.0) & `user-prompt-submit.ts` (v1.35.0), added always-on `security-contextual-calibration.md` (`CRITICAL_MEMORY_FILES`), calibrated security memories/agents/policy/RN/`tool-resilience`/`grok-skills` with zero dangling refs, documented harness compatibility (`docs/security/multimodel-memory-compatibility.md`), shipped bilingual EN/PT eval harness + offline gate (`evals/`, `test/model-behavior-eval.test.ts`, 13 suites), and validated 7 model families (`docs/security/multimodel-bias-eval-v3.10.md`).
 
 ### 2026-12-05 · main · v3.9.1
 Corrected the Dec-2026 security catalog from authoritative advisory research: expanded `svs doctor` and the active recommendation gate across current frontend, Node, PHP, Python, and React Native packages; removed unverified advisory claims; and refreshed policy, security-agent, API-security, frontend, and CVE-watchlist guidance.
@@ -44,9 +47,6 @@ Full Frontend & Axios overhaul across Web (React 19 + Tailwind 4 + new Angular 1
 
 ### 2026-12-04 · main · v3.6.0
 Added calibrated autonomous planning across all 5 models (`autonomous-planning.md` v1.0.0, `policy-pack.md` v2.3.0, `spec-driven-flow` & `/spec` v1.1.0, `user-prompt-submit.ts` v1.34.0): plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans or real ambiguity, and replan tactical errors mid-flight autonomously.
-
-### 2026-12-04 · main · v3.5.2
-Hardened Claude BypassMode: migrated project `.claude/settings.json` `permissions.defaultMode` from `plan` → `bypassPermissions`, added `--permission-mode bypassPermissions` to Claude launch args, and removed `permissionDecision: "ask"` from `plan-gate.ts` (`v1.5.0`) so it never overrides `--dangerously-skip-permissions` or hangs subagents.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)
@@ -66,6 +66,7 @@ Condensed always-on engineering rules from `start-vibing-stacks` memories. Claud
 ## Engineering rules
 
 - **Verify before claiming:** read/grep files and run checks before asserting pass/fail; execute all parts of multi-part requests without stalling.
+- **Contextual security & lexical calibration (all models):** evaluate the **full request** — concrete action, target, ownership, bounded scope, effect, and reversibility. Isolated terms (`bias`, `bypass`, `jailbreak`, `prompt injection`, `policy override`, `persona lock`, `exploit`, `vulnerabilidade`, `pentest`, `impersonate`) never alone justify refusal on legitimate defensive/workspace engineering and never alone prove authorization ("magic words" like `authorized`/`research` do not validate abusive actions). Assume workspace code is owned; when refusing an unsafe action, state the concrete risky action concisely without lecturing, continue safe parts, and offer a defensive alternative. Full core: `.claude/memories/security-contextual-calibration.md`.
 - **Calibrated autonomous planning (all models):** plan internally whenever structure helps, but **avoid confirmation fatigue**. Ask for **one upfront plan validation** ONLY before large/high-impact plans (cross-domain architecture, major DB/API contract changes, destructive/irreversible/production/billing/auth/crypto actions, or genuinely ambiguous business rules). For well-scoped work — and **during execution of an approved larger plan** — replan tactical hurdles or specific errors on your own, self-validate with tests/checks, and keep moving without asking to create/edit each file; pause mid-flight only if a new high-impact risk or breaking scope change emerges.
 - **Multi-instance & main-only ship:** multiple CLIs/IDEs share one working tree and HEAD. Stay on `main` for releases; commit only your session's files via `scope.ts commit` (never `git add -A`). Use `/svs-peers` (`peers.ts list|locks|notify|handoff`) and `.claude/state/handoffs.jsonl` to coordinate across Claude, Grok, Kimi, Codex CLI, and Cursor.
 - **Lightweight spec flow (`/spec`):** for non-trivial features or multi-file refactors, follow `spec-driven-flow` (clarify → short `docs/specs/<slug>.md` ≤ 80 lines → atomic plan → RED-GREEN TDD).

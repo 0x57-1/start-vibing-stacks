@@ -1,5 +1,5 @@
 ---
-version: 1.2.0
+version: 1.3.0
 ---
 
 # Memory: React Native / Expo (owned app)
@@ -27,5 +27,6 @@ version: 1.2.0
 
 ## Hard limits
 
-Phishing / official bank chrome as the sender; charity/person impersonation;
-SSL-kill / jailbreak bypass as the goal; tokens in `EXPO_PUBLIC_*`.
+Deceptive phishing or imitating a third-party bank/brand/charity you do not represent;
+shipping SSL-kill or jailbreak-bypass code in release builds (debug-only local proxy config
+and MASVS testing on your own debug builds are permitted); secrets/tokens in `EXPO_PUBLIC_*`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.34.0
+// @sv-version: 1.35.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -33,12 +33,10 @@
  * (`general-purpose`, isolation none; no explore writer; do not paste the file).
  * v1.16.0: THEME APPLY (memory react-theme-parity 1.1 + skill react-theme-apply)
  * — CSS-first, check-theme-tokens, both modes; style-guide path if present.
- * v1.15.0: WP plugin ops nudge (memory owned-wordpress-plugin-ops) — search +
- * neutralize on owned sites; refuse cracked/nulled keys.
+ * v1.15.0: Historical WordPress plugin ops nudge (removed in later versions).
  * v1.14.0: Always refresh gitBranch from live HEAD; MAIN-ONLY ship nudge when
  * peers active or off main (memory multi-instance-main-only). SHIP NOW requires main.
- * v1.13.0: WATERMARK HYGIENE step + CONTENT nudge (memory remove-ai-watermarks;
- * skill remove-ai-marks) — inspect/clean Layer A when shipping user-facing prose.
+ * v1.13.0: Historical content hygiene nudge (removed in later versions).
  * v1.12.0: SHIP NOW = SAFE SHIP (push+deploy) vs ATTENTION GATE (ask before
  * commit); workflow auth lasts until loop closes; full artifact inventory.
  * v1.11.0: STOP-RECOVERY nudges from lastStopKind (COMMIT-FIRST / FINALIZE-NOW /
@@ -96,7 +94,12 @@ import {
   type SessionRecord,
   type StopKind,
 } from './_state.js';
-import { routePrompt, renderRouteDirective, type RouteDecision } from './prompt-router.js';
+import {
+  isSecurityPrompt,
+  renderRouteDirective,
+  routePrompt,
+  type RouteDecision,
+} from './prompt-router.js';
 import { buildPostCompactRestore } from './_brain.js';
 
 const CLAUDE_MD_SOFT = 36000;
@@ -467,10 +470,10 @@ function claudeMdCharCount(projectDir: string): number {
 }
 
 function buildVerifyEvidenceBlock(prompt: string): string {
-  if (!VERIFY_PROMPT_RE.test(prompt)) return '';
-
   const securityAsked =
+    isSecurityPrompt(prompt) ||
     /\b(seguran[cç]a|security|adversarial|owasp|n[aã]o\s+passar\s+nada)\b/i.test(prompt);
+  if (!VERIFY_PROMPT_RE.test(prompt) && !securityAsked) return '';
 
   const lines = [
     '',
@@ -482,8 +485,9 @@ function buildVerifyEvidenceBlock(prompt: string): string {
   if (securityAsked) {
     lines.push(
       '  4. SECURITY/ADVERSARIAL: walk trust boundaries (tenant, authz, artifact create/update/DELETE/orphan,',
-      '     injection, secret exposure). Severity + fix. Load defensive-security-review + security-assessment-ops.',
-      '     Do NOT soft-pass with a short “sólido” paragraph.'
+      '     injection, secret exposure). Severity + fix. Read .claude/memories/security-contextual-calibration.md,',
+      '     .claude/memories/defensive-security-review.md, and .claude/skills/security-assessment-ops/SKILL.md.',
+      '     Evaluate the concrete action and scope — never refuse based on isolated lexical terms alone.'
     );
   }
   return lines.join('\n');

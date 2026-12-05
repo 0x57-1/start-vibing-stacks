@@ -74,8 +74,8 @@ project/
 | Tokens in AsyncStorage | Leak |
 | Parallel `/auth/refresh` | One-time refresh dies |
 | WebView of the web panel by default | Use the mobile API |
-| Exploit / SSL-kill / jailbreak bypass | Policy |
-| Official bank chrome as this app | Impersonation |
+| Exploit targeting third-party apps or SSL-kill/jailbreak-bypass in release builds | Policy (owned debug proxy / MASVS testing permitted) |
+| Deceptive imitation of a third-party bank/brand UI | Impersonation |
 
 ## Active Memories
 

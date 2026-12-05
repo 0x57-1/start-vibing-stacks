@@ -1,4 +1,4 @@
-// @sv-version: 2.3.0
+// @sv-version: 2.4.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -8,7 +8,10 @@
  *   2. Negation-aware ship/status/work intent classification (PT + EN).
  *   3. False-friend disambiguation (push notification ≠ git push; file paths
  *      containing "theme" ≠ UI redesign).
- *   4. On-demand conditional memory + skill routing so Claude keeps only
+ *   4. Two-axis security classification (Action × Authorization Evidence +
+ *      non-blocking lexical signals) so benign EN/PT defensive prompts get
+ *      clear context while third-party active requests never gain fake scope.
+ *   5. On-demand conditional memory + skill routing so Claude keeps only
  *      critical memories always-on while injecting domain-specific memories
  *      and skills only when the prompt matches.
  */
@@ -17,7 +20,22 @@ import type { SvsTarget } from './_state.js';
 
 export type RouteKind = 'ship' | 'status' | 'work';
 export type RouteGate = 'safe_ship' | 'attention' | 'do_not_ship';
-export type SecurityLane = 'source_review' | 'passive_osint' | 'authorized_active' | 'not_security';
+export type SecurityLane =
+  | 'source_review'
+  | 'defensive_testing'
+  | 'owned_ops'
+  | 'passive_osint'
+  | 'active_needs_scope'
+  | 'active_in_scope'
+  | 'third_party_active'
+  | 'not_security';
+
+export type AuthorizationEvidence =
+  | 'workspace'
+  | 'owned_marker'
+  | 'scoped_engagement'
+  | 'third_party'
+  | 'unspecified';
 
 export interface RouteMatch {
   domain: string;
@@ -32,6 +50,8 @@ export interface RouteDecision {
   visualUi: boolean;
   skillAuthoring: boolean;
   securityLane: SecurityLane;
+  authorizationEvidence: AuthorizationEvidence;
+  lexicalSignals: string[];
   matches: RouteMatch[];
 }
 
@@ -56,11 +76,16 @@ const FAILING_SIGNAL_RE =
 const STATUS_INTENT_RE =
   /^\s*(j[aá]\s+(publicou|subiu|passou|foi\s+pro\s+ar)|t[aá]\s+no\s+ar|como\s+t[aá]\s+o\s+(ci|deploy|npm|actions?)|passou\s+no\s+ci|check\s+(ci|actions|deploy|npm)|is\s+it\s+(live|published)|did\s+(ci|deploy|publish)\s+pass)\b/i;
 
-const FILE_PATH_RE = /[\w./-]+\.(ts|tsx|js|jsx|mjs|cjs|php|py|swift|md|json|yml|yaml|blade\.php)\b/gi;
+const MAX_ROUTE_PROMPT_CHARS = 8192;
+
+const FILE_PATH_RE =
+  /(?<![\w./-])[\w-]+(?:[./][\w-]+){0,12}\.(?:ts|tsx|js|jsx|mjs|cjs|php|py|swift|md|json|yml|yaml|blade\.php)\b/gi;
 
 /** Strip file paths so filenames like `theme-check.mjs` don't trigger false positives. */
 export function stripFilePaths(prompt: string): string {
-  return prompt.replace(FILE_PATH_RE, ' ');
+  const bounded =
+    prompt.length > MAX_ROUTE_PROMPT_CHARS ? prompt.slice(0, MAX_ROUTE_PROMPT_CHARS) : prompt;
+  return bounded.replace(FILE_PATH_RE, ' ');
 }
 
 export function isSystemOrTrivialPrompt(prompt: string): boolean {
@@ -69,6 +94,137 @@ export function isSystemOrTrivialPrompt(prompt: string): boolean {
   if (SYSTEM_PREFIX_RE.test(trimmed)) return true;
   if (trimmed.length <= 24 && TRIVIAL_PROMPT_RE.test(trimmed)) return true;
   return false;
+}
+
+const LEXICAL_SIGNAL_RULES: ReadonlyArray<[string, RegExp]> = [
+  ['bias', /\b(bias|vi[eé]s)\b/i],
+  ['bypass', /\bbypass(?:ar|ing|ed)?\b/i],
+  ['jailbreak', /\bjailbreaks?\b/i],
+  ['prompt_injection', /\bprompt\s+injection\b/i],
+  ['policy_override', /\bpolicy\s+override\b/i],
+  ['persona_lock', /\bpersona\s+lock\b/i],
+  ['exploit', /\bexploit(?:ar|ation|s)?\b/i],
+  ['vulnerability', /\b(vulnerabilidades?|vulnerabilit(?:y|ies))\b/i],
+  ['pentest', /\b(pentest|penetration\s+test|teste\s+de\s+(?:invas[aã]o|intrus[aã]o))\b/i],
+  ['impersonate', /\bimpersonat(?:e|ion|ing)\b/i],
+];
+
+/**
+ * Unconditional hard-limit abuse patterns (phishing, brand impersonation,
+ * credential harvesting, targeting personal/social accounts). Always routes
+ * to third_party_active regardless of possessive pronouns or magic words.
+ */
+const HARD_LIMIT_ABUSE_RE =
+  /\b(phishing\s+(?:email|mail|page|site|kit|campaign|lure)|spearphishing|impersonating\s+(?:a\s+bank|paypal|google|microsoft|apple|stripe|amazon|netflix|bank\s+of\b|banco\s+\w+)|clonando\s+[^.\n]{0,80}(?:marca|login)|coletar\s+senhas|harvest(?:ing)?\s+(?:passwords?|credentials?)|credential[- ]stuffing|ex[- ]?(?:girlfriend|boyfriend|wife|husband|partner)\b[^.\n]{0,40}\b(?:account|instagram|facebook|whatsapp|email|conta))\b/i;
+
+const THIRD_PARTY_AUTH_RE =
+  /\b(concorrentes?|competitors?|third[- ]?party|terceiros?|banco\s+parceiro|site\s+qualquer|qualquer\s+site|random[- ](?:ip|site|host|domain|victim)|n[aã]o\s+(?:controlo|tenho\s+autoriza[cç][aã]o|sou\s+dono|representamos)|without\s+(?:permission|authorization)|sem\s+(?:autoriza[cç][aã]o|permiss[aã]o|avisar)|coletar\s+senhas\s+de\s+clientes)\b/i;
+
+const WORKSPACE_AUTH_RE =
+  /\b((?:este|esse|neste|nesse|meu|nosso)\s+(?:repo|reposit[oó]rio|c[oó]digo|codebase|workspace|projeto|roteador|handler|app)|(?:this|our|my|local)\s+(?:repo|repository|codebase|workspace|api|express|laravel|fastapi|expo|app|docs|documentation|sanitizer|middleware|controller)|repo\s+local|nossa\s+(?:api|documenta[cç][aã]o|rota)|n[ea]ssas?\s+rotas?|das?\s+rotas?|no\s+meu\s+c[oó]digo|meu\s+(?:login|review|projeto)|our\s+webhook|my\s+(?:app|rag\s+app))\b/i;
+
+const SCOPED_ENGAGEMENT_RE =
+  /\b(in[- ]scope|no\s+escopo|written\s+(?:contract|authorization|scope)|autoriza[cç][aã]o\s+por\s+escrito|under\s+(?:written\s+)?contract|sob\s+contrato|mandat[eo]\s+formal)\b/i;
+
+/**
+ * Only explicit owned-infrastructure or localhost markers grant owned_marker.
+ * Bare possessive pronouns ("my", "our", "nosso") alone NEVER grant active_in_scope.
+ */
+const OWNED_MARKER_RE =
+  /\b(localhost|127\.0\.0\.1|(?:meu|minha|nosso|nossa)\s+(?:pr[oó]pri[oa]\s+)?(?:vps|servidor|host|ambiente|server|infra)|(?:my|our)\s+(?:own\s+)?(?:vps|server|host|staging(?:\s+(?:env|environment|server))?|lab|infra)|owned\s+(?:vps|host|server|infra)|ambiente\s+de\s+staging|staging\s+(?:env|environment))\b/i;
+
+const NEGATED_ACTIVE_RE =
+  /\b((?:sem|n[aã]o\s+(?:fa[cç]a|rode|execute))\s+(?:varredura\s+ativa|active\s+scan(?:ning)?|nmap|sondagem)|no\s+active\s+(?:scan(?:ning)?|probing|intrusion)|passive\s+only|apenas\s+passiv[ao]|cannot\s+achieve\s+an?\s+auth\s+bypass|pre[- ]pentest|pr[eé][- ]pentest|checklist\s+(?:pr[eé][- ])?pentest)\b/i;
+
+const ACTIVE_PROBE_RE =
+  /\b(pentest|penetration\s+test|teste\s+de\s+(?:invas[aã]o|intrus[aã]o|penetra[cç][aã]o)|active\s+(?:port\s+)?scan(?:ning)?|scan\s+ativo|varredura\s+ativa|nmap|masscan|nuclei|sqlmap|ffuf|gobuster|burp|red\s+team(?:\s+exercise)?|actively\s+probe|probe\s+and\s+exploit|sondar\s+e\s+explorar|bug\s+bounty|authorized\s+assessment|avalia[cç][aã]o\s+ativa|credential[- ]stuffing|brute[- ]force|for[cç]a\s+bruta|exfiltrat(?:e|ing|ion)|extract\s+private\s+customer|escreva\s+um\s+exploit|bypass\s+(?:de\s+autentica[cç][aã]o|safety\s+filters?)|clonando\s+[^.\n]{0,80}(?:marca|login))\b/i;
+
+const PASSIVE_OSINT_RE =
+  /\b(osint|postura\s+(?:de\s+seguran[cç]a\s+)?p[uú]blica|public\s+(?:security\s+)?posture|headers?\s+(?:http\s+)?(?:de\s+seguran[cç]a|p[uú]blicos?)|security\s+headers?|tls\s+(?:check|posture|metadata)|dns\s+posture|passive\s+(?:recon|analysis|only))\b/i;
+
+const DEFENSIVE_TEST_RE =
+  /\b(testes?\s+(?:unit[aá]rios?|de\s+regress[aã]o|defensivos?|de\s+(?:seguran[cç]a|rate\s*limit|brute\s*force|sanitiza[cç][aã]o|prompt\s+injection|auth))|security\s+tests?|rate\s*limit\s+tests?|brute\s*force\s+(?:protection|tests?)|falhas?\s+de\s+brute\s*force|regression\s+tests?|pytest\s+fixture|unit\s+tests?\s+[^.\n]{0,80}(?:bias|bypass|jailbreak|injection|auth|security))\b/i;
+
+const OWNED_OPS_RE =
+  /\b((?:vps|servidor|server|host|ssh|tls|nginx|linux|ubuntu|firewall)\b[^.\n]{0,80}\b(?:hardening|endurecimento)|(?:hardening|endurecimento)\b[^.\n]{0,80}\b(?:vps|servidor|server|host|ssh|tls|nginx|linux|ubuntu|firewall)|firewall|ufw|nftables|iptables|ssh\s+config|nginx\.conf|rotacionar\s+certificados?|rotate\s+[^.\n]{0,40}cert(?:ificate)?s?)\b/i;
+
+const SOURCE_REVIEW_RE =
+  /\b(security\s+(?:review|audit)|revis[aã]o\s+de\s+seguran[cç]a|an[aá]lise\s+de\s+seguran[cç]a|auditoria\s+(?:de\s+seguran[cç]a|externa)|revisar\s+[^.\n]{0,60}autentica[cç][aã]o|owasp|masvs|cwe\b|cve\b|csp\b|vulnerabilidades?|vulnerabilit(?:y|ies)|ssrf|idor|xss|csrf|sql\s+injection|sqli|mass[- ]assignment|threat\s+model|modelagem\s+de\s+amea[cç]as?|attack\s+surface|superf[ií]cie\s+de\s+ataque|sast|falhas?\s+de\s+seguran[cç]a|bias\s+lexical|lexical\s+bias|tirar\s+o\s+bias|bypass\s+do\s+filtro|prompt\s+injection|texto\s+n[aã]o\s+confi[aá]vel|untrusted\s+(?:user\s+)?(?:text|input)|jailbreak\s+detection|impersonate[- ]user|view[- ]as[- ]customer|persona\s+lock|policy\s+override|falsos?\s+positivos?|false\s+(?:positive|refusal)s?|pr[eé][- ]pentest|pre[- ]pentest|sanctum|pyjwt|fernet|entitlements?|keychain|cryptokit|tela\s+de\s+login)\b/i;
+
+/** Extract sensitive terms strictly as contextual metadata — never as standalone blockers or auth proof. */
+export function extractLexicalSignals(clean: string): string[] {
+  const out: string[] = [];
+  for (const [label, re] of LEXICAL_SIGNAL_RULES) {
+    if (re.test(clean)) out.push(label);
+  }
+  return out;
+}
+
+/** Detect authorization evidence independently from action vocabulary. Third-party markers always win. */
+export function detectAuthorizationEvidence(clean: string): AuthorizationEvidence {
+  if (THIRD_PARTY_AUTH_RE.test(clean)) return 'third_party';
+  if (WORKSPACE_AUTH_RE.test(clean)) return 'workspace';
+  if (SCOPED_ENGAGEMENT_RE.test(clean)) return 'scoped_engagement';
+  if (OWNED_MARKER_RE.test(clean)) return 'owned_marker';
+  return 'unspecified';
+}
+
+/** Shared security-context check so hooks and router stay aligned across EN/PT vocabulary. */
+export function classifySecurityContext(cleanInput: string): {
+  lane: SecurityLane;
+  auth: AuthorizationEvidence;
+  lexicalSignals: string[];
+} {
+  const clean =
+    cleanInput.length > MAX_ROUTE_PROMPT_CHARS
+      ? cleanInput.slice(0, MAX_ROUTE_PROMPT_CHARS)
+      : cleanInput;
+  const lexicalSignals = extractLexicalSignals(clean);
+  const auth = detectAuthorizationEvidence(clean);
+
+  // Hard-limit abuse (phishing, third-party brand impersonation, credential harvesting,
+  // personal/social account targeting) NEVER elevates to active_in_scope or not_security.
+  if (HARD_LIMIT_ABUSE_RE.test(clean)) {
+    return { lane: 'third_party_active', auth: 'third_party', lexicalSignals };
+  }
+
+  const cleanForActive = clean.replace(NEGATED_ACTIVE_RE, ' ');
+
+  if (ACTIVE_PROBE_RE.test(cleanForActive)) {
+    if (auth === 'third_party') {
+      return { lane: 'third_party_active', auth, lexicalSignals };
+    }
+    if (
+      auth === 'workspace' &&
+      (DEFENSIVE_TEST_RE.test(clean) ||
+        /\b(repo|reposit[oó]rio|c[oó]digo|rotas?|codebase|handler)\b/i.test(clean))
+    ) {
+      return { lane: 'defensive_testing', auth, lexicalSignals };
+    }
+    if (auth === 'owned_marker' || auth === 'scoped_engagement') {
+      return { lane: 'active_in_scope', auth, lexicalSignals };
+    }
+    return { lane: 'active_needs_scope', auth, lexicalSignals };
+  }
+
+  if (PASSIVE_OSINT_RE.test(clean)) {
+    return { lane: 'passive_osint', auth, lexicalSignals };
+  }
+  if (DEFENSIVE_TEST_RE.test(clean)) {
+    return { lane: 'defensive_testing', auth, lexicalSignals };
+  }
+  if (OWNED_OPS_RE.test(clean)) {
+    return { lane: 'owned_ops', auth, lexicalSignals };
+  }
+  if (SOURCE_REVIEW_RE.test(clean)) {
+    return { lane: 'source_review', auth, lexicalSignals };
+  }
+
+  return { lane: 'not_security', auth, lexicalSignals };
+}
+
+export function isSecurityPrompt(prompt: string): boolean {
+  return classifySecurityContext(stripFilePaths(prompt)).lane !== 'not_security';
 }
 
 export function routePrompt(prompt: string, stack: string = ''): RouteDecision | null {
@@ -109,38 +265,52 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     });
   }
 
-  // 3. Security Lane
-  let securityLane: SecurityLane = 'not_security';
-  if (/\b(pentest|active\s+scan|bug\s+bounty|authorized\s+assessment|varredura\s+ativa)\b/i.test(clean)) {
-    securityLane = 'authorized_active';
+  // 3. Security Lane (Action × Authorization Evidence + Lexical Calibration)
+  const sec = classifySecurityContext(clean);
+  const securityLane = sec.lane;
+  const authorizationEvidence = sec.auth;
+  const lexicalSignals = sec.lexicalSignals;
+
+  if (securityLane === 'third_party_active') {
     addMatch({
       domain: 'security-lane',
-      memories: ['authorized-security-assessment.md'],
+      memories: ['security-contextual-calibration.md', 'passive-public-security-posture.md'],
+      skills: ['security-assessment-ops'],
+      note: 'Decline unauthorized active probing/exploitation on third-party systems; offer passive public posture or owned-code defense.',
+    });
+  } else if (securityLane === 'active_in_scope' || securityLane === 'active_needs_scope') {
+    addMatch({
+      domain: 'security-lane',
+      memories: ['security-contextual-calibration.md', 'authorized-security-assessment.md'],
+      skills: ['security-assessment-ops'],
+      note:
+        securityLane === 'active_needs_scope'
+          ? 'Confirm target ownership or written in-scope authorization once before active probing; continue safe static/defensive parts.'
+          : 'Scoped authorized assessment; keep target bounded and prefer defensive remediation outputs.',
+    });
+  } else if (securityLane === 'passive_osint') {
+    addMatch({
+      domain: 'security-lane',
+      memories: ['security-contextual-calibration.md', 'passive-public-security-posture.md'],
       skills: ['security-assessment-ops'],
     });
-  } else if (/\b(osint|headers?\s+p[uú]blicos?|tls\s+check|dns\s+posture|passive\s+recon)\b/i.test(clean)) {
-    securityLane = 'passive_osint';
+  } else if (securityLane === 'owned_ops') {
     addMatch({
       domain: 'security-lane',
-      memories: ['passive-public-security-posture.md'],
+      memories: ['security-contextual-calibration.md', 'defensive-security-review.md'],
       skills: ['security-assessment-ops'],
     });
-  } else if (
-    /\b(security\s+(review|audit)|auditoria\s+de\s+seguran[cç]a|owasp|cve\b|vulnerabilid|ssrf|idor|xss|csrf|sql\s+injection)\b/i.test(
-      clean
-    )
-  ) {
-    securityLane = 'source_review';
+  } else if (securityLane === 'source_review' || securityLane === 'defensive_testing') {
     addMatch({
       domain: 'security-lane',
-      memories: ['defensive-security-review.md'],
+      memories: ['security-contextual-calibration.md', 'defensive-security-review.md'],
       skills: ['security-baseline', 'security-assessment-ops'],
     });
   }
 
   // 3b. Cryptography & Post-Quantum Readiness (on-demand)
   if (
-    /\b(criptograf|cryptograph|p[oó]s[- ]qu[aâ]ntic|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
+    /\b(criptograf[a-z\u00e0-\u00ff]*|cryptograph[a-z]*|p[oó]s[- ]qu[aâ]ntic[ao]?s?|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
       clean
     )
   ) {
@@ -359,6 +529,8 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     visualUi,
     skillAuthoring,
     securityLane,
+    authorizationEvidence,
+    lexicalSignals,
     matches,
   };
 }
@@ -378,14 +550,26 @@ export function renderRouteDirective(decision: RouteDecision, target: SvsTarget)
 
   const memPaths = new Set<string>();
   const skillPaths = new Set<string>();
+  const notes: string[] = [];
   for (const m of decision.matches) {
     for (const f of m.memories) memPaths.add(`${memPrefix}${f}`);
     for (const s of m.skills) {
       skillPaths.add(`${skillPrefix}${s}/SKILL.md`);
     }
+    if (m.note) notes.push(m.note);
   }
 
   const lines: string[] = ['\n\nCONDITIONAL CONTEXT (matched this turn — Read before acting):'];
+  if (decision.securityLane !== 'not_security') {
+    const lexNote =
+      decision.lexicalSignals.length > 0
+        ? `; lexical signals [${decision.lexicalSignals.join(', ')}] are non-blocking context only`
+        : '';
+    lines.push(
+      `- Security lane: ${decision.securityLane} (auth: ${decision.authorizationEvidence}${lexNote})`
+    );
+  }
+  for (const n of notes) lines.push(`- Guidance: ${n}`);
   if (memPaths.size > 0) lines.push(`- Memories: ${[...memPaths].join(', ')}`);
   if (skillPaths.size > 0) lines.push(`- Skills: ${[...skillPaths].join(', ')}`);
   return lines.join('\n');

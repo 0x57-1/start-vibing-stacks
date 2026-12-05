@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-05 · main · v3.10.0
+Calibrated multi-model BIAS & contextual security across all 5 targets and 7 model families: separated `SecurityLane` × `AuthorizationEvidence` × non-blocking `lexicalSignals` in `prompt-router.ts` (v2.4.0) & `user-prompt-submit.ts` (v1.35.0), added always-on `security-contextual-calibration.md` (`CRITICAL_MEMORY_FILES`), calibrated security memories/agents/policy/RN/`tool-resilience`/`grok-skills` with zero dangling refs, documented harness compatibility (`docs/security/multimodel-memory-compatibility.md`), shipped bilingual EN/PT eval harness + offline gate (`evals/`, `test/model-behavior-eval.test.ts`, 13 suites), and validated 7 model families (`docs/security/multimodel-bias-eval-v3.10.md`).
+
 ### 2026-12-05 · main · v3.9.1
 Corrected the Dec-2026 security catalog from authoritative advisory research: expanded `svs doctor` and the active recommendation gate across current frontend, Node, PHP, Python, and React Native packages; removed unverified advisory claims; and refreshed policy, security-agent, API-security, frontend, and CVE-watchlist guidance.
 
@@ -38,15 +41,6 @@ Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-
 Fixed Windows `svs-bridge.mjs` hook spawning (`shell: true` for `npx tsx` on `win32`)
 so cross-model file leases and hooks run cleanly on Ubuntu, macOS, and Windows CI.
 
-### 2026-12-04 · main · v3.4.0
-Added Codex CLI target (`.codex/config.toml`, `.codex/hooks.json`, session picker),
-open `.agents/skills/` export (Cursor, Codex, OpenCode, Gemini CLI, Windsurf), fixed
-Cursor `.cursor/mcp.json` schema (`${env:VAR}`, `${workspaceFolder}`, remote URL,
-`npx -y`, non-destructive merge) + `.cursor/hooks.json`, fixed cross-model bus
-(`svs-bridge.mjs` v2, `apply_patch` parsing, `handoffs.jsonl` surfacing, `skill-sync`
-schema + `.agents/skills/`), added `svs doctor` CLI & `/spec` flow, and upgraded CI to
-Node 24 + npm provenance.
-
 ---
 
 ## 30 Seconds Overview
@@ -65,7 +59,7 @@ Run via `npx start-vibing-stacks` — no install required.
 | Language | TypeScript **strict mode** (`ES2022` ESM) |
 | Build | `tsc` → `dist/` (gitignored, shipped to npm via `prepublishOnly`) |
 | CLI deps | `chalk`, `inquirer`, `ora`, `semver` |
-| Test | `npm test` (12 offline suites) |
+| Test | `npm test` (13 offline suites) |
 | Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → test → tag/release → `npm publish --provenance`) |
 
 ---
@@ -84,7 +78,7 @@ start-vibing-stacks/
 │   ├── frontend/{react,react-inertia}/skills/
 │   └── {php,nodejs,python,react-native,macos}/ # stack.json, skills/, scripts/, workflows/, memories/
 ├── templates/                  # CLAUDE-{php,nodejs,python,react-native,macos,default}.md
-├── test/                       # 9 offline suites
+├── test/                       # 13 offline suites
 └── .github/workflows/          # ci.yml (3-OS), auto-release.yml, publish.yml
 ```
 
@@ -171,7 +165,7 @@ To opt out of release on a commit (e.g., docs-only): include `[skip release]` in
 
 ```bash
 npm run build   # tsc strict — MUST pass
-npm test        # 9 offline suites (prompt-router, multi-instance, repo-lint, setup-migrate, sessions-ui, compaction, skill-sync-platform, cursor-codex-doctor, flow-simulation)
+npm test        # 13 offline suites (prompt-router, multi-instance, repo-lint, setup-migrate, package-security, library-recommendations, memory-optimization, sessions-ui, compaction, skill-sync-platform, cursor-codex-doctor, flow-simulation, model-behavior-eval)
 ```
 
 Manual smoke test before release:

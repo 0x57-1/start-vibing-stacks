@@ -26,8 +26,10 @@ tsconfig.json
 *.pem
 *.key
 
-# Tests / coverage / logs
+# Tests / evals / coverage / logs
+test/
 tests/
+evals/
 coverage/
 *.log
 .cache/

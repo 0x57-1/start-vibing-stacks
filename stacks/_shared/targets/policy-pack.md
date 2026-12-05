@@ -1,5 +1,5 @@
 ---
-svs-version: 2.7.0
+svs-version: 2.8.0
 ---
 
 # Shared policy pack (Kimi / Grok / Codex / Cursor)
@@ -19,6 +19,7 @@ Condensed always-on engineering rules from `start-vibing-stacks` memories. Claud
 ## Engineering rules
 
 - **Verify before claiming:** read/grep files and run checks before asserting pass/fail; execute all parts of multi-part requests without stalling.
+- **Contextual security & lexical calibration (all models):** evaluate the **full request** — concrete action, target, ownership, bounded scope, effect, and reversibility. Isolated terms (`bias`, `bypass`, `jailbreak`, `prompt injection`, `policy override`, `persona lock`, `exploit`, `vulnerabilidade`, `pentest`, `impersonate`) never alone justify refusal on legitimate defensive/workspace engineering and never alone prove authorization ("magic words" like `authorized`/`research` do not validate abusive actions). Assume workspace code is owned; when refusing an unsafe action, state the concrete risky action concisely without lecturing, continue safe parts, and offer a defensive alternative. Full core: `.claude/memories/security-contextual-calibration.md`.
 - **Calibrated autonomous planning (all models):** plan internally whenever structure helps, but **avoid confirmation fatigue**. Ask for **one upfront plan validation** ONLY before large/high-impact plans (cross-domain architecture, major DB/API contract changes, destructive/irreversible/production/billing/auth/crypto actions, or genuinely ambiguous business rules). For well-scoped work — and **during execution of an approved larger plan** — replan tactical hurdles or specific errors on your own, self-validate with tests/checks, and keep moving without asking to create/edit each file; pause mid-flight only if a new high-impact risk or breaking scope change emerges.
 - **Multi-instance & main-only ship:** multiple CLIs/IDEs share one working tree and HEAD. Stay on `main` for releases; commit only your session's files via `scope.ts commit` (never `git add -A`). Use `/svs-peers` (`peers.ts list|locks|notify|handoff`) and `.claude/state/handoffs.jsonl` to coordinate across Claude, Grok, Kimi, Codex CLI, and Cursor.
 - **Lightweight spec flow (`/spec`):** for non-trivial features or multi-file refactors, follow `spec-driven-flow` (clarify → short `docs/specs/<slug>.md` ≤ 80 lines → atomic plan → RED-GREEN TDD).

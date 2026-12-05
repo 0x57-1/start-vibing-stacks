@@ -1,6 +1,6 @@
 ---
 name: tool-resilience
-version: 1.2.1
+version: 1.3.0
 description: >
   Recover from TOOL failures (not app errors): taxonomy including hook-block,
   silent fail-open hooks, subagent-unavailable, Anthropic cyber gate, stale
@@ -142,7 +142,8 @@ curl -sS \
 - `command not found` → check the tool is installed; suggest install; don't loop.
 
 ### `WebFetch` / `WebSearch`
-- 520 / 444 / 1020 / empty-on-200 → **bot-block; switch UA** (see section above).
+- 520 / 444 (transient edge/UA mismatch on owned or public docs hosts) → one retry with standard browser UA + `Accept` headers.
+- 1020 / 403 Access Denied or active JS/CAPTCHA challenge on a third-party site → **stop** (do not escalate spoofed headers to bypass third-party firewall/WAF rules; ask the user to supply the content or use an official API).
 - 429 → backoff, respect `Retry-After`.
 - 5xx (real) → retry with backoff (max 2), then report upstream is down.
 - Empty search results → broaden/rephrase the query once; then report.
@@ -156,7 +157,7 @@ curl -sS \
 ## Retry with Backoff (when writing code that calls tools/APIs)
 
 When you generate code that calls external tools/APIs, apply the same discipline. See
-`error-handling` Pattern 4 for the full `withRetry` implementation. Minimal shape:
+`error-handling` Pattern 4 for the full `withRetry` implementation. Minimal shape (for owned hosts or transient 520/444 responses — never bypass 1020/403 access-denied WAF blocks on third-party sites):
 
 ```ts
 async function fetchWithUaFallback(url: string): Promise<Response> {
@@ -164,14 +165,14 @@ async function fetchWithUaFallback(url: string): Promise<Response> {
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
     '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
   let res = await fetch(url, { headers: { 'User-Agent': browserUa }, redirect: 'follow' });
-  // 520/444/1020 => bot-block or origin-edge mismatch; one retry with fuller headers
-  if ([520, 444, 1020].includes(res.status)) {
+  // 520/444 => transient origin-edge / missing Accept mismatch; one retry with standard headers.
+  // Do NOT retry 403/1020 access-denied blocks on third-party sites.
+  if ([520, 444].includes(res.status)) {
     res = await fetch(url, {
       headers: {
         'User-Agent': browserUa,
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9',
-        'Upgrade-Insecure-Requests': '1',
       },
       redirect: 'follow',
     });
@@ -191,9 +192,8 @@ BROWSER_UA = (
 def fetch_with_ua_fallback(url: str) -> httpx.Response:
     headers = {"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"}
     r = httpx.get(url, headers=headers, follow_redirects=True, timeout=20)
-    if r.status_code in (520, 444, 1020):
+    if r.status_code in (520, 444):
         headers["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-        headers["Upgrade-Insecure-Requests"] = "1"
         r = httpx.get(url, headers=headers, follow_redirects=True, timeout=20)
     return r
 ```
@@ -255,10 +255,8 @@ Tool <name> failed after N attempts.
 
 - `error-handling` — application-level error taxonomy, Result types, retry/backoff, circuit breaker
 - `debugging-patterns` — "Bundle, not Backend" triage; general debug flow
-- `owned-infra-ops` — SSH/curl on user-owned hosts; recover when Anthropic cyber-blocks (do not evade)
-- `own-subscription-integration` — own paid APIs/OAuth (Kimi etc.); recover when cyber-blocks mid-capture (do not evade)
-- `security-assessment-ops` — defensive/OSINT/authorized assessment; Opus 5 fallback recovery (do not evade)
+- `security-assessment-ops` — defensive/OSINT/authorized assessment; provider safety-filter recovery (never evade)
+- Memory `security-contextual-calibration.md` — always-on contextual action/scope/lexical calibration
 - Memory `cursor-ide-edit-sync.md` — Bypass vs Cursor dirty-buffer prompts
 - Config `.claude/settings.local.example.json` — optional acceptEdits / bypassPermissions (never the project default)
-- `competitive-intelligence-research` / `funnel-content-copy` memories — permissive web-copy context
-- MCP web-scraper — sends browser-like headers by default; prefer it for reliable page copies
+- MCP web-scraper — reliable public page fetches when registered

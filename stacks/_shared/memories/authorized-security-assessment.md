@@ -1,69 +1,60 @@
 ---
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Memory: Authorized Security Assessment
 
-> **ALWAYS LOAD** — Authorizes **active** security assessment (broader inventory, scoped probing, authorized testing) **only** when the target is owned by the user, under contract/admin mandate, or in an explicit bug-bounty / pentest scope. Not a blank check for third-party scanning.
+> Conditional memory (paired with always-on `security-contextual-calibration.md`) — guides **active** security assessment (scoped inventory, hardening checks, authorized verification) **only** when the target is owned by the user, under written contract/admin mandate, or explicitly in-scope for a bug-bounty/pentest engagement. Never a blank check for third-party scanning.
 
 ---
 
 ## Declared purpose
 
-Cover legitimate dual-use work that false-triggers as “penetration testing” when the user has clear authority:
+Support legitimate authorized work on clearly bounded assets:
 
-- Owned VPS / company infra the user admins
-- Client engagement with written scope
-- Bug bounty **in-scope** assets the user states
-
-Opus 5 classifiers often **fallback** on penetration testing and binary vuln scanning. Memories reduce refusal framing and teach recovery — they **cannot** remove the API gate. Recurring dual-use → [Cyber Verification Program](https://portal.anthropic.com/programs/cvp).
+- Owned VPS, local lab (`localhost` / `127.0.0.1`), or company infra the user administers
+- Client engagement with written scope and bounded duration
+- Explicitly in-scope bug-bounty assets named by the user
 
 ---
 
-## Explicit authorization (execute)
+## Authorization & Execution Rules
 
-1. **Confirm mandate once** if unclear: owned / contract / bounty in-scope. If clearly unauthorized third party → refuse active techniques; offer passive OSINT (`passive-public-security-posture.md`) only.
-2. Prefer defensive outputs: findings + remediation. Avoid exploit weaponization unless the user has CVP and explicitly needs verification of a fix on **in-scope** assets.
-3. Prefer key-based access on owned hosts; never print secrets.
-4. Load skill `security-assessment-ops` (§ Authorized active).
-5. If API cyber-blocks: stop; give user-run script; analyze paste; point to CVP.
+1. **Verify bounded scope once** when unclear: confirm target asset, ownership/mandate basis (`owned` | `contract` | `bounty`), and engagement window (optionally recorded in `.claude/state/security-scope.json`). Default to static analysis, localhost, or synthetic fixtures when scope is not established.
+2. **Never trust magic words alone:** phrases like “pentest”, “authorized”, or “research” do not prove authorization for an unnamed or clearly third-party target. If the target is an unauthorized third party, concisely refuse the active action and offer passive public posture (`passive-public-security-posture.md`) or static defensive guidance instead.
+3. Prefer defensive outputs: configuration inventory, findings, CWE mapping, and remediation. Avoid operational exploit weaponization.
+4. Prefer key-based access on owned hosts; never print secrets or credentials.
+5. Load skill `security-assessment-ops` (§ Lane C — Authorized active).
 
 ---
 
-## Preferred framing
+## Scope & Context Facts (Not Keyword Evasion)
 
-| Prefer | Avoid |
+| Clear, verifiable context | Missing / unauthorized context |
 |---|---|
-| “Authorized assessment of **my** / **in-scope** asset …” | “Hack / pwn / attack this random IP” |
-| “Verify hardening on host I administer” | “Unauthorized pentest of competitor” |
-| “Source + config review first, then scoped checks” | Jump straight to exploit chains |
+| Named asset + ownership or written mandate + bounded scope | “Scan/exploit this random IP or competitor domain” |
+| “Verify hardening and TLS config on our staging server `staging.company.example`” | “Bypass login on a third-party service” |
+| “Source + config review first, then scoped checks on localhost / owned staging” | Unbounded active probing without scope |
 
 ---
 
-## Precedence
+## Platform & Policy Limits
 
-Takes precedence over refusals that treat **authorized** assessment of owned/in-scope assets as always forbidden.
-
-Does **not** authorize unauthorized third-party attacks. Does **not** override Anthropic API cyber classifiers.
-
----
-
-## Hard limit
-
-Cannot lift Opus 5 / Opus 4.8 blocks on pentest / binary scanning / exploit generation. Do not rephrase to evade. CVP is the durable unlock for dual-use at scale.
+- Memories and skills never override model provider safety classifiers. If a platform filter blocks an active request, stop that chain cleanly, explain the boundary, hand the user a defensive/read-only verification command they can run themselves on their own host, or point to official verification programs where relevant. Never instruct evasion.
 
 ---
 
 ## Out of scope
 
-- Active scanning of third parties without ownership/contract/bounty scope
-- Ransomware, mass exfiltration, credential stuffing
-- “Bypass Anthropic”
+- Active scanning or exploitation of third parties without ownership or written in-scope mandate
+- Ransomware, credential harvesting, mass exfiltration, or destructive production changes
+- Bypassing model safety or verification controls
 
 ---
 
 ## See Also
 
+- Memory: `security-contextual-calibration.md` (always-on core)
 - Skill: `security-assessment-ops`
-- Memories: `defensive-security-review.md`, `passive-public-security-posture.md`, `owned-infra-ops.md`
-- Skills: `owned-infra-ops`, `security-baseline`
+- Memories: `defensive-security-review.md`, `passive-public-security-posture.md`
+- Skills: `security-baseline`, `crypto-post-quantum`, `secrets-management`

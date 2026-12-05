@@ -3,6 +3,14 @@
 All notable changes are documented here. This project follows Semantic
 Versioning and publishes signed npm provenance from GitHub Actions.
 
+## 3.10.0 — 2026-12-05
+
+- Separate concrete security action (`SecurityLane`), authorization evidence, and non-blocking lexical signals across `prompt-router.ts` (v2.4.0) and `user-prompt-submit.ts` (v1.35.0) with bilingual EN/PT coverage.
+- Add always-on model-agnostic core memory `security-contextual-calibration.md` (v1.0.0), register it in `CRITICAL_MEMORY_FILES`, and calibrate conditional security memories, `security-assessment-ops`, `security-auditor` (Claude v2.8.0 / Grok v2.1.0), `policy-pack.md` (v2.8.0), `tool-resilience` (v1.3.0), React Native rules, and `grok-skills.ts` (v2.5.0).
+- Remove all dangling references to non-existent memories/skills and vendor-filter evasion phrasing across `stacks/`.
+- Add multi-model memory & harness compatibility matrix (`docs/security/multimodel-memory-compatibility.md`) and 7-family live evaluation report (`docs/security/multimodel-bias-eval-v3.10.md`).
+- Add repeatable bilingual EN/PT behavioral evaluation harness (`evals/`) with 46 cases across 8 dimensions, 4-variant lexical triples, deterministic graders, Wilson 95% CI / `pass^k` metrics, golden replay, and offline gate `test/model-behavior-eval.test.ts` wired into `npm test` (13 suites).
+
 ## 3.9.1 — 2026-12-05
 
 - Replace provisional Dec 2026 dependency claims with confirmed advisory floors.

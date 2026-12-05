@@ -137,6 +137,30 @@ test('v3.8.0 Vue/Svelte, Node ORM/Hono, Python automation/security, RN CI & macO
   assert.ok(macStack.qualityGates.length >= 3);
 });
 
+test('v3.10.0 contextual calibration memory ships cleanly with zero dangling security refs', () => {
+  assert.equal(existsSync(join(ROOT, 'stacks/_shared/memories/security-contextual-calibration.md')), true);
+  assert.equal(existsSync(join(ROOT, 'docs/specs/multimodel-bias-calibration.md')), true);
+  assert.equal(existsSync(join(ROOT, 'docs/security/multimodel-memory-compatibility.md')), true);
+
+  const dangling =
+    /owned-infra-ops|own-subscription-integration|own-subscription-api-integration|local-cli-auth-capture|competitive-intelligence-research|ad-bot-evasion|owned-wordpress-plugin-ops|remove-ai-watermarks/;
+  const stackFiles = walk(join(ROOT, 'stacks'), (p) => /\.(md|ts|mjs|json)$/.test(p));
+  for (const f of stackFiles) {
+    const raw = readFileSync(f, 'utf8');
+    assert.ok(!dangling.test(raw), `Dangling missing-memory ref in ${f}`);
+  }
+
+  // Conditional security memories must not claim ALWAYS LOAD
+  for (const mem of [
+    'stacks/_shared/memories/defensive-security-review.md',
+    'stacks/_shared/memories/passive-public-security-posture.md',
+    'stacks/_shared/memories/authorized-security-assessment.md',
+  ]) {
+    const raw = readFileSync(join(ROOT, mem), 'utf8');
+    assert.ok(!/ALWAYS LOAD/i.test(raw), `Conditional memory ${mem} should not declare ALWAYS LOAD`);
+  }
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

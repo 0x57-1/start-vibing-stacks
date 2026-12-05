@@ -31,7 +31,7 @@ const __dirname = dirname(__filename);
 const PACKAGE_ROOT = resolve(__dirname, '../..');
 const POLICY_PACK = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'policy-pack.md');
 
-export const GROK_SKILLS_VERSION = '2.4.0';
+export const GROK_SKILLS_VERSION = '2.5.0';
 export const GROK_NATIVE_SKILL_REL = '.grok/skills/svs-policy/SKILL.md';
 export const GROK_SKILLS_DIR_REL = '.grok/skills';
 export const GROK_SKILLS_MANIFEST_REL = '.grok/skills/.svs-managed.json';
@@ -252,8 +252,13 @@ const GENERATED_SKILL_NAMES = [
 
 const SKILLS_BLOCK_RE = /# SVS:SKILLS:START[\s\S]*?# SVS:SKILLS:END\n?/;
 
+/**
+ * Offensive / third-party cybersecurity pack denylist.
+ * Intentionally targets offensive packs and exploit kits rather than blocking
+ * defensive SVS or user skills that mention "phishing-detection" or "exploit-mitigation".
+ */
 const BLOCKED_SKILL_RE =
-  /cybersecurity|malware|exploit|ransomware|phishing|rootkit|cobalt|c2-|kill-chain/i;
+  /(?:^|[-_])(cybersecurity-suite|malware|ransomware|rootkit|bootkit|cobalt-?strike|c2-|kill-chain|exploit-pack|phishing-kit|credential-harvest|metasploit|sqlmap|impacket|mimikatz|havoc|sliver|bloodhound|eternalblue|zerologon|dcsync|spearphishing|kerberoasting|evilginx)(?:$|[-_])|^(?:analyzing-(?:malware|ransomware|cobalt|rootkit|bootkit)|building-(?:c2|red-team|ransomware|phishing)|exploiting-|bypassing-|(?:conducting|performing|executing)-[^/\n]{0,80}(?:attack|penetration|red-team|spearphishing|pretext|persistence|pass-the|man-in-the-middle|dcsync|kerberoast|initial-access))/i;
 
 export interface GrokSkillsManagedManifest {
   version: string;

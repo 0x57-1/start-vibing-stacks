@@ -1,10 +1,10 @@
 ---
 name: react-native-secure-coding
-version: 1.1.0
+version: 1.2.0
 description: >-
   OWASP MASVS-style secure coding for the user's Expo/React Native app. Use
   when reviewing app source, logging, WebViews, or store secrets. Defensive
-  only — no exploit PoCs, no third-party app cracking.
+  and owned-app testing only — no third-party app cracking or exploit packs.
 ---
 
 # Mobile secure coding (owned app)
@@ -49,9 +49,9 @@ are single-use.
 
 | Action | Why |
 |---|---|
-| Exploit PoC / Frida script | Dual-use |
-| Shipping a debug menu that dumps SecureStore | Leak |
-| Official bank UI as the app chrome | Impersonation (hard limit) |
+| Exploit PoCs or instrumentation targeting third-party apps (MASVS testing on your own debug builds is permitted) | Unauthorized third-party testing |
+| Shipping a debug menu that dumps SecureStore in release builds | Secret leak |
+| Deceptive imitation of a third-party bank or brand you do not represent | Impersonation (hard limit) |
 | Hardcoded `ak_…` tokens | Stolen session |
 | `Math.random()` for tokens/nonces, or AES-128 / ECB / CBC without MAC | Weak crypto — use `expo-crypto` CSPRNG + 256-bit AEAD (`crypto-post-quantum`) |
 | `expo-jwt < 1.8.3` | `CVE-2026-143977` (`alg: none` auth bypass) |

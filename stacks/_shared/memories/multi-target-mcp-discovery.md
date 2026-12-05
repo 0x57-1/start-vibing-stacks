@@ -1,5 +1,5 @@
 ---
-version: 1.7.2
+version: 1.7.3
 ---
 
 # Memory: Multi-Target MCP Discovery & Migration
@@ -141,5 +141,5 @@ If project side-cars are empty but `~/.claude.json` (or Claude settings) has ser
 
 - `npx start-vibing-stacks migrate --apply` — canonical sync
 - `.claude/config/svs-manifest.json` — `mcpExport` freshness
-- Memory `own-subscription-api-integration.md` — wiring paid APIs into **user** MCP
-- Skill `own-subscription-integration` — OAuth/env craft details
+- Memory `oauth-integration-preflight.md` — redirect & scope preflight before OAuth setup
+- Skill `secrets-management` — env var & token hygiene

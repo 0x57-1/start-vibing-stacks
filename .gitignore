@@ -71,3 +71,6 @@ CLAUDE.local.md
 
 # Kimi Code project-local config (absolute paths; machine-specific)
 .kimi-code/local.toml
+
+# Live multi-model eval transcripts / canary reports (local-only)
+evals/reports/

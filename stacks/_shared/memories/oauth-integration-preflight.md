@@ -1,5 +1,5 @@
 ---
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Memory: OAuth Integration Preflight
@@ -44,6 +44,5 @@ secret in `.env` / Google Cloud Console.
 
 ## See also
 
-- `own-subscription-api-integration.md` — paid APIs into MCP/apps
-- `local-cli-auth-capture.md` — observe own CLI for refresh flows
-- Skill `own-subscription-integration`
+- Memory `multi-target-mcp-discovery.md` — syncing MCP configs across targets
+- Skill `secrets-management` — token/env hygiene and rotation

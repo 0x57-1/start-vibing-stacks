@@ -9,7 +9,11 @@ import {
   RETIRED_REL_PATHS,
   memoryFilesForStack,
 } from '../src/memories-canon.ts';
-import { exportGrokSkills, resolveProjectCuratedSkills } from '../src/targets/grok-skills.ts';
+import {
+  exportGrokSkills,
+  pruneBlockedSkillDirs,
+  resolveProjectCuratedSkills,
+} from '../src/targets/grok-skills.ts';
 import { exportKimiAgents } from '../src/targets/kimi-agents.ts';
 import { exportKimiSkills } from '../src/targets/kimi-skills.ts';
 import { detectFrontend, detectNodeFramework, detectProject } from '../src/detector.ts';
@@ -41,6 +45,7 @@ test('memoryFilesForStack loads only lean critical set + stack memory (no condit
   assert.ok(php.includes('.claude/memories/laravel-page-layout.md'));
   assert.ok(php.includes('.claude/memories/verify-before-claim.md'));
   assert.ok(php.includes('.claude/memories/autonomous-planning.md'));
+  assert.ok(php.includes('.claude/memories/security-contextual-calibration.md'));
   assert.ok(!php.includes('.claude/memories/advertising-optimization-authorization.md'));
   assert.ok(!php.includes('.claude/memories/react-theme-parity.md'));
   assert.ok(php.length <= CRITICAL_MEMORY_FILES.length + 2);
@@ -321,6 +326,44 @@ test('PHP and Python expose Vue/Svelte parity and Python consistently requires p
   assert.match(requirement?.installCommand.macos ?? '', /3\.15/);
   assert.match(requirement?.installCommand.linux ?? '', /3\.15\.2/);
   assert.doesNotMatch(JSON.stringify(python), /curl\s.*\|\s*(?:sh|bash)/);
+});
+
+test('pruneBlockedSkillDirs drops offensive packs while preserving defensive skills', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svs-prune-skills-'));
+  try {
+    const offensive = [
+      'cybersecurity-suite',
+      'analyzing-malware-samples',
+      'building-c2-infra',
+      'exploit-pack-tools',
+      'exploiting-ms17-010-eternalblue-vulnerability',
+      'exploiting-zerologon-cve-2020-1472',
+      'exploiting-vulnerabilities-with-metasploit-framework',
+      'conducting-domain-persistence-with-dcsync',
+      'conducting-spearphishing-simulation-campaign',
+      'bypassing-authentication-with-forced-browsing',
+    ];
+    const defensive = [
+      'phishing-detection',
+      'exploit-mitigation',
+      'security-assessment-ops',
+    ];
+    for (const name of [...offensive, ...defensive]) {
+      mkdirSync(join(dir, name), { recursive: true });
+      writeFileSync(join(dir, name, 'SKILL.md'), `---\nname: ${name}\nversion: 1.0.0\n---\n`);
+    }
+
+    pruneBlockedSkillDirs(dir);
+
+    for (const name of offensive) {
+      assert.equal(existsSync(join(dir, name)), false, `Expected offensive skill ${name} to be pruned`);
+    }
+    for (const name of defensive) {
+      assert.equal(existsSync(join(dir, name)), true, `Expected defensive skill ${name} to be preserved`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 if (failed > 0) {
