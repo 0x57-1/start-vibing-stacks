@@ -75,7 +75,13 @@ function readManifest() {
   const stdout = execFileSync(
     'npm',
     ['pack', '--dry-run', '--json', '--ignore-scripts'],
-    { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      // npm is npm.cmd on Windows; args are static so shell mode is safe.
+      shell: process.platform === 'win32',
+    },
   );
   return JSON.parse(stdout);
 }
