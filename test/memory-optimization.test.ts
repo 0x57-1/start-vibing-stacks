@@ -82,12 +82,17 @@ try {
   writeFileSync(join(memories, 'rules.md'), markdown);
   const outsideMemory = join(dir, 'outside.md');
   writeFileSync(outsideMemory, '# Must not be read\n\nsynthetic-private-content\n');
-  symlinkSync(outsideMemory, join(memories, 'linked.md'));
+  try {
+    symlinkSync(outsideMemory, join(memories, 'linked.md'));
+  } catch {
+    // Windows runners without symlink privilege: skip the symlink fixture.
+  }
 
   const dry = spawnSync('npx', ['tsx', PIPELINE, 'optimize', '--dry-run'], {
     cwd: ROOT,
     env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
     encoding: 'utf8',
+    shell: process.platform === 'win32',
   });
   assert.equal(dry.status, 0, dry.stderr);
   assert.match(dry.stdout, /Dry-run: no files were modified/);
@@ -97,6 +102,7 @@ try {
     cwd: ROOT,
     env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
     encoding: 'utf8',
+    shell: process.platform === 'win32',
   });
   assert.equal(apply.status, 0, apply.stderr);
   const output = join(dir, '.claude', 'memory-optimization', 'output');
@@ -110,6 +116,7 @@ try {
     cwd: ROOT,
     env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
     encoding: 'utf8',
+    shell: process.platform === 'win32',
   });
   assert.equal(secondApply.status, 0, secondApply.stderr);
   assert.equal(existsSync(join(output, 'report.md.bak')), true);
