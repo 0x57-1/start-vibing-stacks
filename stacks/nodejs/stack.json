@@ -36,7 +36,7 @@
     },
     {
       "id": "angular",
-      "name": "Angular 19–21 (Standalone + Signals + Tailwind 4)",
+      "name": "Angular 20–22 (Standalone + Signals + Tailwind 4)",
       "icon": "🅰️",
       "detectFiles": ["angular.json"],
       "skills": ["angular-standards", "angular-ui-patterns", "angular-testing", "tailwind-patterns", "axios-http-client"]
@@ -50,7 +50,7 @@
     },
     {
       "id": "sveltekit",
-      "name": "SvelteKit 2 (Svelte 5 Runes + Tailwind 4)",
+      "name": "SvelteKit 2.57+ / 3.1+ (Svelte 5 Runes + Tailwind 4)",
       "icon": "🔥",
       "detectFiles": ["svelte.config.js", "svelte.config.ts"],
       "skills": ["svelte-kit-standards", "tailwind-patterns", "axios-http-client"]
@@ -107,7 +107,7 @@
     },
     {
       "id": "angular",
-      "name": "Angular 19–21 / TailwindCSS 4+",
+      "name": "Angular 20–22 / TailwindCSS 4+",
       "icon": "🅰️",
       "skillsDir": "angular",
       "frameworks": ["angular", "express", "fastify", "hono", "vanilla"],
@@ -123,7 +123,7 @@
     },
     {
       "id": "svelte",
-      "name": "Svelte 5 / SvelteKit 2 + TailwindCSS 4+",
+      "name": "Svelte 5 / SvelteKit 2.57+ or 3.1+ + TailwindCSS 4+",
       "icon": "🔥",
       "skillsDir": "svelte",
       "frameworks": ["sveltekit", "astro", "express", "fastify", "hono", "vanilla"],

@@ -1,8 +1,8 @@
 ---
 name: vue-nuxt-standards
-version: 1.0.0
+version: 1.1.0
 description: >-
-  Modern Vue 3.5+ and Nuxt 4 / 3.16+ standards: <script setup lang="ts">,
+  Modern Vue 3.5+ and Nuxt 4.5.1+ / 3.21.10+ standards: <script setup lang="ts">,
   Composition API, defineModel/defineProps/defineEmits, Pinia, Nuxt 4
   useFetch/$fetch + Nitro server routes, Tailwind CSS 4 (@theme), NUXT_PUBLIC_*
   secret hygiene, v-html XSS guard, Vitest + Playwright verification on
@@ -17,9 +17,9 @@ composables, or Nuxt pages/Nitro routes.**
 ## Version & Security Floors
 
 - **Vue ≥ 3.5** (`<script setup lang="ts">`, reactive props destructure, `useTemplateRef`, `useId()`)
-- **Nuxt ≥ 3.16 / 4.x** (`app/` directory structure, typed routes, Nitro server routes)
+- **Nuxt ≥ 3.21.10 / 4.5.1** (2026 RCE/DoS/cache-disclosure floors)
 - **Tailwind CSS ≥ 4.3** (`@tailwindcss/vite` + `@theme` in CSS — no legacy `tailwind.config.js`)
-- **Vite ≥ 6.3.4 / 7.x** (dev-server `server.fs.deny` security floor)
+- **Vite ≥ 6.4.5 / 7.3.7 / 8.3.3** (CVE-2026-112942 combined floor)
 - **Axios ≥ 1.21.0** (if using Axios instead of `$fetch`/`ofetch`; follow `axios-http-client`)
 
 ## Component & Composable Rules

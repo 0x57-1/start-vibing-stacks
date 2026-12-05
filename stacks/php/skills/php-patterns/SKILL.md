@@ -1,6 +1,6 @@
 ---
 name: php-patterns
-version: 2.0.2
+version: 2.0.3
 description: "Modern PHP idioms for Laravel apps targeting PHP 8.3 and 8.4 (Nov 2024). Covers property hooks (replace boilerplate getters/setters), asymmetric visibility (public read / private write), lazy objects via Reflection, typed class constants (8.3), readonly classes, enums, match, named args, null-safe, first-class callable syntax, constructor promotion, Octane-safe DI patterns. Invoke for any new PHP class, refactor of an old one, or when reviewing OOP code."
 ---
 
@@ -8,7 +8,7 @@ description: "Modern PHP idioms for Laravel apps targeting PHP 8.3 and 8.4 (Nov 
 
 ## Version Requirements
 
-- **PHP ≥ 8.3** — minimum (security floors from Nov 19, 2026: **8.3.37 / 8.4.28 / 8.5.13 / 8.6.0**; PHP 8.2 EOL 2026-12-31). Laravel 13 requires PHP `^8.3`. New apps pin `laravel/framework` **≥ 13.43.0** (prefer **13.44.1+** for JSON DoS fix + PHP 8.6 support). An existing Laravel 12 app stays on 12 at **≥ 12.73.0** (prefer **12.74.0+**).
+- **PHP ≥ 8.3** — minimum (security floors from Nov 19, 2026: **8.3.37 / 8.4.28 / 8.5.13 / 8.6.0**; PHP 8.2 EOL 2026-12-31). Laravel 13 requires PHP `^8.3`. New apps pin `laravel/framework` **≥ 13.44.1**; an existing Laravel 12 app stays on 12 at **≥ 12.74.0** (Dec 2026 validation/JSON DoS floors).
 - **PHP 8.4 / 8.5 strongly recommended** for new projects — property hooks, asymmetric visibility, lazy objects. PHP 8.6 shipped Nov 19, 2026 (supported on Laravel 13.44+).
 - **Composer ≥ 2.8** — see `composer-workflow`.
 - `declare(strict_types=1);` in EVERY file. No exceptions.

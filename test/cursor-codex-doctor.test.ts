@@ -425,7 +425,7 @@ test('runDoctor flags broken Cursor MCP placeholders, remote type, missing -y, a
   }
 });
 
-test('runDoctor enforces Dec 2026 CVE floors across pyproject.toml, @fastify/jwt, react-router, and vite', () => {
+test('runDoctor enforces Dec 2026 frontend, Node, and Python CVE floors', () => {
   const dir = makeTempDir('doctor-cve-dec26');
   try {
     fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Test\n', 'utf-8');
@@ -435,27 +435,104 @@ test('runDoctor enforces Dec 2026 CVE floors across pyproject.toml, @fastify/jwt
       JSON.stringify({
         name: 'demo-dec26',
         dependencies: {
-          '@fastify/jwt': '10.2.0',
-          'react-router-dom': '7.13.0',
+          'react-router-dom': '7.18.4',
+          fastify: '5.12.1',
+          hono: '4.12.24',
+          '@hono/node-server': '1.19.9',
+          'drizzle-orm': '0.45.1',
+          '@angular/platform-server': '22.1.5',
+          '@angular/ssr': '21.0.3',
+          nuxt: '4.5.0',
+          '@sveltejs/kit': '3.1.0',
+          '@react-native-community/cli': '19.1.1',
         },
         devDependencies: {
-          vite: '6.3.0',
+          vite: '8.3.2',
         },
       }),
       'utf-8',
     );
     fs.writeFileSync(
       path.join(dir, 'pyproject.toml'),
-      '[project]\nname = "auto"\ndependencies = [\n  "pyjwt==2.13.0",\n  "starlette>=1.2.0",\n  "python-jose>=3.3.0",\n]\n',
+      '[project]\nname = "auto"\ndependencies = [\n  "pyjwt==2.13.0",\n  "starlette>=1.2.0",\n  "urllib3==2.7.0",\n  "aiohttp==3.14.3",\n  "python-jose>=3.3.0",\n]\n',
       'utf-8',
     );
 
     const report = runDoctor(dir);
     const cve = report.checks.find((c) => c.id === 'security.cve-watchlist');
     assert.ok(cve && cve.severity === 'fail', `Expected CVE fail, got ${JSON.stringify(cve)}`);
-    for (const needle of ['@fastify/jwt', 'react-router-dom', 'vite', 'pyjwt', 'starlette', 'python-jose']) {
+    for (const needle of [
+      'react-router-dom',
+      'vite',
+      'fastify',
+      'hono',
+      '@hono/node-server',
+      'drizzle-orm',
+      '@angular/platform-server',
+      '@angular/ssr',
+      'nuxt',
+      '@sveltejs/kit',
+      '@react-native-community/cli',
+      'pyjwt',
+      'starlette',
+      'urllib3',
+      'aiohttp',
+      'python-jose',
+    ]) {
       assert.ok(cve.message.includes(needle), `Expected ${needle} in ${cve.message}`);
     }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runDoctor accepts patched Dec 2026 dependency floors', () => {
+  const dir = makeTempDir('doctor-cve-patched');
+  try {
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        dependencies: {
+          'react-router': '8.5.1',
+          vite: '8.3.3',
+          fastify: '5.12.2',
+          hono: '4.12.25',
+          '@hono/node-server': '1.19.10',
+          'drizzle-orm': '0.45.2',
+          '@angular/core': '22.1.6',
+          '@angular/compiler': '22.1.6',
+          '@angular/platform-server': '22.1.6',
+          '@angular/ssr': '21.2.0',
+          nuxt: '4.5.1',
+          '@sveltejs/kit': '3.1.1',
+          '@react-native-community/cli': '19.1.2',
+        },
+      }),
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'composer.lock'),
+      JSON.stringify({
+        packages: [
+          { name: 'laravel/framework', version: 'v13.44.1' },
+          { name: 'symfony/html-sanitizer', version: 'v8.1.0' },
+          { name: 'symfony/http-client', version: 'v8.1.0' },
+          { name: 'symfony/http-foundation', version: 'v8.1.7' },
+          { name: 'guzzlehttp/guzzle', version: 'v8.0.1' },
+          { name: 'league/commonmark', version: 'v2.10.2' },
+        ],
+      }),
+      'utf-8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'pyproject.toml'),
+      '[project]\ndependencies = ["pyjwt==2.14.0", "cryptography==50.0.0", "urllib3==2.8.0", "aiohttp==3.14.4"]\n',
+      'utf-8',
+    );
+
+    const report = runDoctor(dir);
+    const cve = report.checks.find((check) => check.id === 'security.cve-watchlist');
+    assert.ok(cve && cve.severity === 'ok', `Expected CVE pass, got ${JSON.stringify(cve)}`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -490,8 +567,11 @@ test('runDoctor catches nested, alternate-lockfile, EOL, RSC, Remix, and Symfony
       JSON.stringify({
         packages: [{ name: 'symfony/html-sanitizer', version: 'v7.4.11' }],
         'packages-dev': [
-          { name: 'symfony/http-client', version: 'v7.4.12' },
+          { name: 'symfony/http-client', version: 'v7.3.5' },
+          { name: 'symfony/http-foundation', version: 'v7.4.18' },
           { name: 'laravel/framework', version: 'v11.9.0' },
+          { name: 'guzzlehttp/guzzle', version: 'v7.15.1' },
+          { name: 'league/commonmark', version: 'v2.10.1' },
         ],
       }),
       'utf-8',
@@ -523,10 +603,12 @@ test('runDoctor catches nested, alternate-lockfile, EOL, RSC, Remix, and Symfony
       '@remix-run/react',
       'symfony/html-sanitizer',
       'symfony/http-client',
+      'symfony/http-foundation',
       'laravel/framework',
+      'guzzlehttp/guzzle',
+      'league/commonmark',
       'django',
       'pyjwt',
-      'fastapi',
     ]) {
       assert.ok(cve.message.includes(needle), `Expected ${needle} in ${cve.message}`);
     }

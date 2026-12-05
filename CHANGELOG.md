@@ -3,6 +3,13 @@
 All notable changes are documented here. This project follows Semantic
 Versioning and publishes signed npm provenance from GitHub Actions.
 
+## 3.9.1 — 2026-12-05
+
+- Replace provisional Dec 2026 dependency claims with confirmed advisory floors.
+- Expand `svs doctor` coverage for current frontend, Node, PHP, Python, and React Native packages.
+- Strengthen the active recommendation gate so stale prose guidance is detected alongside manifests and install commands.
+- Refresh frontend, API-security, security-agent, policy, and CVE-watchlist guidance.
+
 ## 3.9.0 — 2026-12-05
 
 - Add a fail-closed npm package disclosure gate.

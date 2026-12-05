@@ -61,9 +61,9 @@
   ],
   "frontendOptions": [
     { "id": "react", "name": "React 19+ (SPA)", "icon": "⚛️", "skillsDir": "react", "frameworks": ["fastapi", "flask", "django"] },
-    { "id": "angular", "name": "Angular 19–21 (SPA)", "icon": "🅰️", "skillsDir": "angular", "frameworks": ["fastapi", "flask", "django"] },
+    { "id": "angular", "name": "Angular 20–22 (SPA)", "icon": "🅰️", "skillsDir": "angular", "frameworks": ["fastapi", "flask", "django"] },
     { "id": "vue", "name": "Vue 3.5+ / Nuxt 4 (SPA/SSR)", "icon": "💚", "skillsDir": "vue", "frameworks": ["fastapi", "flask", "django"], "skills": ["vue-nuxt-standards", "tailwind-patterns", "axios-http-client"] },
-    { "id": "svelte", "name": "Svelte 5 / SvelteKit 2 (SPA/SSR)", "icon": "🔥", "skillsDir": "svelte", "frameworks": ["fastapi", "flask", "django"], "skills": ["svelte-kit-standards", "tailwind-patterns", "axios-http-client"] },
+    { "id": "svelte", "name": "Svelte 5 / SvelteKit 2.57+ or 3.1+ (SPA/SSR)", "icon": "🔥", "skillsDir": "svelte", "frameworks": ["fastapi", "flask", "django"], "skills": ["svelte-kit-standards", "tailwind-patterns", "axios-http-client"] },
     { "id": "htmx", "name": "HTMX + Jinja2", "icon": "🔄", "frameworks": ["fastapi", "flask", "django"] },
     { "id": "none", "name": "API only / CLI only", "icon": "🔌", "default": true }
   ],

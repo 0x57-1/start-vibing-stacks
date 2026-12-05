@@ -22,7 +22,7 @@ Initial project setup with start-vibing-stacks (PHP — precompiled Vite React S
 | Server | Octane + RoadRunner |
 | Auth | Sanctum SPA (HttpOnly cookie + CSRF) |
 | API contract | JSON Resource + paginate (data + meta + links) |
-| Frontend | React ≥ 19.3.1 + Vite + TailwindCSS 4.3 + React Router ≥ 7.13.2 |
+| Frontend | React ≥ 19.3.1 + Vite ≥ 6.4.5 / 7.3.7 / 8.3.3 + TailwindCSS 4.3 + React Router ≥ 7.18.5 / 8.5.1 |
 | HTTP client | Axios ≥ 1.21.0 (`withCredentials`, boolean `withXSRFToken`, `allowAbsoluteUrls: false`, interceptors) |
 | Server cache | TanStack Query (recommended) |
 | Database | {{DATABASE}} |

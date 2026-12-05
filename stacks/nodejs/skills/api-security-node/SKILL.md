@@ -1,7 +1,7 @@
 ---
 name: api-security-node
-version: 2.2.0
-description: "Node.js (Express / Fastify / Next.js Route Handlers / Server Actions) overlay on _shared/security-baseline v2.6 + crypto-post-quantum (OWASP Top 10:2025 + Dec 2026 PQC). Production hardening: helmet/CSP headers, strict CORS allowlist, rate limiting, HttpOnly+Secure+SameSite cookies, JWT with single-algorithm pinning + iss/aud/jti via jose (and @fastify/jwt >= 10.2.5), CSRF double-submit with 256-bit randomBytes, Zod .strict(), magic-byte upload sniffing, Argon2id (64 MiB), Node 24.8+/26 native ML-KEM/ML-DSA/SLH-DSA & PQ TLS 1.3 (X25519MLKEM768), SSRF guard, and 2025-A03/A10 deltas."
+version: 2.3.0
+description: "Node.js (Express / Fastify / Next.js Route Handlers / Server Actions) overlay on _shared/security-baseline v2.7 + crypto-post-quantum (OWASP Top 10:2025 + Dec 2026 PQC). Production hardening: helmet/CSP headers, strict CORS allowlist, rate limiting, HttpOnly+Secure+SameSite cookies, JWT with single-algorithm pinning + iss/aud/jti, CSRF double-submit with 256-bit randomBytes, Zod .strict(), magic-byte upload sniffing, Argon2id (64 MiB), Node 24.8+/26 native ML-KEM/ML-DSA/SLH-DSA & PQ TLS 1.3 (X25519MLKEM768), SSRF guard, and 2025-A03/A10 deltas."
 ---
 
 # API Security — Node.js
@@ -171,7 +171,7 @@ const { payload } = await jwtVerify(token, SECRET, {
 
 Rules:
 - Access tokens: ≤ 15 min. Refresh tokens: rotate on use, store **keyed HMAC-SHA256 hash** in DB, revocable.
-- Pin **one** algorithm (never mix symmetric + asymmetric in `algorithms`). If using `@fastify/jwt`, require **`≥ 10.2.5`** (`GHSA-j4cx-787j-xjqg`, `GHSA-f5gh-84pj-v2pg`).
+- Pin **one** algorithm (never mix symmetric + asymmetric in `algorithms`). If using `@fastify/jwt`, use the current maintained release and verify it with the ecosystem audit; do not cite unconfirmed advisory IDs.
 - Always validate `iss`, `aud`, `exp`, and `jti` (revocation list).
 
 ---

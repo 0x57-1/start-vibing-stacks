@@ -1,7 +1,7 @@
 ---
 name: crypto-post-quantum
-version: 1.0.0
-description: "Modern & Post-Quantum Cryptography (PQC) baseline (Dec 2026) — NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA hash-based fallback), RFC 10024 TLS 1.3 PQ/T hybrid (X25519MLKEM768 / SecP384r1MLKEM1024), X-Wing hybrid KEM, 256-bit AEAD (AES-256-GCM / XChaCha20-Poly1305), Argon2id, crypto-agility envelopes, and defenses against AI-accelerated cryptanalysis and Harvest-Now-Decrypt-Later (HNDL). Polyglot (Node 24.7+/26, Python cryptography 48–51+, PHP 8.5/8.6 + OpenSSL 3.5 + libsodium 1.0.22, Apple CryptoKit macOS/iOS 26, Expo/RN). Invoke whenever implementing encryption, signing, KEM, TLS config, JWTs, password hashing, blind indexes, or key rotation."
+version: 1.1.0
+description: "Modern & Post-Quantum Cryptography (PQC) baseline (Dec 2026) — NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA hash-based fallback), RFC 10024 TLS 1.3 PQ/T hybrid (X25519MLKEM768 / SecP384r1MLKEM1024), X-Wing hybrid KEM, 256-bit AEAD (AES-256-GCM / XChaCha20-Poly1305), Argon2id, crypto-agility envelopes, and defenses against AI-accelerated cryptanalysis and Harvest-Now-Decrypt-Later (HNDL). Polyglot (Node 24.7+/26, Python cryptography 50–51+, PHP 8.5/8.6 + OpenSSL 3.5 + libsodium 1.0.22, Apple CryptoKit macOS/iOS 26, Expo/RN). Invoke whenever implementing encryption, signing, KEM, TLS config, JWTs, password hashing, blind indexes, or key rotation."
 ---
 
 # Modern & Post-Quantum Cryptography (Dec 2026)
@@ -91,9 +91,9 @@ const sig = crypto.sign(null, Buffer.from(payload), { key: sigKeys.privateKey, c
 const valid = crypto.verify(null, Buffer.from(payload), { key: sigKeys.publicKey, context: Buffer.from('app-token-v1') }, sig);
 ```
 
-### Python (`cryptography >= 51.0.0`, minimum `48.0.1`)
+### Python (`cryptography >= 51.0.0`, security minimum `50.0.0`)
 
-`pyca/cryptography` wheels ≥ 48 bundle OpenSSL 3.5+ with native **ML-KEM** and **ML-DSA** (≥ 50 adds X.509 ML-DSA verification).
+Use `pyca/cryptography` 51+ for OpenSSL 3.5+ wheels with native **ML-KEM**, **ML-DSA**, and X.509 ML-DSA verification.
 
 ```python
 import os
@@ -209,6 +209,6 @@ Modern AI-assisted auditors and attackers spot these bugs in seconds:
 ## See Also
 
 - `security-baseline` §A02 — OWASP Cryptographic Failures
-- `security-baseline/cve-watchlist.md` — 2026 crypto & JWT CVEs (`PyJWT`, `python-jose`, `cryptography`, `@fastify/jwt`, `expo-jwt`, OpenSSL 3.5)
+- `security-baseline/cve-watchlist.md` — 2026 crypto & JWT CVEs (`PyJWT`, `python-jose`, `cryptography`, `expo-jwt`, OpenSSL 3.5)
 - `secrets-management` — key storage, OIDC, rotation playbook
 - `api-security-node` / `api-security-python` / `api-security` (PHP) / `react-native-security` / `apple-security`

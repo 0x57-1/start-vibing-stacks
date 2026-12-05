@@ -1,7 +1,7 @@
 ---
 name: api-security-python
-version: 2.2.0
-description: "Python (FastAPI / Django / Flask) overlay on top of _shared/security-baseline v2.6 + crypto-post-quantum (OWASP Top 10:2025 + Dec 2026 PQC). Production-grade hardening: security headers, strict CORS allowlist, rate limiting, HttpOnly+Secure+SameSite cookies, JWT with single-algorithm pinning + jti via PyJWT >= 2.14.0 (CVE-2026-102268; python-jose forbidden due to CVE-2026-120459), CSRF, Pydantic V2 extra='forbid', magic-byte upload sniffing, Argon2id (64 MiB), pyca/cryptography >= 51.0.0 ML-KEM/ML-DSA & 256-bit AESGCM (never Fernet/AES-128 for PQ secrets), parameterized SQL/ORM, and 2025-A03/A10 deltas."
+version: 2.4.0
+description: "Python (FastAPI / Django / Flask) overlay on top of _shared/security-baseline v2.7 + crypto-post-quantum (OWASP Top 10:2025 + Dec 2026 PQC). Production-grade hardening: security headers, strict CORS allowlist, rate limiting, HttpOnly+Secure+SameSite cookies, JWT with single-algorithm pinning + jti via PyJWT >= 2.14.0 (CVE-2026-102268; python-jose forbidden due to CVE-2026-85394/120459), CSRF, Pydantic V2 extra='forbid', magic-byte upload sniffing, Argon2id (64 MiB), pyca/cryptography >= 51.0.0 ML-KEM/ML-DSA & 256-bit AESGCM (never Fernet/AES-128 for PQ secrets), parameterized SQL/ORM, and 2025-A03/A10 deltas."
 ---
 
 # API Security — Python (FastAPI / Django / Flask)
@@ -282,7 +282,7 @@ if ph.check_needs_rehash(hashed):    # transparent upgrade
 ```
 
 - **Argon2id (`≥ 64 MiB` target, `≥ 19 MiB` floor)** is the default. Avoid bare `hashlib`; in Django, configure `Argon2PasswordHasher` first in `PASSWORD_HASHERS`.
-- **Pin `cryptography >= 48.0.1`** (`GHSA-537c-gmf6-5ccf` vulnerable bundled OpenSSL in older wheels); prefer **`cryptography >= 51.0.0`** which ships OpenSSL 3.5+ wheels with native **`mlkem.MLKEM768PrivateKey` / `MLKEM1024PrivateKey`** (FIPS 203), **`mldsa.MLDSA65PrivateKey` / `MLDSA87PrivateKey`** (FIPS 204), and X.509 ML-DSA verification.
+- **Pin `cryptography >= 50.0.0`** for the confirmed 2026 security floor; prefer **`cryptography >= 51.0.0`** for OpenSSL 3.5+ wheels with native **`mlkem.MLKEM768PrivateKey` / `MLKEM1024PrivateKey`** (FIPS 203), **`mldsa.MLDSA65PrivateKey` / `MLDSA87PrivateKey`** (FIPS 204), and X.509 ML-DSA verification.
 - **256-bit AEAD only — NEVER use `cryptography.fernet.Fernet` for long-term/PQ-sensitive data** (`Fernet` uses **AES-128-CBC**, only ~64-bit Grover post-quantum margin!). Use `AESGCM(key_32_bytes)` with `aad` + unique nonce (or per-message `HKDF(SHA384)`) or `ChaCha20Poly1305` wrapped in a `{ v, alg, kid }` envelope.
 - Always compare tokens/MACs with `secrets.compare_digest()` and generate secrets with `secrets.token_bytes(32)` / `secrets.token_urlsafe(32)`. See `_shared/skills/crypto-post-quantum`.
 
@@ -359,7 +359,7 @@ Disable redirect-following or re-validate every hop — otherwise an attacker ca
 ```toml
 # pyproject.toml — pin everything; uv produces a deterministic lockfile
 [project]
-dependencies = ["fastapi>=0.163.2,<1", "pydantic>=2.6,<3"]
+dependencies = ["fastapi>=0.165.2,<1", "pydantic>=2.6,<3"]
 
 [tool.uv]
 dev-dependencies = ["pip-audit>=2.7", "ruff>=0.5"]

@@ -130,7 +130,13 @@ function scanRecommendationLine(
     ['package.json', 'composer.json', 'pyproject.toml', 'uv.lock', 'poetry.lock'].includes(
       basename,
     ) || /^requirements.*\.txt$/i.test(basename);
-  if (!command && !manifest) {
+  const recommendation =
+    !command &&
+    !manifest &&
+    /(?:>=|≥)/.test(trimmed) &&
+    !/\b(?:vulnerable|affected|insecure|wrong|forbidden|older)\b/i.test(trimmed) &&
+    !/\b(?:updated|synced|previous|history)\b.*\bfloors?\b/i.test(trimmed);
+  if (!command && !manifest && !recommendation) {
     return [];
   }
 
@@ -153,14 +159,36 @@ function scanRecommendationLine(
       `["']?${escaped}["']?\\s*(?:=|:)\\s*["']([~^]?[0-9][^\\s,;"']*)["']`,
       'i',
     );
-    const match =
-      npmPattern.exec(trimmed) ??
-      pythonPattern.exec(trimmed) ??
-      composerPattern.exec(trimmed) ??
-      manifestPattern.exec(trimmed);
-    if (!match?.[1]) continue;
-    const finding = checkRecommendation(rule.pkg, match[1], file, line);
-    if (finding) findings.push(finding);
+    if (command || manifest) {
+      const match =
+        npmPattern.exec(trimmed) ??
+        pythonPattern.exec(trimmed) ??
+        composerPattern.exec(trimmed) ??
+        manifestPattern.exec(trimmed);
+      if (match?.[1]) {
+        const finding = checkRecommendation(rule.pkg, match[1], file, line);
+        if (finding) findings.push(finding);
+      }
+    }
+
+    if (recommendation) {
+      const markerPattern = new RegExp(
+        `${escaped}(?:[\\s\`*_()]|&gt;){0,24}(?:>=|≥)\\s*[\\\`*_]*`,
+        'i',
+      );
+      const marker = markerPattern.exec(trimmed);
+      if (!marker) continue;
+      const remainder = trimmed.slice(marker.index + marker[0].length);
+      const segment =
+        remainder.split(
+          /\s+(?:—|–|\+)|[,;|]|\s+(?:and|with|or)\s+(?=@?[a-z][\w@/.-]*\s*(?:>=|≥|@))/i,
+          1,
+        )[0] ?? '';
+      for (const version of segment.match(/[0-9]+(?:\.[0-9]+){1,2}/g) ?? []) {
+        const finding = checkRecommendation(rule.pkg, version, file, line);
+        if (finding) findings.push(finding);
+      }
+    }
   }
   return findings;
 }

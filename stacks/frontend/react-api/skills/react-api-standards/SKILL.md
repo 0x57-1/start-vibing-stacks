@@ -1,6 +1,6 @@
 ---
 name: react-api-standards
-version: 2.3.0
+version: 2.4.0
 description: "Precompiled Vite React SPA + async Axios client standards for Laravel JSON APIs (panels & dynamic frontends, with token or Sanctum cookie auth and strict API security — no Inertia SSR server). Also applies to async data fetches inside client-side Inertia pages."
 ---
 
@@ -12,12 +12,12 @@ that uses a Laravel JSON API as backend (NOT Inertia.js).**
 ## Version Requirements
 
 - **React ≥ 19.3.1** — MANDATORY (`useActionState`, `useOptimistic`, `useFormStatus`, `use()`, `ViewTransition`, `browser()`)
-- **Vite ≥ 6** with `@vitejs/plugin-react`
+- **Vite ≥ 6.4.5 / 7.3.7 / 8.3.3** with `@vitejs/plugin-react`
 - **Tailwind CSS ≥ 4.3** (CSS-first `@theme`, Oxide, scrollbar / `@container-size`)
 - **Axios ≥ 1.21.0** — boolean `withXSRFToken`, `allowAbsoluteUrls: false` (see `axios-laravel-api`)
 - **TanStack Query ≥ 5** — `isPending` vs `isFetching`; thread `signal` through `queryFn` → `api.get(url, { signal })`
 - **Zod ≥ 4** — top-level `z.email()`/`z.url()` for tree-shaking
-- **react-router-dom ≥ 7.13.2** — Framework-mode / RSC XSS floors (CVE-2026-21884, CVE-2026-33245)
+- **react-router-dom ≥ 7.18.5 / 8.5.1** — Dec 2026 DoS, prototype-pollution, and ReDoS floors
 
 ## Folder Structure
 

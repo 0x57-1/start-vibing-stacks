@@ -1,6 +1,6 @@
 ---
 name: nextjs-app-router
-version: 1.5.0
+version: 1.6.0
 description: "Next.js App Router on React 19.3 + Tailwind CSS 4.3. Server Components by default, Flight CVE floors, server `fetch` vs client axios, `@tailwindcss/webpack`, parallel routes, Server Actions. Invoke when writing Next.js pages, layouts, or server components."
 ---
 
@@ -10,10 +10,10 @@ description: "Next.js App Router on React 19.3 + Tailwind CSS 4.3. Server Compon
 
 ## Version floors (Dec 2026)
 
-- **React / Flight:** `react` / `react-dom` / `react-server-dom-*` **≥ 19.3.1** (or **19.0.9 / 19.1.10 / 19.2.9**). Oct 14, 2026 `CVE-2026-126187` (CRIT RCE) + `GHSA-h3gv-c5rc-p453` (HIGH DoS) hit `19.3.0` as well.
-- **Next.js:** 15.x ≥ **15.5.29**, 16.x ≥ **16.4.5** (current stable **16.5.0** — patches Nov 2026 `'use cache'` leaks `CVE-2026-119351` / `GHSA-rhh4-g77r-r9qj` / `GHSA-mfr8-8qww-v76h` + Oct 14 RSC advisories).
+- **React / Flight:** `react` / `react-dom` / `react-server-dom-*` **≥ 19.3.1** (or **19.0.9 / 19.1.10 / 19.2.9**) for `CVE-2026-126187` / `GHSA-xqc2-xf4c-x3h3`.
+- **Next.js:** 15.x ≥ **15.5.29**, 16.x ≥ **16.4.5** (current stable **16.5.0**; confirmed cache/image advisories `GHSA-673q-mjm6-r5xr` / `GHSA-2464-fhr4-w9xw`).
 - **Tailwind:** ≥ **4.3** (no advisory) via `@tailwindcss/webpack` or the Next compiler — do not add a standalone `tailwindcss` CLI to `scripts.build`.
-- **Client first-party HTTP:** axios **≥ 1.21.0** (`allowAbsoluteUrls: false` — patches Nov 28, 2026 credential/prototype/DoS wave). Server Components keep native `fetch` (cache / `revalidate`).
+- **Client first-party HTTP:** axios **≥ 1.21.0** (`allowAbsoluteUrls: false`; confirmed combined security floor is 1.20.0). Server Components keep native `fetch` (cache / `revalidate`).
 
 ## File Conventions
 

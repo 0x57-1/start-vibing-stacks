@@ -1,6 +1,6 @@
 ---
 name: axios-http-client
-version: 1.0.0
+version: 1.1.0
 description: >-
   Hardened Axios >= 1.21.0 HTTP client for TypeScript/JavaScript web apps
   (React, Next.js, Vite, Angular) and Node.js services: single-flight token
@@ -22,7 +22,7 @@ interceptor, upload client, or server-to-server HTTP wrapper in TS/JS.**
 
 | Setting | Requirement | Why |
 |---|---|---|
-| Package floor | `axios >= 1.21.0` | Patches XSRF truthy leak (`CVE-2026-42042`), SSRF `baseURL` bypass (`CVE-2025-27152`), `data:` DoS, `NO_PROXY` / redirect header leaks |
+| Package floor | `axios >= 1.21.0` | Exceeds the confirmed 1.20.0 security floor for XSRF, SSRF, `data:` DoS, `NO_PROXY`, and redirect-header fixes |
 | `allowAbsoluteUrls` | `false` | Caller-controlled URLs must never override `baseURL` and send cookies/auth off-origin |
 | `withXSRFToken` | literal boolean `true` (when cookie+CSRF) | Never `1`, `"true"`, or truthy expressions |
 | `timeout` | explicit (e.g. `15_000`) | Prevent hung sockets and memory leaks |

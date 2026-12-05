@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-05 · main · v3.9.1
+Corrected the Dec-2026 security catalog from authoritative advisory research: expanded `svs doctor` and the active recommendation gate across current frontend, Node, PHP, Python, and React Native packages; removed unverified advisory claims; and refreshed policy, security-agent, API-security, frontend, and CVE-watchlist guidance.
+
 ### 2026-12-05 · main · v3.9.0
 Added fail-closed npm disclosure and active recommendation gates, completed the deterministic offline Memory Optimization Pipeline, added PHP/Python Vue+Svelte parity, and made `svs doctor` source-aware with nested/multi-lockfile Dec-2026 CVE checks. Raised new-project floors to Python 3.15.2, PHP 8.3.37, Expo 58/RN 0.88.1/React 19.3.1; hardened installers, security agents, release actions, package scans, and adversarial memory/directive evaluation.
 
@@ -43,13 +46,6 @@ Cursor `.cursor/mcp.json` schema (`${env:VAR}`, `${workspaceFolder}`, remote URL
 (`svs-bridge.mjs` v2, `apply_patch` parsing, `handoffs.jsonl` surfacing, `skill-sync`
 schema + `.agents/skills/`), added `svs doctor` CLI & `/spec` flow, and upgraded CI to
 Node 24 + npm provenance.
-
-### 2026-12-04 · main · v3.3.0
-Added post-quantum cryptography (`crypto-post-quantum` v1.0.0) and `apple-security`
-(v1.0.0) skills, updated 2026 crypto/JWT CVEs (`PyJWT`, `python-jose`, `cryptography`,
-`@fastify/jwt`, `expo-jwt`, OpenSSL 3.5.10+), hardened all 5 stacks' crypto rules
-(keyed blind indexes, 256-bit AEAD, Argon2id 64 MiB, PQ TLS 1.3 `X25519MLKEM768`,
-ML-KEM/ML-DSA/SLH-DSA), and added on-demand crypto routing in `prompt-router.ts`.
 
 ---
 

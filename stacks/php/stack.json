@@ -65,7 +65,7 @@
     },
     {
       "id": "angular",
-      "name": "Angular 19–21 + TailwindCSS 4 (Sanctum / Token SPA API)",
+      "name": "Angular 20–22 + TailwindCSS 4 (Sanctum / Token SPA API)",
       "icon": "🅰️",
       "skillsDir": "angular",
       "frameworks": ["laravel", "laravel-octane"]
@@ -80,7 +80,7 @@
     },
     {
       "id": "svelte",
-      "name": "Svelte 5 / SvelteKit 2 + TailwindCSS 4 (Sanctum / Token SPA API)",
+      "name": "Svelte 5 / SvelteKit 2.57+ or 3.1+ + TailwindCSS 4 (Sanctum / Token SPA API)",
       "icon": "🔥",
       "skillsDir": "svelte",
       "frameworks": ["laravel", "laravel-octane"],

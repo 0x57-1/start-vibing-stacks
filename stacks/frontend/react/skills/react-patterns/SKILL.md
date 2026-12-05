@@ -419,11 +419,11 @@ class ErrorBoundary extends Component<
 | `<ViewTransition>` around a urgent `setState` | Wrap the update in `startTransition` |
 | Raw string in `dangerouslySetInnerHTML` | Sanitizer → `TrustedHTML` (19.3) or don't render HTML |
 | `fetch()` / raw `axios` in a Client Component for first-party APIs | Shared `api` instance (`axios-laravel-api` / this contract) |
-| Pin `react@19.3.0` or older Flight patch | Combined Flight floor (`19.0.9 / 19.1.10 / 19.2.9` or `≥ 19.3.1`) — watchlist |
+| Pin an older React 19.3 Flight patch | Combined Flight floor (`19.0.9 / 19.1.10 / 19.2.9` or `≥ 19.3.1`) — watchlist |
 
 ## See Also
 
-- `react-standards` v2.2 — LABELS / STYLES; React ≥ 19.3, Tailwind ≥ 4.3
+- `react-standards` v2.2 — LABELS / STYLES; React ≥ 19.3.1, Tailwind ≥ 4.3
 - `react-ui-patterns` v2.1 — loading/error/empty + TanStack Query v5 + Activity
 - `tailwind-patterns` v2.1 — Tailwind 4.3 (`scrollbar-*`, `@container-size`)
 - `shadcn-ui` v2.1 — primitives without `forwardRef`, `data-slot` styling

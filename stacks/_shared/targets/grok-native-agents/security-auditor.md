@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 1.9.0
+version: 2.0.0
 description: >
   AFTER tester / BEFORE commit when auth, sessions, tokens, crypto, APIs,
   queries, uploads, webhooks, AI tool calls, SecureStore, or public env changed.
@@ -113,7 +113,7 @@ Cite `CVE-YYYY-#####` + package + version. Do not invent CVE ids.
 Do **not** start by reading a skill. Probe first:
 
 ```bash
-rg -l 'react-server-dom|"next"|"vite"|"axios"|react-router|@remix-run/react|@angular/core|"vue"|"nuxt"|@sveltejs/kit|@fastify/jwt|"hono"|"expo"|expo-jwt|react-native|laravel/framework|laravel/passport|livewire/livewire|html-sanitizer|http-client|@tanstack|fastapi|starlette|django|pyjwt|python-jose|cryptography' \
+rg -l 'react-server-dom|"next"|"vite"|"axios"|react-router|@remix-run/react|@angular/(core|compiler|platform-server|ssr)|"vue"|"nuxt"|@sveltejs/kit|"fastify"|"hono"|@hono/node-server|drizzle-orm|"expo"|expo-jwt|@react-native-community/cli|laravel/framework|laravel/passport|livewire/livewire|html-sanitizer|http-client|http-foundation|guzzle|commonmark|@tanstack|starlette|django|pyjwt|python-jose|cryptography|urllib3|aiohttp' \
   package-lock.json pnpm-lock.yaml yarn.lock composer.lock package.json composer.json pyproject.toml uv.lock poetry.lock requirements.txt 2>/dev/null || true
 ```
 
@@ -128,7 +128,7 @@ Worm persist / rotate → `secrets-management` rotation section only.
 
 **PHP** — Octane static/per-request leak; `$_GET`/`$_POST`/`$_SESSION`; `env()` outside `config/`; `$guarded = []`; `{!! !!}` on request input; Sanctum `createToken(..., ['*'])` or `'expiration' => null`; FormRequest `authorize() { return true; }` with no Policy.
 
-**Node** — `jwt.verify` without `algorithms` (`@fastify/jwt >= 10.2.5`); Drizzle `sql.raw` / Prisma `$queryRawUnsafe` SQLi; Zod without `.strict()`; Axios without `allowAbsoluteUrls: false` / server `maxRedirects: 0`; Server Action / Hono write before `auth()`; CSRF missing on cookie POST; `express.json({ limit: '50mb' })` global.
+**Node** — `jwt.verify` without one explicit algorithm; Drizzle `sql.raw` / Prisma `$queryRawUnsafe` SQLi; Zod without `.strict()`; Axios without `allowAbsoluteUrls: false` / server `maxRedirects: 0`; Server Action / Hono write before `auth()`; CSRF missing on cookie POST; `express.json({ limit: '50mb' })` global.
 
 **Python** — `jwt.decode` without `algorithms` (`PyJWT >= 2.14.0`, `python-jose` banned); Pydantic without `extra="forbid"`; `yaml.load` without `SafeLoader` / `pickle.loads` / `verify=False` / `subprocess(..., shell=True)`; SQLAlchemy `text(f"...")`; Django CSRF middleware removed; route without `Depends(current_user)`; run `check-python-security.mjs`.
 

@@ -1,15 +1,15 @@
 ---
 name: svelte-kit-standards
-version: 1.0.0
+version: 1.1.0
 description: >-
   Modern Svelte 5 (Runes: $state, $derived, $effect, $props, $bindable) and
-  SvelteKit 2 standards: +page.server.ts load & Form Actions, $env/static/private
+  SvelteKit 2.57.1+ / 3.1.1+ standards: +page.server.ts load & Form Actions, $env/static/private
   vs PUBLIC_* secret hygiene, CSRF origin checks, {@html} XSS guard, Tailwind
   CSS 4 (@theme), Vitest + Playwright verification on http://127.0.0.1:5173.
   Invoke when building or reviewing Svelte or SvelteKit UI.
 ---
 
-# Svelte 5 & SvelteKit 2 Standards (2026)
+# Svelte 5 & SvelteKit Standards (2026)
 
 **ALWAYS invoke when creating or refactoring Svelte 5 components, runes stores,
 SvelteKit load functions, or Form Actions.**
@@ -17,9 +17,9 @@ SvelteKit load functions, or Form Actions.**
 ## Version & Security Floors
 
 - **Svelte ≥ 5.x** (Runes by default — no legacy `export let` or `$:` reactive statements on new files)
-- **SvelteKit ≥ 2.x** (typed `+page.server.ts`, Form Actions, built-in CSRF `checkOrigin: true`)
+- **SvelteKit ≥ 2.57.1 / 3.1.1** (server-only guard, body-limit, and Form Data DoS floors)
 - **Tailwind CSS ≥ 4.3** (`@tailwindcss/vite` + `@theme` — no legacy `tailwind.config.js`)
-- **Vite ≥ 6.3.4 / 7.x** (dev-server `server.fs.deny` security floor)
+- **Vite ≥ 6.4.5 / 7.3.7 / 8.3.3** (CVE-2026-112942 combined floor)
 - **Axios ≥ 1.21.0** (if using Axios in client/server code; follow `axios-http-client`)
 
 ## Svelte 5 Runes Component Pattern

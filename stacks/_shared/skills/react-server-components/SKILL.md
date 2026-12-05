@@ -1,6 +1,6 @@
 ---
 name: react-server-components
-version: 1.2.0
+version: 1.3.0
 description: "React 19.3 Server Components (RSC) production patterns for 2026: Server Components as default, 'use client' only on interactive leaves, streaming with Suspense, parallel data fetching with Promise.all, serialization rules, layered caching, Server Actions, use(browser()), Fragment in Flight. Flight CVE floor (do not stop at the first React2Shell patch). Use with Next.js 16+ App Router."
 ---
 
@@ -10,7 +10,7 @@ description: "React 19.3 Server Components (RSC) production patterns for 2026: S
 
 > 2026 reality: Server Components are the default. 40%+ bundle size reduction is common when done correctly. The mental model is: **Server Components fetch and render on the server. Client Components add interactivity. Keep the boundary small and explicit.**
 >
-> **Flight floor:** new apps pin `react` / `react-dom` / `react-server-dom-*` to **≥ 19.3.1** (Oct 14, 2026 `CVE-2026-126187` RCE + `GHSA-h3gv-c5rc-p453` DoS hit `19.3.0` as well). Older lines: **19.0.9 / 19.1.10 / 19.2.9**. Read `security-baseline/cve-watchlist.md` on lockfile hit. Do not invent exploit steps.
+> **Flight floor:** new apps pin `react` / `react-dom` / `react-server-dom-*` to **≥ 19.3.1** (`CVE-2026-126187` / `GHSA-xqc2-xf4c-x3h3`). Older lines: **19.0.9 / 19.1.10 / 19.2.9**. Read `security-baseline/cve-watchlist.md` on lockfile hit. Do not invent exploit steps.
 
 ---
 
@@ -161,7 +161,7 @@ export function NewPostForm() {
 ## 6. Caching Layers (Next.js 16+)
 
 1. **React `cache()`** — per-request memoization
-2. **`'use cache'` directive (`cacheLife` / `cacheTag`)** — Next.js 16 shared caching (replaces deprecated `unstable_cache`). **Never** call a `'use cache'` function through `unstable_cache()` (`GHSA-mfr8-8qww-v76h`), and pin `next ≥ 16.4.5` (`16.5.0+`) for Nov 2026 Cache Components fixes.
+2. **`'use cache'` directive (`cacheLife` / `cacheTag`)** — Next.js 16 shared caching (replaces deprecated `unstable_cache`). **Never** call a `'use cache'` function through `unstable_cache()`, and pin `next ≥ 16.4.5` (`16.5.0+`) for the confirmed cache fixes in the watchlist.
 3. **`proxy.ts`** — Next.js 16 request boundary (replaces deprecated `middleware.ts`, runs on Node.js runtime).
 4. **Dynamic functions** (`cookies()`, `headers()`) — opt out of static rendering.
 

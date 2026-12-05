@@ -1,6 +1,6 @@
 ---
 name: security-baseline
-version: 2.6.0
+version: 2.7.0
 description: "Universal OWASP Top 10 baseline with stack-aware examples. Covers BOTH OWASP 2021 (numbering kept stable for security-auditor §A01–§A10 cross-references) AND OWASP 2025 deltas (Software Supply Chain Failures new at A03, Mishandling Exceptional Conditions new at A10, SSRF demoted into Broken Access Control). A07 includes phishing-resistant Passkeys/WebAuthn (FIDO2). Named CVEs live in companion cve-watchlist.md (Read on lockfile hit only — do not inline in agents). Invoke before designing or reviewing any feature that touches user data, auth, persistence, supply chain, or external IO."
 ---
 
@@ -335,7 +335,7 @@ No exceptions for "trusted" sources. Internal services drift, queues replay malf
 ## See Also
 
 - `cve-watchlist.md` (this folder) — named 2025–2026 CVEs (React2Shell, Next PPR,
-  Passport, Symfony, Shai-Hulud, PyJWT, python-jose, `@fastify/jwt`, `expo-jwt`, `cryptography`). Agents Read **only** on lockfile / worm hit.
+  Passport, Symfony, Shai-Hulud, PyJWT, python-jose, `expo-jwt`, `cryptography`). Agents Read **only** on lockfile / worm hit.
 - `crypto-post-quantum` — NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA), RFC 10024 PQ/T hybrid TLS 1.3, 256-bit AEAD, crypto-agility envelopes
 - `secrets-management` — env hygiene, gitleaks, OIDC federation
 - `observability` — log redaction, PII handling

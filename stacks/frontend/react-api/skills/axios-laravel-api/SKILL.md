@@ -1,6 +1,6 @@
 ---
 name: axios-laravel-api
-version: 2.3.0
+version: 2.4.0
 description: "Axios >=1.21.0 HTTP client for Laravel JSON APIs (precompiled Vite React/Angular SPA with token or Sanctum cookie auth, plus async fetches inside client-side Inertia pages — no Inertia SSR server). Boolean `withCredentials` + `withXSRFToken`, `allowAbsoluteUrls: false`, single-flight CSRF priming, `ERR_CANCELED` guard, bounded 419 retry, safe 401 redirect, idempotent retry, and typed interceptors."
 ---
 
@@ -64,7 +64,7 @@ const PUBLIC_AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-pa
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL || '/',
     withCredentials: true,        // MUST be boolean — session cookies
-    withXSRFToken: true,          // MUST be boolean true (CVE-2026-42042)
+    withXSRFToken: true,          // MUST be literal boolean true
     allowAbsoluteUrls: false,     // block absolute-URL override (CVE-2025-27152)
     timeout: 15_000,
     maxContentLength: 10_000_000,
@@ -179,7 +179,7 @@ export default api;
 - Pin **axios ≥ 1.21.0** (XSRF boolean check, absolute-URL / `data:` / size / NO_PROXY / redirect headers).
 - `withCredentials: true` is MANDATORY — without it, session cookie is dropped.
 - `withXSRFToken: true` is MANDATORY and **must be the boolean `true`** — never
-  `1`, `"true"`, or a polluted prototype value (CVE-2026-42042 leaks the token
+  `1`, `"true"`, or a polluted prototype value (truthy coercion can leak the token
   cross-origin when the flag is merely truthy).
 - `allowAbsoluteUrls: false` is MANDATORY — a caller-controlled absolute URL
   must not override `baseURL` and walk cookies/headers off-origin
@@ -512,7 +512,7 @@ VITE_API_URL=/                # same-origin → leave as "/"
 | Storing tokens in `VITE_*` env vars | They're embedded in the bundle — public |
 | Blocking page render on first fetch | Defeats the purpose of skeleton-first SPA |
 | `axios.defaults.baseURL = absolute-prod-url` in dev | Use `import.meta.env.VITE_API_URL` |
-| `withXSRFToken: 1` / `"true"` / omitted after proto pollution | Literal boolean `true` (CVE-2026-42042) |
+| `withXSRFToken: 1` / `"true"` / omitted after proto pollution | Literal boolean `true` |
 | `api.get('https://…')` or user-controlled absolute URL | Relative path + `allowAbsoluteUrls: false` |
 | 419 retry without a per-config flag | Set `error.config._csrfRetry` — one hop |
 | axios `< 1.21.0` | Pin ≥ 1.21.0 (XSRF, SSRF, `data:`, size, NO_PROXY) |

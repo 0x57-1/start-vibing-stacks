@@ -1,8 +1,8 @@
 ---
 name: angular-standards
-version: 1.0.0
+version: 1.1.0
 description: >-
-  Modern Angular 19-21 architecture and coding standards: standalone components
+  Modern Angular 20-22 architecture and coding standards: standalone components
   by default, Signals (signal/computed/linkedSignal/input/output/model/resource),
   zoneless change detection with OnPush, built-in control flow (@if/@for/@switch/@defer),
   inject() DI, Typed Reactive Forms, and functional HttpClient interceptors with
@@ -10,14 +10,14 @@ description: >-
   services, stores, forms, or HTTP clients.
 ---
 
-# Modern Angular Standards (Angular 19–21, 2026)
+# Modern Angular Standards (Angular 20–22, 2026)
 
 **ALWAYS invoke when writing or refactoring Angular components, services,
 stores, routes, or forms.**
 
 ## Version & Compiler Floors
 
-- **Angular ≥ 19.2** (prefer **20 / 21** for new apps)
+- **Angular SSR ≥ 20.3.31 / 21.2.23 / 22.1.6**; align `core`, `compiler`, `platform-server`, and `@angular/ssr` on one patched release line
 - **TypeScript strict mode** + `"strictTemplates": true` + `"strictInjectionParameters": true`
 - **Standalone components, directives, and pipes only** (no new `NgModule`s; `standalone: true` is implicit in Angular 19+)
 - **`ChangeDetectionStrategy.OnPush`** on every component — ready for **Zoneless** (`provideZonelessChangeDetection()` / `provideExperimentalZonelessChangeDetection()`)
