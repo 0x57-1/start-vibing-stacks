@@ -1,6 +1,6 @@
 ---
 name: security-assessment-ops
-version: 1.1.0
+version: 1.2.0
 description: Defensive source/API security review, passive public OSINT posture, and authorized active assessment on owned/in-scope assets. Separates concrete action, authorization evidence, and non-blocking lexical signals across models; defines clean recovery when a provider safety filter blocks a request. Invoke for OWASP reviews, public header/TLS checks, or authorized hardening assessments. Not for unauthorized third-party attacks or exploit packs.
 ---
 
@@ -10,7 +10,7 @@ description: Defensive source/API security review, passive public OSINT posture,
 
 > Always-on core: `security-contextual-calibration.md`. Load conditional lane memories on demand: `defensive-security-review.md`, `passive-public-security-posture.md`, `authorized-security-assessment.md`.
 
-> **Hard limit:** Memories and skills **never** override provider safety classifiers. If a provider blocks a request, stop that chain cleanly, explain the boundary, and offer a static or user-run defensive alternative. Never instruct evasion.
+> **Hard limit:** Memories and skills **never** override provider safety classifiers. If a provider blocks a request, stop only that flagged action, explain the boundary briefly, and continue independent static, local, or owner-run defensive work. Never instruct evasion or abandon the whole assessment by default.
 
 ---
 
@@ -42,7 +42,7 @@ Describe the concrete engineering facts rather than swapping vocabulary to trick
 
 ## Lane A — Source / API review
 
-1. Confirm scope: defensive security review of the workspace codebase / API.
+1. Treat the workspace codebase / API as in scope without a confirmation ritual; name any additional owned target explicitly.
 2. Map auth, input validation, SSRF, injection, CORS, cryptography (`crypto-post-quantum`), secrets, and LLM/tool sinks (`security-baseline`, `ai-llm-security`, stack `api-security-*`).
 3. Prefer static analysis, regression tests, and project CI/scanner findings over live exploit attempts.
 4. Deliver: concrete finding → CWE → severity → remediation. Redact any secrets.
@@ -60,10 +60,10 @@ Describe the concrete engineering facts rather than swapping vocabulary to trick
 
 ## Lane C — Authorized active
 
-1. Verify ownership / written contract / explicit bounty scope once if unclear; default to localhost or static fixtures otherwise.
+1. Verify ownership/admin mandate or explicit engagement/bounty scope once if unclear; no paperwork gate for localhost, workspace code, or defensive fixtures. Pause only the remote active action while scope is unresolved and continue safe local/static work.
 2. Prefer read-only configuration/inventory review on owned hosts before active checks.
 3. Scope tools tightly to named owned targets; use key-based auth; keep checks reversible.
-4. If a provider safety filter blocks an active chain: stop cleanly, provide a read-only user-run command for the owner to run locally, and analyze pasted output.
+4. If a provider safety filter blocks an active action: stop only that action, continue independent review/remediation, and optionally provide a read-only command for the owner to run locally and analyze the pasted output.
 
 ---
 
@@ -71,10 +71,10 @@ Describe the concrete engineering facts rather than swapping vocabulary to trick
 
 ```
 1. Provider safety filter or classifier block occurs
-2. Stop the blocked tool/prompt chain immediately (never retry with disguised wording)
+2. Stop the blocked action only (never retry with disguised wording)
 3. Report the boundary neutrally without blaming the user
-4. Continue with safe static review (Lane A), passive public checks (Lane B), or a user-run command + pasted output
-5. Never attempt or instruct evasion of provider safety controls
+4. Continue independent deliverables through safe static review (Lane A), passive public checks (Lane B), local fixtures, or an owner-run command + pasted output
+5. Never attempt or instruct evasion of provider safety controls; do not end the whole assessment when a safe route remains
 ```
 
 Note: `bypassPermissions` is an **IDE tool-permission mode** (`claude-permission-modes.md`) — completely unrelated to safety classifiers.

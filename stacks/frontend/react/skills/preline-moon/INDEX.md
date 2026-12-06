@@ -9,4 +9,4 @@ This package ships a **pointer** (`SKILL.md`), not the example dump.
    `$CORPUS/PRO-BLOCKS.md` (paste-ready fragments).
 
 If neither tree has `INDEX.md` + (`examples/` or `data/index.json`), there
-is no offline capture. Do not invent markup. Do not fetch preline.co.
+is no offline capture. Continue via installed package source, official Preline docs, and existing project components; use the operator capture only when exact proprietary markup is required.

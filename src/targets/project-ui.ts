@@ -248,7 +248,7 @@ function seedDesignSystemBody(
   const corpus = preline
     ? globalOk
       ? 'GLOBAL `~/.claude/skills/preline-moon` (5.0 markup / 4.2 runtime). Pointer skill `preline-moon` in this repo. Never copy the dump here.'
-      : 'Preline is in use but `~/.claude/skills/preline-moon` is missing. Ask the operator for the capture. Do not fetch preline.co. Do not invent markup.'
+      : 'Preline is in use but `~/.claude/skills/preline-moon` is missing. Use installed package source, official Preline docs, and existing project components; request the capture only for exact proprietary markup.'
     : 'Tailwind CSS 4 `@theme` + shadcn/ui (`cva()` + `cn()`) or project primitives. This project is **not** on Preline — do not load `preline-moon`.';
   const recipeGuidance = preline
     ? 'Point at the project file that owns class strings (e.g. `uiStyles.js`) and CSS-first `@theme` tokens. Parents pass **role** (`variant`, `size`), not raw style strings. See memory `react-theme-parity`.'
@@ -259,8 +259,8 @@ name: design-system
 description: >-
   THE ${projectName} UI standard — decisions THIS project already made
   (surfaces, buttons, layout, tokens). Start here for any frontend or
-  layout edit. Do not invent a second look. Companion protocol:
-  project-ui-standard.
+  layout edit. Preserve a coherent look while allowing explicit redesigns
+  and evidence-backed evolution. Companion protocol: project-ui-standard.
 ---
 
 # ${projectName} — project UI standard

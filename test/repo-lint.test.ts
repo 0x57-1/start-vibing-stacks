@@ -161,6 +161,25 @@ test('v3.10.0 contextual calibration memory ships cleanly with zero dangling sec
   }
 });
 
+test('v3.10.1 exploration rules keep stacks, caches, and missing tools from becoming blockers', () => {
+  const planning = readFileSync(join(ROOT, 'stacks/_shared/memories/autonomous-planning.md'), 'utf8');
+  assert.ok(planning.includes('Stack-aware, not stack-locked'));
+  assert.ok(planning.includes('local proofs of concept'));
+  assert.ok(planning.includes('File count alone is not a trigger'));
+
+  const resilience = readFileSync(join(ROOT, 'stacks/_shared/skills/tool-resilience/SKILL.md'), 'utf8');
+  assert.ok(resilience.includes('Max 2 retries per approach, not per task'));
+  assert.ok(!resilience.includes('then stop and report'));
+
+  const knowledge = readFileSync(join(ROOT, 'stacks/_shared/skills/codebase-knowledge/SKILL.md'), 'utf8');
+  assert.ok(knowledge.includes('continue; schedule documenter/domain-updater'));
+  assert.ok(!knowledge.includes('pause and fix instead of working'));
+
+  const research = readFileSync(join(ROOT, 'stacks/_shared/agents/research-web.md'), 'utf8');
+  assert.ok(research.includes('No single provider is mandatory'));
+  assert.ok(!research.includes('`use_proxy: true` ALWAYS'));
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

@@ -1,4 +1,4 @@
-// @sv-version: 1.1.0
+// @sv-version: 1.2.0
 /**
  * Project brain helpers — durable in-flight state (committed markdown).
  * Fail-open everywhere: never throw into hooks.
@@ -177,7 +177,7 @@ export function buildResumeBrief(
   if (compactSummary) {
     lines.push(`  last compact note: ${compactSummary.replace(/\s+/g, ' ').slice(0, 260)}`);
   }
-  lines.push('  Prefer brain + domains over re-exploring. Do not dump full skill trees.');
+  lines.push('  Use brain + domains as a starting index; verify live source and expand exploration when stale or incomplete. Do not dump full skill trees.');
   return lines.join('\n').slice(0, 1400);
 }
 
@@ -213,7 +213,7 @@ export function buildPostCompactRestore(
   if (summary) lines.push(`  Summary snapshot: ${summary.replace(/\s+/g, ' ').slice(0, 320)}`);
   if (stale) lines.push('  domains: STALE (_index.json last_commit ≠ HEAD) — refresh via documenter');
   lines.push(
-    '  Resume directly from these files + .claude/skills/codebase-knowledge/domains/; do not re-explore the whole repo.'
+    '  Resume from these files + .claude/skills/codebase-knowledge/domains/; avoid blind full-repo scans, but inspect live source and broaden exploration whenever saved context is stale or incomplete.'
   );
   return lines.join('\n').slice(0, 1100);
 }

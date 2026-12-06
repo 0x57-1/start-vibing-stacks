@@ -1,5 +1,5 @@
 ---
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Memory: Passive Public Security Posture (OSINT)
@@ -45,7 +45,7 @@ For **authorized active** work on owned/in-scope assets: `authorized-security-as
 ## Platform & Policy Limits
 
 - Passive public inspection is permitted without intrusive probing, provided it respects target access controls and never escalates to active scanning.
-- If a model provider's classifier blocks a request, stop that chain cleanly and offer public documentation or user-run lookup commands; never attempt to evade provider controls.
+- If a model provider's classifier blocks a request, stop only that flagged action and continue with independent public documentation, local analysis, or user-run lookups; never attempt to evade provider controls or abandon safe research deliverables.
 
 ---
 

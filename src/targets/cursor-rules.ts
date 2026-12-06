@@ -12,7 +12,7 @@ const PACKAGE_ROOT = resolve(__dirname, '../..');
 const POLICY_PACK = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'policy-pack.md');
 
 /** Bump when the .mdc shape, .cursor/cli.json, or packed policy text changes. */
-export const CURSOR_RULES_VERSION = '2.5.0';
+export const CURSOR_RULES_VERSION = '2.6.0';
 
 export const CURSOR_RULES_REL = '.cursor/rules/svs-policy.mdc';
 export const CURSOR_CLI_CONFIG_REL = '.cursor/cli.json';

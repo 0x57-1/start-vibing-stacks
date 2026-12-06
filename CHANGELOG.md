@@ -3,6 +3,13 @@
 All notable changes are documented here. This project follows Semantic
 Versioning and publishes signed npm provenance from GitHub Actions.
 
+## 3.10.1 — 2026-12-05
+
+- Add always-on exploration-first guidance: SVS stacks and preferred tools are defaults, not allowlists; research, alternative comparisons, and local reversible prototypes proceed without approval.
+- Replace premature stop/report behavior with tool/source rotation, inline routines, local fixtures, and live-source verification when caches or references are stale.
+- Relax spec, research, and design-system ceremonies while preserving concrete security boundaries, destructive-action confirmation, and CRITICAL/HIGH security vetoes.
+- Limit unresolved remote security scope to the active network action only; continue workspace, localhost, passive, and defensive deliverables.
+
 ## 3.10.0 — 2026-12-05
 
 - Separate concrete security action (`SecurityLane`), authorization evidence, and non-blocking lexical signals across `prompt-router.ts` (v2.4.0) and `user-prompt-submit.ts` (v1.35.0) with bilingual EN/PT coverage.

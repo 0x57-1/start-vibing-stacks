@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 2.0.0
+// @sv-version: 2.1.0
 /**
  * PreCompact — Dec-2026 cross-CLI compaction optimizer.
  *
@@ -56,7 +56,7 @@ async function main(): Promise<void> {
       target,
       sessionId,
       filesTouched,
-      note: 'Post-compact: re-read Next step + Active Files + domain index; do not re-explore from scratch.',
+      note: 'Post-compact: re-read Next step + Active Files + domain index; use them as leads and verify live source where stale or incomplete.',
     });
   } catch {
     /* fail-open */

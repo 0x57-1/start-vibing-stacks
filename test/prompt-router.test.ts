@@ -165,6 +165,18 @@ test('sensitive lexical terms do not trigger improper blocking or fake authoriza
   assert.equal(barePossessive.securityLane, 'active_needs_scope');
 });
 
+test('router keeps exploration open and limits scope gates to the remote active action', () => {
+  const general = routePrompt('compare alternative libraries and prototype the best local option', 'nodejs')!;
+  const generalOut = renderRouteDirective(general, 'claude');
+  assert.ok(generalOut.includes('not a closed allowlist'), generalOut);
+  assert.ok(generalOut.includes('switch methods'), generalOut);
+
+  const scoped = routePrompt('run an active scan on 203.0.113.10', 'nodejs')!;
+  const scopedOut = renderRouteDirective(scoped, 'claude');
+  assert.ok(scopedOut.includes('no paperwork gate for workspace'), scopedOut);
+  assert.ok(scopedOut.includes('Continue static analysis'), scopedOut);
+});
+
 test('prompt-router handles 200 KB adversarial path-like input in < 50 ms (no ReDoS)', () => {
   const hugeDots = 'a.'.repeat(100_000);
   const hugeSlashes = '/a'.repeat(100_000);

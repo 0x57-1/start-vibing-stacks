@@ -1,6 +1,6 @@
 ---
 name: preline-moon
-version: 2.1.0
+version: 2.2.0
 description: >-
   Pointer to the Preline moon offline corpus (5.0 markup, 4.2 runtime). The npm
   package does NOT ship the ~100 MB capture. Prefer ~/.claude/skills/preline-moon
@@ -29,9 +29,7 @@ is not the SoT.
 2. `$CLAUDE_PROJECT_DIR/.claude/skills/preline-moon/` — same test (rare local
    capture). A folder with only `SKILL.md` + `INDEX.md` is a **pointer**, not
    a corpus — keep walking
-3. Stop. Do **not** fetch preline.co. Do not invent markup. Ask the operator
-   for the capture. Do not `ln -s` the global tree into `.grok/skills/` or
-   `.claude/skills/`
+3. If no offline capture exists, continue with the installed Preline package source/types, current official Preline documentation, and existing project components. Build a small repo-consistent implementation when those sources are sufficient, and record it in `design-system`. Ask the operator for the capture only when exact proprietary markup is indispensable. Do not `ln -s` the global tree into `.grok/skills/` or `.claude/skills/`
 
 ```bash
 GLOB="$HOME/.claude/skills/preline-moon"

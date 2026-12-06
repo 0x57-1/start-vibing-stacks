@@ -15,7 +15,7 @@ import { fileURLToPath } from 'url';
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const NATIVE_AGENTS_DIR = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'grok-native-agents');
 
-export const KIMI_AGENTS_VERSION = '1.1.0';
+export const KIMI_AGENTS_VERSION = '1.2.0';
 export const KIMI_AGENTS_REL = '.kimi-code/agents';
 const MANIFEST_REL = '.kimi-code/agents/.svs-managed.json';
 

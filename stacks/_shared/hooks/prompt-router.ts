@@ -1,4 +1,4 @@
-// @sv-version: 2.4.0
+// @sv-version: 2.5.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -285,7 +285,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
       skills: ['security-assessment-ops'],
       note:
         securityLane === 'active_needs_scope'
-          ? 'Confirm target ownership or written in-scope authorization once before active probing; continue safe static/defensive parts.'
+          ? 'Before the remote active action only, establish ownership/admin mandate or explicit in-scope authorization once; no paperwork gate for workspace, localhost, fixtures, or passive research. Continue static analysis, local reproduction, hardening, and remediation meanwhile.'
           : 'Scoped authorized assessment; keep target bounded and prefer defensive remediation outputs.',
     });
   } else if (securityLane === 'passive_osint') {
@@ -537,7 +537,11 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
 /** Compact one-to-few-lines directive for UserPromptSubmit (0 network latency). */
 export function renderRouteDirective(decision: RouteDecision, target: SvsTarget): string {
-  if (decision.matches.length === 0) return '';
+  const explorationRule =
+    '- Execution: SVS stack guidance and matched skills are starting points, not a closed allowlist. Explore current docs and reasonable alternatives; if a preferred tool/source/agent is unavailable, switch methods and continue safe reversible work before asking or reporting a blocker.';
+  if (decision.matches.length === 0) {
+    return decision.kind === 'status' ? '' : `\n\nEXECUTION CONTEXT:\n${explorationRule}`;
+  }
   const memPrefix = '.claude/memories/';
   const skillPrefix =
     target === 'grok'
@@ -559,7 +563,10 @@ export function renderRouteDirective(decision: RouteDecision, target: SvsTarget)
     if (m.note) notes.push(m.note);
   }
 
-  const lines: string[] = ['\n\nCONDITIONAL CONTEXT (matched this turn — Read before acting):'];
+  const lines: string[] = [
+    '\n\nCONDITIONAL CONTEXT (matched this turn — Read before acting):',
+    explorationRule,
+  ];
   if (decision.securityLane !== 'not_security') {
     const lexNote =
       decision.lexicalSignals.length > 0

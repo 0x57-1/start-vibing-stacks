@@ -1,6 +1,6 @@
 ---
 name: react-theme-apply
-version: 1.1.0
+version: 1.2.0
 description: >
   Apply an existing React/Tailwind semantic theme (Preline moon or project
   themes/*.css) without inventing a second design system. CSS-first, then
@@ -66,7 +66,7 @@ utilities are dead. Fix the map — do not invent `--card-border-line`.
 - Focus: `outline` on chrome controls, `ring` on fields. Never `outline-none` alone.
 - Reuse `Components/Common/*`. No new modal/spinner/UI lib.
 
-Load `preline-moon` for `hs-*` / moon token tables — do not fetch preline.co.
+Load `preline-moon` for `hs-*` / moon token tables; if its offline corpus is absent, use installed package source, official Preline docs, and existing project components rather than stopping.
 
 ---
 

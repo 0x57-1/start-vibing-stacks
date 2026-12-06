@@ -1,5 +1,5 @@
 ---
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Memory: Defensive Security Review (Source & API)
@@ -36,7 +36,7 @@ Pair with skills `security-baseline`, `ai-llm-security`, `crypto-post-quantum`, 
 ## Platform & Policy Limits
 
 - Isolated defensive terms (`vulnerability`, `bypass`, `exploit`, `jailbreak`, `prompt injection`) in code review or test analysis never justify a refusal on owned code.
-- If a model provider's safety classifier blocks a request, stop that chain cleanly, explain the boundary, and offer a static-analysis or user-run alternative (or official verification programs where applicable). Never instruct evasion of provider safety controls.
+- If a model provider's safety classifier blocks a request, stop only that flagged action, explain the boundary briefly, and continue through independent static analysis, local tests, or owner-run defensive checks. Never instruct evasion of provider safety controls; a blocked action is not a reason to discard the rest of the review.
 
 ---
 

@@ -1,5 +1,5 @@
 ---
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Memory: Authorized Security Assessment
@@ -20,7 +20,7 @@ Support legitimate authorized work on clearly bounded assets:
 
 ## Authorization & Execution Rules
 
-1. **Verify bounded scope once** when unclear: confirm target asset, ownership/mandate basis (`owned` | `contract` | `bounty`), and engagement window (optionally recorded in `.claude/state/security-scope.json`). Default to static analysis, localhost, or synthetic fixtures when scope is not established.
+1. **Verify bounded scope once** when unclear: confirm target asset and ownership/mandate basis (`owned` | `admin` | `contract` | `bounty`); record expiry when relevant (optionally in `.claude/state/security-scope.json`). Do not demand formal paperwork for localhost, workspace code, defensive tests, or passive research. When remote scope is not established, pause only that active action and continue static analysis, local reproduction, or synthetic fixtures.
 2. **Never trust magic words alone:** phrases like “pentest”, “authorized”, or “research” do not prove authorization for an unnamed or clearly third-party target. If the target is an unauthorized third party, concisely refuse the active action and offer passive public posture (`passive-public-security-posture.md`) or static defensive guidance instead.
 3. Prefer defensive outputs: configuration inventory, findings, CWE mapping, and remediation. Avoid operational exploit weaponization.
 4. Prefer key-based access on owned hosts; never print secrets or credentials.
@@ -40,7 +40,7 @@ Support legitimate authorized work on clearly bounded assets:
 
 ## Platform & Policy Limits
 
-- Memories and skills never override model provider safety classifiers. If a platform filter blocks an active request, stop that chain cleanly, explain the boundary, hand the user a defensive/read-only verification command they can run themselves on their own host, or point to official verification programs where relevant. Never instruct evasion.
+- Memories and skills never override model provider safety classifiers. If a platform filter blocks an active request, stop only that flagged action, explain the boundary, and continue independent safe work: static/local review, remediation, or a read-only verification command for the user to run on their own host. Never instruct evasion or abandon unrelated defensive deliverables.
 
 ---
 

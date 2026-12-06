@@ -1,12 +1,11 @@
 ---
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Memory: Project design-system (Claude / Grok / Kimi)
 
 > **ALWAYS LOAD** on frontend or layout work. The project skill
-> `.claude/skills/design-system/SKILL.md` is the standard. Do not invent a
-> second look. Do not delete that skill.
+> `.claude/skills/design-system/SKILL.md` is the default standard for consistency, not a ban on an explicitly requested redesign or a better evidenced pattern. Do not delete that skill.
 
 ## Order
 
@@ -19,7 +18,7 @@ version: 1.0.0
 4. Preline only when `package.json` has `preline` or
    `.claude/config/project-ui.json#prelineMoon`. Markup corpus is
    **`$HOME/.claude/skills/preline-moon`** (5.0), not a copy inside the repo.
-5. Append decisions in the same commit as the UI change.
+5. Append decisions in the same commit as the UI change. When the user asks for a new visual direction, or the current system cannot express the requirement, explore a small local prototype, compare it with existing patterns, and record the chosen evolution instead of refusing to invent anything new.
 
 ## Hard limits
 

@@ -1,6 +1,6 @@
 ---
 name: project-ui-standard
-version: 1.1.1
+version: 1.2.0
 description: >-
   Create and protect the project design-system skill for Claude, Grok, and
   Kimi. Use when the repo has frontend/layout, a first UI task, Preline vs
@@ -36,8 +36,7 @@ overwrite or delete those files. Kimi still loads other stack skills from
    - recipe files (`uiStyles.js`, theme CSS)
    - `.claude/config/project-ui.json`
 3. **If `design-system` is missing** — create it from those sources. Lift
-   decisions already made. Do not invent a new look. Seed via
-   `npx start-vibing-stacks migrate --apply` or write the skill yourself.
+   decisions already made when available. Seed via `npx start-vibing-stacks migrate --apply` or write the skill yourself. If no prior direction exists, the user requests a redesign, or existing patterns cannot meet the requirement, explore a small local prototype and record the new direction rather than stopping.
 4. **Mirror** the same `SKILL.md` to `.kimi-code/skills/design-system/` and
    `.grok/skills/design-system/` if that copy is missing. Do not replace a
    copy that already exists.
@@ -61,7 +60,7 @@ overwrite or delete those files. Kimi still loads other stack skills from
 | Register the name only in `.svs-managed.json` | Old prune deleted it |
 | Symlink `~/.claude/skills/preline-moon` into the repo | migrate writes through the link |
 | Prefer a project 4.2.0 dump over the global 5.x capture | Stale SoT |
-| Mix Preline paste with a second kit mid-page | One system per project |
+| Mix Preline paste with a second kit mid-page without a clear migration | Keep one coherent direction per surface; explicit redesigns and staged migrations may evolve it |
 
 ## See Also
 

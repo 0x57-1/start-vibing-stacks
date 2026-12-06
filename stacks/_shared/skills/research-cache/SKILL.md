@@ -1,7 +1,7 @@
 ---
 name: research-cache
-version: 2.0.1
-description: "Caches web research findings under `.claude/skills/research-cache/cache/` to avoid redundant searches. Each entry has YAML frontmatter (`expires_on`, `sources`, `tier`, `engines`) so a session can grep-filter fresh entries without reading the body. Consumed by `research-web` v2.0.0 BEFORE any MCP / WebSearch call."
+version: 2.1.0
+description: "Caches reusable research findings under `.claude/skills/research-cache/cache/` to avoid redundant searches while keeping cached claims open to live verification. YAML frontmatter (`expires_on`, `sources`, `tier`, `engines`) supports cheap filtering; consumed by `research-web` before network calls when available."
 ---
 
 # Research Cache — Best-Practices Storage (v2.0.0)
@@ -53,8 +53,8 @@ fi
 grep -l "topic:.*${TOPIC%%-*}" .claude/skills/research-cache/cache/*.md 2>/dev/null
 ```
 
-If FRESH → use the cache, do NOT re-search.
-If STALE or MISSING → research, then write a new entry (overwrite or create).
+If FRESH → use the cache as a cited starting point; verify live when the user asks for current/latest state, the decision is high-impact, or local behavior disagrees.
+If STALE or MISSING → research through any available source/tool, then write a new entry only if the result is reusable. A broken cache or absent writer never blocks the answer.
 
 ## Write protocol (after research)
 
@@ -119,7 +119,7 @@ After `expires_on`, the entry is read-only history — `research-web` will refre
 1. **official** — vendor docs, RFCs, W3C, MDN
 2. **engineering** — engineering blogs of the project (vercel.com/blog, fastify.io/blog)
 3. **community** — high-signal: Stack Overflow with 50+ votes, GitHub issues with maintainer response
-4. **opinion** — random blog post — accepted only if it confirms an official-doc claim, never as primary
+4. **practitioner / opinion** — blogs and community reports; usable as leads or practical evidence with claims and limitations labeled, corroborated in proportion to decision risk
 
 ## Rules
 
@@ -127,13 +127,14 @@ After `expires_on`, the entry is read-only history — `research-web` will refre
 2. **OVERWRITE, NEVER APPEND** — stale information is worse than missing.
 3. **CITE EVERY FINDING** — URL + date + tier. No bare claims.
 4. **TTL BY TOPIC KIND** — see table above. A spec lasts longer than a pre-release library.
-5. **CONFIDENCE EXPLICIT** — `high` requires ≥ 3 official-doc sources agreeing; `low` is single source.
+5. **CONFIDENCE EXPLICIT** — `high` means direct authoritative evidence or independent corroboration/local reproduction; a narrow fact can be high-confidence from one canonical source, while unresolved single-source claims stay `medium`/`low`.
 6. **NO INLINE CODE DUMPS** — link to file/line; the model can `Read` when it needs the bytes.
 7. **NO PII / SECRETS / CUSTOMER DATA** — never quote env values, tokens, internal hostnames.
 8. **PROMOTE WHAT'S UNIVERSAL** — if a rule applies project-wide, surface it for inclusion in `CLAUDE.md` (do not auto-edit).
+9. **CACHE IS NOT A GATE** — refresh on disagreement/current-state questions, rotate sources after failures, and deliver the best available answer even if the cache cannot be read or written.
 
 ## See Also
 
-- `research-web` v2.0.0 — MCP-first researcher; reads/writes this cache
+- `research-web` — capability-flexible researcher; reads/writes this cache when reusable persistence adds value
 - `claude-md-compactor` v2.0.0 — receives promoted rules; enforces 20 KB CLAUDE.md budget
 - `mcp-web-scraper` skill — the MCP server providing Tier 1 search/scrape capability
