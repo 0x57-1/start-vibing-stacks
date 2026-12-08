@@ -4,7 +4,7 @@
 
 **One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok.**
 
-Point it at any repository. It detects your stack and installs battle-tested agents, `.agents/skills/` (open Agent Skills standard), native MCP/hooks, post-quantum security guardrails, and cross-model multi-instance coordination — without touching your application code.
+Auto-detects your stack and installs agents, `.agents/skills/`, native MCP/hooks, post-quantum security guardrails, and cross-model multi-instance safety — without touching your application code.
 
 [![npm version](https://img.shields.io/npm/v/start-vibing-stacks?style=flat-square&logo=npm&color=CB3837)](https://www.npmjs.com/package/start-vibing-stacks)
 [![ci](https://img.shields.io/github/actions/workflow/status/0x57-1/start-vibing-stacks/ci.yml?style=flat-square&label=CI&logo=github)](https://github.com/0x57-1/start-vibing-stacks/actions/workflows/ci.yml)
@@ -14,11 +14,13 @@ Point it at any repository. It detects your stack and installs battle-tested age
 
 <br />
 
-🐘 **PHP** &nbsp;·&nbsp; 📦 **Node.js** &nbsp;·&nbsp; 🐍 **Python** &nbsp;·&nbsp; 📱 **Expo** &nbsp;·&nbsp; 🍎 **macOS**
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/demo.svg" alt="start-vibing-stacks CLI demo showing auto-detection, multi-agent setup, live session picker, and svs doctor health check" width="840" />
 
 <br />
 
-[Quick Start](#-quick-start) · [What's New in v3.0](#-whats-new-in-v30) · [Stacks](#-supported-stacks) · [Multi-Agent Parity](#-multi-agent-architecture) · [Multi-Instance Safety](#-multi-instance-coordination) · [CLI & Migrate](#-cli--migrate-reference)
+🐘 **PHP** &nbsp;·&nbsp; 📦 **Node.js** &nbsp;·&nbsp; 🐍 **Python** &nbsp;·&nbsp; 📱 **Expo** &nbsp;·&nbsp; 🍎 **macOS**
+
+[Quick Start](#-quick-start) · [What's New](#-whats-new-in-v30) · [Stacks](#-supported-stacks) · [Multi-Agent Parity](#-multi-agent-architecture) · [Multi-Instance Safety](#-multi-instance-coordination) · [CLI & Migrate](#-cli--migrate-reference)
 
 </div>
 
@@ -26,44 +28,30 @@ Point it at any repository. It detects your stack and installs battle-tested age
 
 ## 🚀 Quick Start
 
-Run once in your project root — no global install required:
+Run three commands in any repository — no global install required, zero edits to your app code:
 
 ```bash
+# 1. Enter your project root (PHP, Node.js, Python, Expo, or macOS)
+cd your-project
+
+# 2. Detect your stack and set up Claude Code, Codex CLI, Cursor, Kimi & Grok
 npx --yes start-vibing-stacks@latest
+
+# 3. Verify skills, MCP schemas, multi-instance bus & CVE floors offline
+npx --yes start-vibing-stacks@latest doctor
 ```
 
-- **First run:** detects your stack, framework, database, and existing standards, then writes the full agent configuration and opens the project menu.
-- **Subsequent runs:** quietly syncs any newly shipped skills, hooks, or rules, shows live active sessions, and lets you resume or start a session in Claude Code, Codex CLI, Kimi, Grok, or Cursor.
-
-> [!NOTE]
-> Your source code, lockfiles, and `.env` files are never modified. An existing project `design-system` skill is seeded once and preserved across migrations.
-
-> [!TIP]
-> Upgrading an already-configured repository (including from v2.x to v3.0) requires no re-interview:
->
-> ```bash
-> npx --yes start-vibing-stacks@latest migrate --apply
-> ```
+**First result** (takes ~5 seconds):
 
 ```text
-  ┃ ⚡ START VIBING STACKS  v3.7.0
-  ┃ 🐘 PHP · 📦 Node · 🐍 Python · 📱 Expo · 🍎 macOS
-  ┃ workflow for your stack
-
-  ┌─ my-app  ·  ● 2 active now
-  │  PHP · Laravel Octane · MySQL
-  │  ● Up to date
-  └──────────────────────────────────────────────
-
-  ┌─ 🟠 Claude  ·  my-app
-  │  PHP · Laravel Octane · MySQL
-  └──────────────────────────────────────────────
-  ❯ ＋  New session
-    ●  backend-api-refactor            now    "Check the healthcheck route…"
-    ●  billing-webhooks                 2m    "Add idempotency key test"
-    ○  dashboard-dark-theme            18m    "Polish empty state spacing"
-    ↩  Back
+✓ Detected   Node.js 24 · Next.js 16 · Tailwind 4 · PostgreSQL
+✓ Wrote      CLAUDE.md · AGENTS.md · .agents/skills/ · .claude/ · .cursor/ · .codex/ · .grok/ · .kimi-code/
+✓ Launcher   Live session picker for Claude Code, Codex CLI, Cursor, Grok & Kimi
+✓ svs doctor 7 ok · 0 warn · 0 fail (no Dec 2026 CVE violations)
 ```
+
+> [!TIP]
+> **Already configured?** Re-running `npx --yes start-vibing-stacks@latest` opens the live session picker and syncs updates quietly. To upgrade an existing repo (including v2.x → v3.x) without re-interviewing, run `npx --yes start-vibing-stacks@latest migrate --apply`. Your source code, lockfiles, `.env`, and custom `design-system` skill are never overwritten.
 
 ---
 
@@ -195,7 +183,7 @@ If installed locally/globally, the short alias `svs` is also available.
 ```bash
 npm ci
 npm run build   # TypeScript strict compile → dist/
-npm test        # 12 offline suites, including package disclosure, recommendation/CVE, memory-pipeline, doctor, migration, and flow checks
+npm test        # 13 offline suites, including package disclosure, recommendation/CVE, memory-pipeline, doctor, migration, model-behavior-eval, and flow checks
 ```
 
 Pushing a `package.json` version bump to `main` triggers [`.github/workflows/auto-release.yml`](.github/workflows/auto-release.yml), which builds, tags, creates a GitHub Release, and publishes to npm. Include `[skip release]` in the commit body for non-release commits.

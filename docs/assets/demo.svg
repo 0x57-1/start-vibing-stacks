@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 468" width="840" height="468" role="img" aria-label="start-vibing-stacks CLI demo: auto-detects project stack, configures Claude Code, Codex CLI, Cursor, Grok, and Kimi, opens the live session picker, and verifies health with svs doctor">
+  <title>start-vibing-stacks &#x2014; 10-second CLI walkthrough</title>
+  <defs>
+    <linearGradient id="titlebar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E2430"/>
+      <stop offset="100%" stop-color="#161B22"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .mono {
+      font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+    }
+    .title-text {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      fill: #8B949E;
+    }
+    .bold { font-weight: 700; }
+    .dim { fill: #8B949E; }
+    .muted { fill: #6E7681; }
+    .white { fill: #F0F6FC; }
+    .soft { fill: #C9D1D9; }
+    .violet { fill: #9F7AEA; }
+    .coral { fill: #FF6B6B; }
+    .green { fill: #48BB78; }
+    .cyan { fill: #38BDF8; }
+    .orange { fill: #FF8E53; }
+    .blue { fill: #4299E1; }
+    .slate { fill: #A0AEC0; }
+    .amber { fill: #F6AD55; }
+
+    /*
+     * 12s seamless loop:
+     *   0%  - 24% : Completed screen visible (static previews and instant scannability)
+     *  25%  - 27% : Crisp reset to empty prompt
+     *  28%  - 95% : Live step-by-step replay (type -> banner -> detect -> picker -> doctor)
+     *  96%  - 100%: Seamless handoff back to 0%
+     */
+
+    .cmd1-reveal { animation: revealCmd1 12s linear infinite; }
+    @keyframes revealCmd1 {
+      0%, 24%    { clip-path: inset(0 0 0 0); opacity: 1; }
+      25%, 27.5% { clip-path: inset(0 100% 0 0); opacity: 0; }
+      28%        { clip-path: inset(0 100% 0 0); opacity: 1; }
+      39%, 100%  { clip-path: inset(0 0 0 0); opacity: 1; }
+    }
+
+    .step-banner { animation: showBanner 12s ease-out infinite; }
+    @keyframes showBanner {
+      0%, 24%    { opacity: 1; }
+      26%, 40%   { opacity: 0; }
+      42%, 100%  { opacity: 1; }
+    }
+
+    .step-d1 { animation: showD1 12s ease-out infinite; }
+    @keyframes showD1 {
+      0%, 24%    { opacity: 1; }
+      26%, 46%   { opacity: 0; }
+      48%, 100%  { opacity: 1; }
+    }
+
+    .step-d2 { animation: showD2 12s ease-out infinite; }
+    @keyframes showD2 {
+      0%, 24%    { opacity: 1; }
+      26%, 50%   { opacity: 0; }
+      52%, 100%  { opacity: 1; }
+    }
+
+    .step-d3 { animation: showD3 12s ease-out infinite; }
+    @keyframes showD3 {
+      0%, 24%    { opacity: 1; }
+      26%, 54%   { opacity: 0; }
+      56%, 100%  { opacity: 1; }
+    }
+
+    .step-d4 { animation: showD4 12s ease-out infinite; }
+    @keyframes showD4 {
+      0%, 24%    { opacity: 1; }
+      26%, 58%   { opacity: 0; }
+      60%, 100%  { opacity: 1; }
+    }
+
+    .step-picker { animation: showPicker 12s ease-out infinite; }
+    @keyframes showPicker {
+      0%, 24%    { opacity: 1; }
+      26%, 65%   { opacity: 0; }
+      68%, 100%  { opacity: 1; }
+    }
+
+    .step-cmd2-prompt { animation: showCmd2P 12s linear infinite; }
+    @keyframes showCmd2P {
+      0%, 24%    { opacity: 1; }
+      26%, 76%   { opacity: 0; }
+      77%, 100%  { opacity: 1; }
+    }
+
+    .cmd2-reveal { animation: revealCmd2 12s linear infinite; }
+    @keyframes revealCmd2 {
+      0%, 24%    { clip-path: inset(0 0 0 0); opacity: 1; }
+      25%, 76.5% { clip-path: inset(0 100% 0 0); opacity: 0; }
+      77%        { clip-path: inset(0 100% 0 0); opacity: 1; }
+      86%, 100%  { clip-path: inset(0 0 0 0); opacity: 1; }
+    }
+
+    .step-doctor { animation: showDoctor 12s ease-out infinite; }
+    @keyframes showDoctor {
+      0%, 24%    { opacity: 1; }
+      26%, 88%   { opacity: 0; }
+      90%, 100%  { opacity: 1; }
+    }
+
+    .pulse-dot { animation: pulseDot 2s ease-in-out infinite; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.45; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cmd1-reveal, .cmd2-reveal, .step-banner, .step-d1, .step-d2,
+      .step-d3, .step-d4, .step-picker, .step-cmd2-prompt, .step-doctor, .pulse-dot {
+        opacity: 1 !important;
+        clip-path: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+
+  <!-- Terminal window chrome -->
+  <rect x="1" y="1" width="838" height="466" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+  <path d="M1 13 A12 12 0 0 1 13 1 H827 A12 12 0 0 1 839 13 V38 H1 Z" fill="url(#titlebar)"/>
+  <line x1="1" y1="38" x2="839" y2="38" stroke="#30363D" stroke-width="1"/>
+
+  <!-- macOS window traffic lights -->
+  <circle cx="22" cy="19.5" r="5.5" fill="#FF5F56"/>
+  <circle cx="40" cy="19.5" r="5.5" fill="#FFBD2E"/>
+  <circle cx="58" cy="19.5" r="5.5" fill="#27C93F"/>
+  <text x="420" y="23.5" text-anchor="middle" class="title-text">my-app &#x2014; zsh &#x2014; start-vibing-stacks</text>
+
+  <!-- Step 1: Command prompt -->
+  <text x="28" y="69" class="mono violet bold">&#x276F;</text>
+  <g class="cmd1-reveal">
+    <text x="46" y="69" class="mono" xml:space="preserve"><tspan class="white">cd my-app &amp;&amp; npx --yes </tspan><tspan class="cyan bold">start-vibing-stacks@latest</tspan></text>
+  </g>
+
+  <!-- Step 2: Authentic SVS open-right banner -->
+  <g class="step-banner">
+    <rect x="28" y="88" width="3" height="58" rx="1.5" fill="#9F7AEA"/>
+    <text x="42" y="102" class="mono" xml:space="preserve"><tspan class="coral bold">&#x26A1; </tspan><tspan class="white bold">START VIBING STACKS</tspan><tspan class="dim">  v3.10.1</tspan></text>
+    <text x="42" y="122" class="mono" xml:space="preserve"><tspan class="orange">PHP</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="green bold">Node</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="blue">Python</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="slate">Expo</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="amber">macOS</tspan></text>
+    <text x="42" y="142" class="mono dim">One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok</text>
+  </g>
+
+  <!-- Step 3: Auto-detect & multi-target setup results -->
+  <g class="step-d1">
+    <text x="28" y="174" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713;</tspan><tspan class="dim"> Detected  </tspan><tspan class="white bold">Node.js 24</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="soft">Next.js 16 &#x00B7; Tailwind 4 &#x00B7; PostgreSQL</tspan></text>
+  </g>
+  <g class="step-d2">
+    <text x="28" y="196" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713;</tspan><tspan class="dim"> Claude    </tspan><tspan class="soft">CLAUDE.md &#x00B7; .claude/{agents, skills, hooks, memories}</tspan></text>
+  </g>
+  <g class="step-d3">
+    <text x="28" y="218" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713;</tspan><tspan class="dim"> Targets   </tspan><tspan class="soft">AGENTS.md &#x00B7; .agents/skills/ &#x00B7; .cursor/ &#x00B7; .codex/ &#x00B7; .grok/ &#x00B7; .kimi-code/</tspan></text>
+  </g>
+  <g class="step-d4">
+    <text x="28" y="240" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713;</tspan><tspan class="dim"> Safety    </tspan><tspan class="soft">PQC security &#x00B7; cross-model file leases &#x00B7; </tspan><tspan class="green">0 edits to app code</tspan></text>
+  </g>
+
+  <!-- Step 4: Live multi-agent project card & session picker -->
+  <g class="step-picker">
+    <path d="M40 267 H30 Q28 267 28 269 V367 Q28 369 30 369 H810" fill="none" stroke="#9F7AEA" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="48" y="271" class="mono" xml:space="preserve"><tspan class="white bold">my-app</tspan><tspan class="muted">  &#x00B7;  </tspan><tspan class="green pulse-dot">&#x25CF;</tspan><tspan class="dim"> 2 active now  &#x00B7;  Claude &#x00B7; Codex &#x00B7; Cursor &#x00B7; Grok &#x00B7; Kimi</tspan></text>
+    <rect x="40" y="280" width="772" height="23" rx="4" fill="#161F2E"/>
+    <text x="48" y="295.5" class="mono" xml:space="preserve"><tspan class="cyan bold">&#x276F; +  New session</tspan><tspan class="dim">                 start fresh in any coding CLI</tspan></text>
+    <text x="48" y="316" class="mono" xml:space="preserve"><tspan class="green">  &#x25CF;  </tspan><tspan class="white bold">api-auth-hardening</tspan><tspan class="green">     now   </tspan><tspan class="dim">"Check CSRF &amp; session rotation&#x2026;"</tspan></text>
+    <text x="48" y="336" class="mono" xml:space="preserve"><tspan class="green">  &#x25CF;  </tspan><tspan class="white bold">billing-webhooks</tspan><tspan class="green">       2m    </tspan><tspan class="dim">"Add idempotency key test"</tspan></text>
+    <text x="48" y="356" class="mono" xml:space="preserve"><tspan class="muted">  &#x25CB;  </tspan><tspan class="soft">dashboard-dark-theme</tspan><tspan class="dim">   18m   "Polish empty state spacing"</tspan></text>
+  </g>
+
+  <!-- Step 5: Offline doctor verification -->
+  <g class="step-cmd2-prompt">
+    <text x="28" y="407" class="mono violet bold">&#x276F;</text>
+  </g>
+  <g class="cmd2-reveal">
+    <text x="46" y="407" class="mono" xml:space="preserve"><tspan class="white">npx --yes start-vibing-stacks@latest </tspan><tspan class="cyan bold">doctor</tspan></text>
+  </g>
+
+  <g class="step-doctor">
+    <rect x="26" y="421" width="788" height="30" rx="6" fill="#132A1E" stroke="#238636" stroke-width="1"/>
+    <text x="40" y="440.5" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713; svs doctor</tspan><tspan class="white bold">  7 ok</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="dim">0 warn &#x00B7; 0 fail</tspan><tspan class="muted"> &#x2014; </tspan><tspan class="soft">skills &#x00B7; MCP &#x00B7; multi-instance &#x00B7; Dec 2026 CVEs</tspan></text>
+  </g>
+</svg>
