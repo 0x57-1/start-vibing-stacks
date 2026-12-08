@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 248" width="840" height="248" role="img" aria-label="Python stack architecture diagram: Auto-detect pyproject.toml and uv, local PEP 723 automations scaling to FastAPI and Django 6, static check-python-security and PyJWT Argon2id floors, mypy ruff and pytest quality gates">
+  <title>start-vibing-stacks &#x2014; Python Stack Architecture</title>
+  <defs>
+    <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#131D2B"/>
+      <stop offset="100%" stop-color="#161B22"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #F0F6FC; }
+    .sub { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: #8B949E; }
+    .step-num { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; fill: #4299E1; }
+    .card-hdr { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #F0F6FC; }
+    .item { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 10.8px; fill: #C9D1D9; }
+    .muted { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: #8B949E; }
+    .accent { fill: #4299E1; }
+    .green { fill: #48BB78; }
+    .flow { stroke: #4299E1; stroke-width: 1.8; stroke-dasharray: 4 3; animation: dash 1.6s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -14; } }
+    @media (prefers-reduced-motion: reduce) { .flow { animation: none; stroke-dasharray: none; } }
+  </style>
+
+  <rect x="1" y="1" width="838" height="246" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+  <path d="M1 13 A12 12 0 0 1 13 1 H827 A12 12 0 0 1 839 13 V44 H1 Z" fill="url(#hdr)"/>
+  <line x1="1" y1="44" x2="839" y2="44" stroke="#30363D" stroke-width="1"/>
+  <rect x="1" y="1" width="838" height="3" rx="1.5" fill="#4299E1"/>
+
+  <circle cx="24" cy="23" r="5" fill="#4299E1"/>
+  <text x="38" y="27.5" class="title">Python 3.15.2+ &#x00B7; uv Automations &amp; FastAPI / Django 6</text>
+  <text x="818" y="27" text-anchor="end" class="sub">pyproject.toml &#x00B7; requirements.txt &#x00B7; manage.py</text>
+
+  <!-- Card 1: Detect -->
+  <rect x="20" y="60" width="184" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
+  <text x="32" y="79" class="step-num">01 &#x00B7; DETECT</text>
+  <text x="32" y="96" class="card-hdr">Auto-Discovery</text>
+  <line x1="32" y1="104" x2="192" y2="104" stroke="#21262D" stroke-width="1"/>
+  <text x="32" y="123" class="item"><tspan class="accent">&#x2022; </tspan>pyproject.toml / uv</text>
+  <text x="32" y="143" class="item"><tspan class="accent">&#x2022; </tspan>app/main.py (FastAPI)</text>
+  <text x="32" y="163" class="item"><tspan class="accent">&#x2022; </tspan>manage.py (Django 6)</text>
+  <text x="32" y="183" class="item"><tspan class="accent">&#x2022; </tspan>Local CLI / scripts</text>
+  <text x="32" y="210" class="muted">Optional SPA frontend</text>
+
+  <!-- Arrow 1 -->
+  <line x1="206" y1="144" x2="220" y2="144" class="flow"/>
+  <polygon points="218,140 225,144 218,148" fill="#4299E1"/>
+
+  <!-- Card 2: Architecture -->
+  <rect x="225" y="60" width="184" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
+  <text x="237" y="79" class="step-num">02 &#x00B7; ARCHITECTURE</text>
+  <text x="237" y="96" class="card-hdr">Fast Local &#x2192; Scale</text>
+  <line x1="237" y1="104" x2="397" y2="104" stroke="#21262D" stroke-width="1"/>
+  <text x="237" y="123" class="item"><tspan class="accent">&#x2022; </tspan>uv PEP 723 + typer</text>
+  <text x="237" y="143" class="item"><tspan class="accent">&#x2022; </tspan>httpx Async + SQLite</text>
+  <text x="237" y="163" class="item"><tspan class="accent">&#x2022; </tspan>FastAPI + Uvicorn</text>
+  <text x="237" y="183" class="item"><tspan class="accent">&#x2022; </tspan>SQLAlchemy + Alembic</text>
+  <text x="237" y="203" class="item"><tspan class="accent">&#x2022; </tspan>Pydantic v2 strict</text>
+
+  <!-- Arrow 2 -->
+  <line x1="411" y1="144" x2="425" y2="144" class="flow"/>
+  <polygon points="423,140 430,144 423,148" fill="#4299E1"/>
+
+  <!-- Card 3: Security -->
+  <rect x="430" y="60" width="184" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
+  <text x="442" y="79" class="step-num">03 &#x00B7; SECURITY</text>
+  <text x="442" y="96" class="card-hdr">Built-in Guardrails</text>
+  <line x1="442" y1="104" x2="602" y2="104" stroke="#21262D" stroke-width="1"/>
+  <text x="442" y="123" class="item"><tspan class="accent">&#x2022; </tspan>No pickle / shell=True</text>
+  <text x="442" y="143" class="item"><tspan class="accent">&#x2022; </tspan>No Fernet / py-jose</text>
+  <text x="442" y="163" class="item"><tspan class="accent">&#x2022; </tspan>PyJWT &gt;= 2.14.0</text>
+  <text x="442" y="183" class="item"><tspan class="accent">&#x2022; </tspan>Argon2id + PQC AEAD</text>
+  <text x="442" y="210" class="muted">SSRF / IDOR hardening</text>
+
+  <!-- Arrow 3 -->
+  <line x1="616" y1="144" x2="630" y2="144" class="flow"/>
+  <polygon points="628,140 635,144 628,148" fill="#4299E1"/>
+
+  <!-- Card 4: Quality Gates -->
+  <rect x="635" y="60" width="185" height="168" rx="8" fill="#131F1A" stroke="#238636" stroke-width="1"/>
+  <text x="647" y="79" class="step-num" style="fill:#48BB78;">04 &#x00B7; VERIFY</text>
+  <text x="647" y="96" class="card-hdr">Quality Gates</text>
+  <line x1="647" y1="104" x2="808" y2="104" stroke="#1E3A2A" stroke-width="1"/>
+  <text x="647" y="123" class="item"><tspan class="green">&#x2713; </tspan>mypy . (strict)</text>
+  <text x="647" y="143" class="item"><tspan class="green">&#x2713; </tspan>ruff check &amp; format</text>
+  <text x="647" y="163" class="item"><tspan class="green">&#x2713; </tspan>pytest --tb=short</text>
+  <text x="647" y="183" class="item"><tspan class="green">&#x2713; </tspan>check-python-security</text>
+  <text x="647" y="203" class="item"><tspan class="green">&#x2713; </tspan>pip-audit --strict</text>
+</svg>

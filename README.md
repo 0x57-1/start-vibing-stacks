@@ -77,13 +77,33 @@ npx --yes start-vibing-stacks@latest doctor
 
 | | Stack | Detected From | Architecture & Defaults |
 |---|---|---|---|
-| 🐘 | **PHP ≥ 8.3** | `composer.json`, `artisan` | Laravel 13 & Octane. Precompiled Vite React or Angular SPA + secured async Axios API (`routes/api.php`), or optional client-side Inertia (no SSR server). Headless Playwright verification on `127.0.0.1`. |
-| 📦 | **Node.js ≥ 22** | `package.json`, `angular.json` | Next.js 16 (`proxy.ts`, `'use cache'`), Angular 20–22 (standalone + Signals + zoneless), Fastify, Hono, tRPC, Drizzle/Prisma, TypeScript strict, Tailwind CSS 4.3, hardened Axios ≥ 1.21.0. Node 24 LTS recommended for new apps. |
-| 🐍 | **Python ≥ 3.12** | `pyproject.toml`, `requirements.txt` | FastAPI, Django 6, Pydantic v2, SQLAlchemy async, pytest, argon2 password hashing, SSRF/IDOR hardening. |
-| 📱 | **React Native** | `app.json`, Expo config | Expo SDK 58 + Expo Router, SecureStore, hardened Axios (`react-native-http`), TanStack Query, Zod, Reanimated 4, FlashList v2, `@expo/ui`, Jest + RNTL + Maestro E2E, static `EXPO_PUBLIC_*` secret checks. |
-| 🍎 | **macOS / Apple** | `.xcodeproj`, `.xcworkspace`, `Package.swift` | SwiftUI 6+ (Liquid Glass, `NavigationSplitView`, `Settings`, `Commands`) + AppKit/UIKit (`macos-ui-hig`), Metal 4, MLX Swift, FoundationModels, GRDB + `sqlite-vec` + FTS5, entitlement audits, `xcodebuild` + `XCUITest`, signed DMG/pkg shipping. |
+| 🐘 | [**PHP ≥ 8.3.37**](#-php--laravel-13--octane) | `composer.json`, `artisan` | Laravel 13 & Octane. Precompiled Vite React, Angular, Vue, or Svelte SPA + secured async Axios API (`routes/api.php`), or optional client-side Inertia (no SSR server). Headless Playwright verification on `127.0.0.1`. |
+| 📦 | [**Node.js ≥ 22**](#-nodejs--typescript-strict) | `package.json`, `angular.json` | Next.js 16 (`proxy.ts`, `'use cache'`), Angular 20–22 (standalone + Signals + zoneless), Nuxt 4 / Vue 3.5, SvelteKit / Svelte 5, Fastify, Hono, tRPC, Drizzle/Prisma, TypeScript strict, Tailwind CSS 4.3, hardened Axios ≥ 1.21.0. Node 24 LTS recommended for new apps. |
+| 🐍 | [**Python ≥ 3.15.2**](#-python--uv-automations-to-fastapi--django-6) | `pyproject.toml`, `requirements.txt` | Fast local automations (`uv run --script` PEP 723, `typer`, `httpx`, SQLite WAL) scaling to FastAPI + Uvicorn or Django 6, Pydantic v2, SQLAlchemy async + Alembic, pytest, Argon2id, static `check-python-security.mjs`. |
+| 📱 | [**React Native**](#-react-native--expo-sdk-58) | `app.json`, Expo config | Expo SDK 58 + React Native 0.88 + Expo Router, SecureStore, hardened Axios (`react-native-http`), TanStack Query, Zod, Reanimated 4, FlashList v2, `@expo/ui`, Jest + RNTL + Maestro E2E, static `EXPO_PUBLIC_*` secret checks. |
+| 🍎 | [**macOS / Apple**](#-macos--apple--swiftui-6--appkit) | `.xcodeproj`, `.xcworkspace`, `Package.swift` | SwiftUI 6+ (Liquid Glass, `NavigationSplitView`, `Settings`, `Commands`) + AppKit/UIKit (`macos-ui-hig`), Metal 4, MLX Swift, Apple AI (Foundation Models), GRDB + `sqlite-vec` + FTS5, entitlement audits, `xcodebuild` + `XCUITest`, signed DMG/pkg shipping. |
 
-**Web frontend tracks** (when applicable): ⚛️ `react` · 🅰️ `angular` · 🔌 `react-api` · 🌀 `react-inertia`.
+**Web frontend tracks** (when applicable): ⚛️ `react` · 🅰️ `angular` · 💚 `vue` · 🔥 `svelte` · 🔌 `react-api` · 🌀 `react-inertia`.
+
+### 🐘 PHP — Laravel 13 & Octane
+
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-php.svg" alt="PHP stack visual flow: Auto-Discovery from composer.json and artisan, Laravel 13 Octane with Vite SPA and Sanctum API, hardened Axios and PQC security guardrails, PHPStan PHPUnit and Playwright quality gates" width="840" />
+
+### 📦 Node.js — TypeScript Strict
+
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-nodejs.svg" alt="Node.js stack visual flow: Auto-Discovery from package.json and framework configs, Next.js 16 Angular Vue Svelte Hono Fastify and Drizzle Prisma, Zod strict Axios and CVE guardrails, typecheck tests route slugs and Playwright quality gates" width="840" />
+
+### 🐍 Python — `uv` Automations to FastAPI & Django 6
+
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-python.svg" alt="Python stack visual flow: Auto-Discovery from pyproject.toml and uv, PEP 723 local scripts scaling to FastAPI Django 6 and SQLAlchemy, static Python security and PyJWT Argon2id floors, mypy ruff pytest and pip-audit quality gates" width="840" />
+
+### 📱 React Native — Expo SDK 58
+
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-expo.svg" alt="React Native Expo stack visual flow: Auto-Discovery from app.json and Expo Router, native UI with Reanimated 4 and FlashList v2, SecureStore hardened Axios and EXPO_PUBLIC secret guard, Jest RNTL expo export and Maestro E2E quality gates" width="840" />
+
+### 🍎 macOS / Apple — SwiftUI 6+ & AppKit
+
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-macos.svg" alt="macOS Apple stack visual flow: Auto-Discovery from xcodeproj xcworkspace and Package.swift, SwiftUI 6 Liquid Glass AppKit Metal 4 MLX Swift and GRDB sqlite-vec, Apple entitlements Keychain and Hardened Runtime guardrails, xcodebuild XCUITest and signed DMG pkg shipping" width="840" />
 
 ---
 

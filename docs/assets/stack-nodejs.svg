@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 248" width="840" height="248" role="img" aria-label="Node.js stack architecture diagram: Auto-detect package.json and frameworks, Next.js 16 Angular Vue Svelte Hono Fastify and Drizzle Prisma, Zod strict Axios and CVE guardrails, typecheck tests route slugs and Playwright quality gates">
+  <title>start-vibing-stacks &#x2014; Node.js Stack Architecture</title>
+  <defs>
+    <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#13221B"/>
+      <stop offset="100%" stop-color="#161B22"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #F0F6FC; }
+    .sub { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: #8B949E; }
+    .step-num { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; fill: #48BB78; }
+    .card-hdr { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #F0F6FC; }
+    .item { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 10.8px; fill: #C9D1D9; }
+    .muted { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: #8B949E; }
+    .accent { fill: #48BB78; }
+    .green { fill: #48BB78; }
+    .flow { stroke: #48BB78; stroke-width: 1.8; stroke-dasharray: 4 3; animation: dash 1.6s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -14; } }
+    @media (prefers-reduced-motion: reduce) { .flow { animation: none; stroke-dasharray: none; } }
+  </style>
+
+  <rect x="1" y="1" width="838" height="246" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+  <path d="M1 13 A12 12 0 0 1 13 1 H827 A12 12 0 0 1 839 13 V44 H1 Z" fill="url(#hdr)"/>
+  <line x1="1" y1="44" x2="839" y2="44" stroke="#30363D" stroke-width="1"/>
+  <rect x="1" y="1" width="838" height="3" rx="1.5" fill="#48BB78"/>
+
+  <circle cx="24" cy="23" r="5" fill="#48BB78"/>
+  <text x="38" y="27.5" class="title">Node.js 22+ / 24 LTS &#x00B7; TypeScript Strict</text>
+  <text x="818" y="27" text-anchor="end" class="sub">package.json &#x00B7; tsconfig.json &#x00B7; Bun / npm</text>
+
+  <!-- Card 1: Detect -->
+  <rect x="20" y="60" width="184" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
+  <text x="32" y="79" class="step-num">01 &#x00B7; DETECT</text>
+  <text x="32" y="96" class="card-hdr">Auto-Discovery</text>
+  <line x1="32" y1="104" x2="192" y2="104" stroke="#21262D" stroke-width="1"/>
+  <text x="32" y="123" class="item"><tspan class="accent">&#x2022; </tspan>next / angular.json</text>
+  <text x="32" y="143" class="item"><tspan class="accent">&#x2022; </tspan>nuxt / svelte.config</text>
+  <text x="32" y="163" class="item"><tspan class="accent">&#x2022; </tspan>Hono / Fastify / tRPC</text>
+  <text x="32" y="183" class="item"><tspan class="accent">&#x2022; </tspan>bun / pnpm / npm</text>
+  <text x="32" y="210" class="muted">Matches repo standards</text>
+
+  <!-- Arrow 1 -->
+  <line x1="206" y1="144" x2="220" y2="144" class="flow"/>
+  <polygon points="218,140 225,144 218,148" fill="#48BB78"/>
+
+  <!-- Card 2: Architecture -->
+  <rect x="225" y="60" width="184" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
+  <text x="237" y="79" class="step-num">02 &#x00B7; ARCHITECTURE</text>
+  <text x="237" y="96" class="card-hdr">Stack Blueprint</text>
+  <line x1="237" y1="104" x2="397" y2="104" stroke="#21262D" stroke-width="1"/>
+  <text x="237" y="123" class="item"><tspan class="accent">&#x2022; </tspan>Next.js 16 proxy.ts</text>
+  <text x="237" y="143" class="item"><tspan class="accent">&#x2022; </tspan>React 19 / Angular</text>
+  <text x="237" y="163" class="item"><tspan class="accent">&#x2022; </tspan>Vue 3.5 / Svelte 5</text>
+  <text x="237" y="183" class="item"><tspan class="accent">&#x2022; </tspan>Tailwind 4 @theme</text>
+  <text x="237" y="203" class="item"><tspan class="accent">&#x2022; </tspan>Drizzle / Prisma ORM</text>
+
+  <!-- Arrow 2 -->
+  <line x1="411" y1="144" x2="425" y2="144" class="flow"/>
+  <polygon points="423,140 430,144 423,148" fill="#48BB78"/>
+
+  <!-- Card 3: Security -->
+  <rect x="430" y="60" width="184" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
+  <text x="442" y="79" class="step-num">03 &#x00B7; SECURITY</text>
+  <text x="442" y="96" class="card-hdr">Built-in Guardrails</text>
+  <line x1="442" y1="104" x2="602" y2="104" stroke="#21262D" stroke-width="1"/>
+  <text x="442" y="123" class="item"><tspan class="accent">&#x2022; </tspan>Zod .strict() schemas</text>
+  <text x="442" y="143" class="item"><tspan class="accent">&#x2022; </tspan>Axios 1.21+ AbortSig</text>
+  <text x="442" y="163" class="item"><tspan class="accent">&#x2022; </tspan>Parameterized SQL</text>
+  <text x="442" y="183" class="item"><tspan class="accent">&#x2022; </tspan>Dec 2026 CVE floors</text>
+  <text x="442" y="210" class="muted">PQC + bun audit</text>
+
+  <!-- Arrow 3 -->
+  <line x1="616" y1="144" x2="630" y2="144" class="flow"/>
+  <polygon points="628,140 635,144 628,148" fill="#48BB78"/>
+
+  <!-- Card 4: Quality Gates -->
+  <rect x="635" y="60" width="185" height="168" rx="8" fill="#131F1A" stroke="#238636" stroke-width="1"/>
+  <text x="647" y="79" class="step-num">04 &#x00B7; VERIFY</text>
+  <text x="647" y="96" class="card-hdr">Quality Gates</text>
+  <line x1="647" y1="104" x2="808" y2="104" stroke="#1E3A2A" stroke-width="1"/>
+  <text x="647" y="123" class="item"><tspan class="green">&#x2713; </tspan>typecheck + lint</text>
+  <text x="647" y="143" class="item"><tspan class="green">&#x2713; </tspan>Vitest / unit tests</text>
+  <text x="647" y="163" class="item"><tspan class="green">&#x2713; </tspan>check-route-slugs</text>
+  <text x="647" y="183" class="item"><tspan class="green">&#x2713; </tspan>check-build-scripts</text>
+  <text x="647" y="203" class="item"><tspan class="green">&#x2713; </tspan>Playwright 127.0.0.1</text>
+</svg>
