@@ -19,6 +19,8 @@ import { spawnSync } from 'node:child_process';
 import {
   normalizeCursorInterpolation,
   toCursorMcpJson,
+  toKimiMcpJson,
+  isMysqlMissingEnv,
   toCodexMcpTomlFragment,
   writeCodexProjectMcpConfig,
 } from '../src/targets/mcp-export.js';
@@ -104,6 +106,44 @@ test('toCursorMcpJson normalizes stdio/remote entries, drops empty mysql & disab
   });
   assert.equal(parsed.mcpServers.mysql, undefined, 'unconfigured mysql must be dropped');
   assert.equal(parsed.mcpServers.disabledOne, undefined, 'disabled server must be dropped');
+});
+
+test('toKimiMcpJson drops mysql (including stale existing) and disabled entries, adds npx -y, and preserves user servers', () => {
+  const existing = {
+    'user-custom': { command: 'node', args: ['./custom.js'] },
+    mysql: {
+      command: 'npx',
+      args: ['-y', '@benborla29/mcp-server-mysql'],
+      env: { MYSQL_HOST: '127.0.0.1', MYSQL_USER: 'root', MYSQL_DATABASE: 'app' },
+    },
+  };
+  const out = toKimiMcpJson(
+    {
+      context7: { command: 'npx', args: ['@upstash/context7-mcp@latest'] },
+      mysql: {
+        command: 'npx',
+        args: ['-y', '@benborla29/mcp-server-mysql'],
+        env: { MYSQL_HOST: '127.0.0.1', MYSQL_USER: 'root', MYSQL_DATABASE: 'app' },
+      },
+      disabledOne: { disabled: true, command: 'npx', args: ['-y', 'some-pkg'] },
+    },
+    existing,
+  );
+  const parsed = JSON.parse(out) as { mcpServers: Record<string, Record<string, unknown>> };
+  assert.ok(parsed.mcpServers['user-custom'], 'must preserve user-custom server');
+  assert.deepEqual(parsed.mcpServers.context7.args, ['-y', '@upstash/context7-mcp@latest']);
+  assert.equal(parsed.mcpServers.mysql, undefined, 'mysql must be dropped in Kimi');
+  assert.equal(parsed.mcpServers.disabledOne, undefined, 'disabled server must be dropped in Kimi');
+
+  assert.equal(
+    isMysqlMissingEnv('mysql', {
+      command: 'npx',
+      args: ['-y', '@benborla29/mcp-server-mysql'],
+      env: { MYSQL_HOST: '${DB_HOST}', MYSQL_USER: '${DB_USERNAME}', MYSQL_DATABASE: '${DB_DATABASE}' },
+    }),
+    true,
+    'unresolved ${DB_*} placeholders must be treated as missing MySQL env',
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -399,6 +439,16 @@ test('runDoctor flags broken Cursor MCP placeholders, remote type, missing -y, a
       }),
       'utf-8',
     );
+    fs.mkdirSync(path.join(dir, '.kimi-code'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.kimi-code', 'mcp.json'),
+      JSON.stringify({
+        mcpServers: {
+          mysql: { command: 'npx', args: ['-y', '@benborla29/mcp-server-mysql'] },
+        },
+      }),
+      'utf-8',
+    );
     fs.writeFileSync(
       path.join(dir, 'package.json'),
       JSON.stringify({
@@ -416,6 +466,9 @@ test('runDoctor flags broken Cursor MCP placeholders, remote type, missing -y, a
     const cursorIssues = report.checks.filter((c) => c.id === 'mcp.cursor' && c.severity !== 'ok');
     assert.ok(cursorIssues.length >= 1, 'must flag broken .cursor/mcp.json');
     assert.ok(cursorIssues.some((c) => c.message.includes('env:') || c.message.includes('placeholder') || c.message.includes('type')));
+    const kimiIssues = report.checks.filter((c) => c.id === 'mcp.kimi' && c.severity === 'warn');
+    assert.ok(kimiIssues.length >= 1, 'must warn when .kimi-code/mcp.json contains flaky mysql MCP');
+    assert.ok(kimiIssues.some((c) => c.message.includes('mysql')));
     const cveFails = report.checks.filter((c) => c.id === 'security.cve-watchlist' && c.severity === 'fail');
     assert.ok(cveFails.length >= 1, 'must flag CVE watchlist hits');
     assert.ok(cveFails.some((c) => c.message.includes('axios')));

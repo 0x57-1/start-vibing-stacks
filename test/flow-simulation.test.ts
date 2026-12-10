@@ -747,7 +747,7 @@ test('exportCursorCliConfig merges non-destructively and exportKimiLocal v1.6.0 
 // ---------------------------------------------------------------------------
 // 11. Regression: syncTargets leaves zero pending target updates (no stuck "1 update waiting")
 // ---------------------------------------------------------------------------
-test('syncTargets clears mcpExportNeedsUpdate (2.0.0) and countPendingTargetUpdates to 0', () => {
+test('syncTargets clears mcpExportNeedsUpdate (2.1.0) and countPendingTargetUpdates to 0', () => {
   const dir = makeProject('sync-idempotent');
   const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'svs-sync-home-'));
   const prevHome = process.env['HOME'];
@@ -775,7 +775,7 @@ test('syncTargets clears mcpExportNeedsUpdate (2.0.0) and countPendingTargetUpda
 
     const mcpNeed = mcpExportNeedsUpdate(dir);
     assert.equal(mcpNeed.missing, false, 'MCP side-cars must exist after syncTargets');
-    assert.equal(mcpNeed.outdated, false, 'MCP side-cars v2.0.0 must NOT be flagged outdated in a loop');
+    assert.equal(mcpNeed.outdated, false, 'MCP side-cars v2.1.0 must NOT be flagged outdated in a loop');
     assert.equal(
       countPendingTargetUpdates(dir),
       0,

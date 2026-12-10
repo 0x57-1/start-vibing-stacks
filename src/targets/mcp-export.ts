@@ -15,7 +15,7 @@ import { homedir } from 'os';
 import { dirname, join, resolve } from 'path';
 
 /** Bump when export shape / source merge changes (manifest freshness). */
-export const MCP_EXPORT_VERSION = '2.0.0';
+export const MCP_EXPORT_VERSION = '2.1.0';
 export const GROK_RULES_VERSION = '1.4.0';
 
 export type ClaudeMcpServers = Record<string, Record<string, unknown>>;
@@ -178,8 +178,16 @@ export function toKimiServerEntry(cfg: Record<string, unknown>): Record<string, 
   const out: Record<string, unknown> = {};
 
   if (typeof cfg.command === 'string') {
-    out.command = cfg.command;
-    if (Array.isArray(cfg.args)) out.args = cfg.args;
+    const command = cfg.command;
+    out.command = command;
+    if (Array.isArray(cfg.args)) {
+      const args = cfg.args.map(String);
+      const isNpx = command === 'npx' || command.endsWith('/npx') || command.endsWith('\\npx.cmd');
+      if (isNpx && !args.some((a) => a === '-y' || a === '--yes')) {
+        args.unshift('-y');
+      }
+      out.args = args;
+    }
     if (cfg.env && typeof cfg.env === 'object') out.env = cfg.env;
     if (typeof cfg.cwd === 'string') out.cwd = cfg.cwd;
     return out;
@@ -325,8 +333,19 @@ export function toKimiMcpJson(
   servers: ClaudeMcpServers,
   existing: Record<string, Record<string, unknown>> = {}
 ): string {
-  const mcpServers: Record<string, Record<string, unknown>> = { ...existing };
+  const mcpServers: Record<string, Record<string, unknown>> = {};
+  // Preserve unrelated user-authored servers, but purge stale mysql entries that crash Kimi on boot.
+  for (const [name, cfg] of Object.entries(existing)) {
+    if (cfg && typeof cfg === 'object' && isMysqlMcp(name, cfg)) continue;
+    mcpServers[name] = cfg;
+  }
   for (const [name, cfg] of Object.entries(servers)) {
+    // Kimi has no per-server enabled=false toggle and @benborla29/mcp-server-mysql calls
+    // process.exit(1) after stdio connect whenever MySQL isn't reachable on startup.
+    if (cfg.disabled === true || cfg.enabled === false || isMysqlMcp(name, cfg)) {
+      delete mcpServers[name];
+      continue;
+    }
     mcpServers[name] = toKimiServerEntry(cfg);
   }
   return JSON.stringify({ mcpServers }, null, 2) + '\n';
@@ -470,18 +489,28 @@ function envString(env: Record<string, unknown> | undefined, key: string): strin
   return typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
 }
 
-/**
- * MySQL MCP with empty MYSQL_* is flaky (connects then health unavailable) and
- * slows /mcps. Start disabled until real env is filled.
- */
-export function isMysqlMissingEnv(name: string, cfg: Record<string, unknown>): boolean {
+function isUnresolvedEnvValue(value: string): boolean {
+  if (!value) return true;
+  return /\$\{[^}]+\}/.test(value) || /^\$[A-Za-z_][A-Za-z0-9_]*$/.test(value);
+}
+
+/** True when a server entry points at the MySQL MCP (`mysql` / `@benborla29/mcp-server-mysql`). */
+export function isMysqlMcp(name: string, cfg: Record<string, unknown>): boolean {
   const n = name.toLowerCase();
   const args = Array.isArray(cfg.args) ? cfg.args.map(String).join(' ') : '';
-  const isMysql =
+  return (
     n === 'mysql' ||
     n.includes('mysql') ||
-    /mcp-server-mysql|@benborla29\/mcp-server-mysql/i.test(args);
-  if (!isMysql) return false;
+    /mcp-server-mysql|@benborla29\/mcp-server-mysql/i.test(args)
+  );
+}
+
+/**
+ * MySQL MCP with empty or unexpanded MYSQL_* is flaky (connects then calls process.exit(1))
+ * and slows /mcps. Start disabled in Grok/Codex and drop in Cursor/Kimi.
+ */
+export function isMysqlMissingEnv(name: string, cfg: Record<string, unknown>): boolean {
+  if (!isMysqlMcp(name, cfg)) return false;
   const env =
     cfg.env && typeof cfg.env === 'object' && !Array.isArray(cfg.env)
       ? (cfg.env as Record<string, unknown>)
@@ -489,7 +518,7 @@ export function isMysqlMissingEnv(name: string, cfg: Record<string, unknown>): b
   const host = envString(env, 'MYSQL_HOST');
   const user = envString(env, 'MYSQL_USER');
   const db = envString(env, 'MYSQL_DATABASE');
-  return !host || !user || !db;
+  return isUnresolvedEnvValue(host) || isUnresolvedEnvValue(user) || isUnresolvedEnvValue(db);
 }
 
 /**

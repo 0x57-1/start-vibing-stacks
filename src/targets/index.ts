@@ -48,6 +48,7 @@ export {
   filterServersForExport,
   isClaudeAiConnector,
   isVercelStackMcp,
+  isMysqlMcp,
   isMysqlMissingEnv,
   isOauthLikelyUrl,
   MCP_EXPORT_VERSION,

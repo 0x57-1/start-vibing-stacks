@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-10 · main · v3.10.2
+Fixed Kimi Code `mysql` MCP startup crash (`connected · 1 tool (stdio)` → `closed unexpectedly`): `@benborla29/mcp-server-mysql` calls `process.exit(1)` asynchronously after stdio connect whenever MySQL isn't reachable on boot, and `toKimiMcpJson()` previously exported it without filtering. Bumped `MCP_EXPORT_VERSION` to `2.1.0` so `migrate --apply` strips `mysql` (including stale entries in `.kimi-code/mcp.json`) and disabled entries, ensures `npx -y` for Kimi, detects unexpanded `${DB_*}` placeholders in `isMysqlMissingEnv()`, and warns via `svs doctor` (`mcp.kimi`).
+
 ### 2026-12-05 · main · v3.10.1
 Made all five targets exploration-first instead of stack-locked: SVS tools/stacks are defaults rather than allowlists, research and local reversible prototypes need no approval, and missing tools/sources/caches trigger alternative methods instead of premature blockers. Relaxed spec/research/design ceremonies and limited unresolved remote security scope to the active action only, preserving concrete abuse limits, destructive-action confirmation, and CRITICAL/HIGH vetoes. Updated `autonomous-planning` v1.1.0, contextual security v1.1.0, policy pack v2.9.0, router v2.5.0, UPS v1.36.0, and research/resilience/cache/UI routines.
 
@@ -36,9 +39,6 @@ Hardened Claude BypassMode end-to-end: migrated project `.claude/settings.json` 
 
 ### 2026-12-04 · main · v3.5.1
 Fixed infinite "1 update waiting" loop caused by hardcoded `1.[2-9]` regex in `mcpExportNeedsUpdate()` (`src/targets/manifest.ts`) rejecting `# svs-version: 2.0.0` in `.grok/config.toml`; expanded `runMigrateQuiet()` receipts for MCP/Cursor/`.agents/skills`/Grok agents and added `syncTargets` idempotency regression test.
-
-### 2026-12-04 · main · v3.5.0
-Unified BypassMode across all 5 targets: Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), Claude (`--dangerously-skip-permissions`), and Cursor CLI (`.cursor/cli.json`), plus `--safe` / `SVS_BYPASS=0` toggle, `plan-gate` & `stop-validator`/`user-prompt-submit` fixes, and 9th test suite (`flow-simulation.test.ts`).
 
 ---
 

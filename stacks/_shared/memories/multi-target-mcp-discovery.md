@@ -64,7 +64,7 @@ SVS **merges** Claude MCP from user-global + project, **filters**, then writes:
 | `session.create` many minutes; MCP handshake &lt;1s | Loading huge Claude skill trees (`~/.claude/skills/cybersecurity-suite` etc.) via `compat.claude.skills` |
 | `/mcps` spinner forever | Extensions modal also scans marketplace + skills; OAuth github/sentry noise |
 | 2 fail in doctor | github/sentry OAuth without `~/.grok/mcp_credentials.json` |
-| mysql flaky | `MYSQL_HOST=""` etc. — export starts `enabled=false` |
+| mysql flaky / Kimi `closed unexpectedly` | `@benborla29/mcp-server-mysql` runs eager `pool.getConnection()` → `process.exit(1)` after stdio connect when DB is unreachable/unconfigured. Kimi drops `mysql` on export (`migrate --apply` purges stale `.kimi-code/mcp.json` entries); Grok/Codex start unconfigured `mysql` `enabled=false`; Cursor drops empty/unresolved `${DB_*}` `mysql` |
 
 Migrate writes `~/.grok` SVS:COMPAT: `mcps/hooks/skills=false`, `agents/rules=true`, `disabled=["vercel"]`. Project OAuth + empty-mysql stay `enabled=false`. Trust: `/hooks-trust`. Restart Grok after migrate. Flip `skills=true` only if you need Claude skill parity and accept slow boot.
 

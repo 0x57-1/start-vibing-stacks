@@ -25,6 +25,7 @@ import {
   DESIGN_SYSTEM_SKILL_REL,
   hasFrontendLayout,
   hooksExportNeedsUpdate,
+  isMysqlMcp,
   isMysqlMissingEnv,
   mcpExportNeedsUpdate,
   packageManifestNeedsUpdate,
@@ -687,14 +688,40 @@ function checkMcpConfigs(projectDir: string): DoctorCheck[] {
   const kimiMcp = join(projectDir, '.kimi-code', 'mcp.json');
   if (existsSync(kimiMcp)) {
     try {
-      const parsed = JSON.parse(readFileSync(kimiMcp, 'utf8')) as { mcpServers?: Record<string, unknown> };
-      const count = parsed?.mcpServers ? Object.keys(parsed.mcpServers).length : 0;
-      checks.push({
-        id: 'mcp.kimi',
-        category: 'MCP',
-        severity: 'ok',
-        message: `.kimi-code/mcp.json valid (${count} server(s))`,
-      });
+      const parsed = JSON.parse(readFileSync(kimiMcp, 'utf8')) as {
+        mcpServers?: Record<string, Record<string, unknown>>;
+      };
+      const servers = parsed?.mcpServers && typeof parsed.mcpServers === 'object' ? parsed.mcpServers : {};
+      const count = Object.keys(servers).length;
+      const warns: string[] = [];
+      for (const [name, cfg] of Object.entries(servers)) {
+        if (!cfg || typeof cfg !== 'object') continue;
+        if (isMysqlMcp(name, cfg)) {
+          warns.push(`${name}: @benborla29/mcp-server-mysql exits unexpectedly in Kimi when DB is unreachable on boot`);
+        } else if (typeof cfg.command === 'string') {
+          const cmd = cfg.command;
+          const args = Array.isArray(cfg.args) ? cfg.args.map(String) : [];
+          if ((cmd === 'npx' || cmd.endsWith('/npx')) && !args.some((a) => a === '-y' || a === '--yes')) {
+            warns.push(`${name}: npx without -y may hang Kimi stdio startup`);
+          }
+        }
+      }
+      if (warns.length > 0) {
+        checks.push({
+          id: 'mcp.kimi',
+          category: 'MCP',
+          severity: 'warn',
+          message: `.kimi-code/mcp.json warning(s): ${warns.slice(0, 3).join('; ')}`,
+          fix: 'Run `npx start-vibing-stacks migrate --target kimi --apply` to clean .kimi-code/mcp.json.',
+        });
+      } else {
+        checks.push({
+          id: 'mcp.kimi',
+          category: 'MCP',
+          severity: 'ok',
+          message: `.kimi-code/mcp.json valid (${count} server(s))`,
+        });
+      }
     } catch {
       checks.push({
         id: 'mcp.kimi',
