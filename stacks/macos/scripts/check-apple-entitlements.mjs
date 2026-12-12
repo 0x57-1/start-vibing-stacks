@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.1.0
+// @sv-version: 1.2.0
 /**
  * Static security gate for macOS / iOS Apple projects:
  *  - Flags dangerous entitlements (disable-library-validation, allow-dyld-environment-variables,
@@ -8,13 +8,24 @@
  *  - Flags hardcoded API secrets / private keys in plist or Swift sources.
  *  - Flags insecure Swift patterns: UserDefaults/@AppStorage storing tokens/secrets,
  *    Process() calling /bin/sh -c or /bin/zsh -c, 128-bit SymmetricKey, unsafe
- *    NSKeyedUnarchiver, and Logger logging secrets with privacy: .public.
+ *    NSKeyedUnarchiver, Logger logging secrets with privacy: .public, and
+ *    unconditional App Attest / certificate-pinning bypasses.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const ROOT = process.argv[2] ? resolve(process.cwd(), process.argv[2]) : process.cwd();
-const SKIP_DIRS = new Set(['.git', '.build', '.build-xcode', 'DerivedData', 'Pods', 'Carthage', 'node_modules', '.claude']);
+const SKIP_DIRS = new Set([
+  '.git',
+  '.build',
+  '.build-xcode',
+  '.build-xcode-ios',
+  'DerivedData',
+  'Pods',
+  'Carthage',
+  'node_modules',
+  '.claude',
+]);
 
 const DANGEROUS_ENTITLEMENTS = [
   'com.apple.security.cs.disable-library-validation',
@@ -60,6 +71,11 @@ const SWIFT_WARN_RULES = [
     re: /NSKeyedUnarchiver\.unarchiveObject\s*\(/,
     msg: 'legacy NSKeyedUnarchiver without requiresSecureCoding (CWE-502) — use Codable or unarchivedObject(ofClass:from:)',
   },
+  {
+    id: 'keychain-always-accessible',
+    re: /kSecAttrAccessibleAlways(?:ThisDeviceOnly)?\b/,
+    msg: 'deprecated kSecAttrAccessibleAlways (CWE-922) — use kSecAttrAccessibleWhenUnlockedThisDeviceOnly or AfterFirstUnlockThisDeviceOnly',
+  },
 ];
 
 const errors = [];
@@ -84,6 +100,9 @@ function walk(dir) {
         if (re.test(txt)) {
           errors.push(`${rel}: dangerous entitlement enabled (${key})`);
         }
+      }
+      if (/<key>get-task-allow<\/key>\s*<true\s*\/>/.test(txt) && /release/i.test(rel)) {
+        errors.push(`${rel}: get-task-allow enabled in Release entitlements`);
       }
     } else if (ent.name === 'Info.plist' || ent.name.endsWith('.plist')) {
       const txt = readFileSync(p, 'utf8');

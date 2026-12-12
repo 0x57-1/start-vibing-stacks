@@ -133,8 +133,28 @@ export function isNativeUi(frontend?: string, stack?: string): boolean {
   return frontend === 'native' || stack === 'react-native';
 }
 
+export function isIosUi(projectDir: string, stack?: string): boolean {
+  if (stack === 'ios') return true;
+  if (stack && stack !== 'ios') return false;
+  try {
+    const entries = readdirSync(projectDir);
+    for (const proj of entries.filter((e) => e.endsWith('.xcodeproj'))) {
+      const pbx = join(projectDir, proj, 'project.pbxproj');
+      if (!existsSync(pbx)) continue;
+      const txt = readFileSync(pbx, 'utf8');
+      if (/\bSDKROOT\s*=\s*iphoneos\b/i.test(txt) || /\bIPHONEOS_DEPLOYMENT_TARGET\s*=/.test(txt)) {
+        return true;
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
 export function isMacosUi(projectDir: string, stack?: string): boolean {
-  return stack === 'macos' || hasMacosBundleMarker(projectDir);
+  if (stack === 'ios') return false;
+  return stack === 'macos' || (!isIosUi(projectDir, stack) && hasMacosBundleMarker(projectDir));
 }
 
 export function isAngularUi(projectDir: string, frontend?: string): boolean {
@@ -149,7 +169,7 @@ export function hasFrontendLayout(
   frontend?: string,
   stack?: string
 ): boolean {
-  if (stack === 'macos' || stack === 'react-native') return true;
+  if (stack === 'macos' || stack === 'ios' || stack === 'react-native') return true;
   if (frontend && frontend !== 'none') return true;
   const deps = pkgDeps(projectDir);
   if (FRONTEND_DEPS.some((d) => d in deps)) return true;
@@ -515,6 +535,71 @@ When a pattern is decided: update this file in the same commit.
 `;
 }
 
+function seedDesignSystemBodyIos(projectName: string, sources: string[]): string {
+  const sourceList =
+    sources.length > 0
+      ? sources.map((s) => `- \`${s}\``).join('\n')
+      : '- _(none yet — add your Asset Catalog color sets, font tokens, or Theme Swift file here once created)_';
+
+  return `---
+name: design-system
+description: >-
+  THE ${projectName} UI standard — native iOS / Apple HIG decisions THIS app
+  already made (TabView, NavigationStack, sheets/detents, Liquid Glass,
+  semantic colors, Dynamic Type, haptics, SwiftUI vs UIKit surfaces). Start
+  here for any iOS UI edit. Companion: ios-ui-hig.
+---
+
+# ${projectName} — project UI standard (iOS / Apple HIG)
+
+**You are in the right place if the question is "what does THIS iOS app look like".**
+This file is the standard. It is not a vendor dump.
+
+Claude, Codex, Cursor, Grok, and Kimi all Read this standard (mirrored as real
+copies to \`.agents/skills/design-system/\`, \`.grok/skills/design-system/\`, and
+\`.kimi-code/skills/design-system/\`). **Never delete or rewrite this skill** on
+migrate. Append a decision in the same commit as the UI change.
+
+## Precedence
+
+| Layer | Where | Job |
+|---|---|---|
+| **1. Standard** | this skill | What this repo already decided |
+| **2. In-repo assets** | Asset Catalog color sets / Theme Swift files | Measurements win if this file is stale |
+| **3. Implementation** | skill \`ios-ui-hig\` + \`ios-app\` | SwiftUI 6+ / UIKit / iOS HIG |
+
+Do **not** load web Tailwind/Preline/Playwright routines on this stack.
+
+## Sources already in the repo
+
+${sourceList}
+
+Read those first. Lift decisions here.
+
+## Decisions
+
+<!-- Append. Do not erase a row because a new screen looks different — fix the screen. -->
+
+| Area | Use | Do not |
+|---|---|---|
+| Navigation | \`TabView\` + \`NavigationStack(path:)\` + \`.sheet\` with \`.presentationDetents\` | Nested \`NavigationStack\` or custom fake bottom tab bars |
+| Colors & Mode | Asset Catalog Light+Dark+HighContrast + \`Color(.systemBackground)\` | Hardcoded light-only hex values |
+| Glass & Safe Area | Selective \`.glassEffect()\` on floating controls + \`.safeAreaInset\` | Hardcoded notch/Dynamic Island pixel offsets |
+| Type, Haptics & A11y | Dynamic Type (\`relativeTo:\` / \`@ScaledMetric\`), 44pt targets, \`.sensoryFeedback\`, VoiceOver | Fixed heights that clip scaled text or missing labels |
+
+## Maintenance
+
+When a pattern is decided: update this file in the same commit.
+
+## See Also
+
+- \`ios-ui-hig\` — SwiftUI 6+ / iOS 26 Liquid Glass / TabView / sheets / UIKit bridging / XCUITest
+- \`ios-app\` — Xcode MCP (\`xcrun mcpbridge\`), APNs, Privacy Manifest, TestFlight
+- \`ios-security-attest\` — App Attest, Keychain + Secure Enclave, URLSession auth
+- \`swift-ios\` — local \`node scripts/ios-dev.mjs\` & \`xcrun simctl\` commands
+`;
+}
+
 /** Mirror `.claude/skills/design-system/SKILL.md` to `.grok`, `.agents`, and `.kimi-code` (non-destructive). */
 export function mirrorDesignSystemToTargets(projectDir: string): string[] {
   const src = join(projectDir, DESIGN_SYSTEM_SKILL_REL);
@@ -557,21 +642,24 @@ export function ensureProjectDesignSystem(
       'project';
     const filteredSources = sources.filter((s) => !s.endsWith('design-system/SKILL.md'));
     const native = isNativeUi(opts.frontend, opts.stack);
-    const macos = !native && isMacosUi(projectDir, opts.stack);
-    const angular = !native && !macos && isAngularUi(projectDir, opts.frontend);
+    const ios = !native && isIosUi(projectDir, opts.stack);
+    const macos = !native && !ios && isMacosUi(projectDir, opts.stack);
+    const angular = !native && !ios && !macos && isAngularUi(projectDir, opts.frontend);
     const preline =
-      native || macos || angular
+      native || ios || macos || angular
         ? false
         : wantsPrelineMoon(projectDir, opts.prelineMoon, opts.frontend, opts.stack);
 
     mkdirSync(dirname(dest), { recursive: true });
     const body = native
       ? seedDesignSystemBodyNative(String(name), filteredSources)
-      : macos
-        ? seedDesignSystemBodyMacos(String(name), filteredSources)
-        : angular
-          ? seedDesignSystemBodyAngular(String(name), filteredSources)
-          : seedDesignSystemBody(String(name), filteredSources, preline, hasGlobalPrelineCorpus());
+      : ios
+        ? seedDesignSystemBodyIos(String(name), filteredSources)
+        : macos
+          ? seedDesignSystemBodyMacos(String(name), filteredSources)
+          : angular
+            ? seedDesignSystemBodyAngular(String(name), filteredSources)
+            : seedDesignSystemBody(String(name), filteredSources, preline, hasGlobalPrelineCorpus());
     writeFileSync(dest, body);
     seeded = true;
   }

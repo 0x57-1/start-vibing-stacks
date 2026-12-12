@@ -39,6 +39,7 @@ Read `.claude/config/active-project.json` for `stack` and `frontend`. Then start
 | `python` + a web UI | `uvicorn` or `manage.py runserver 127.0.0.1:8000` | `http://127.0.0.1:8000` |
 | `react-native` | do not boot Playwright | Jest + RNTL |
 | `macos` | do not boot Playwright | `xcodebuild test` |
+| `ios` | do not boot Playwright | `node scripts/ios-dev.mjs test` (iPhone Simulator) |
 
 `composer harness` wins when `scripts/harness-serve.sh` exists: it already binds `127.0.0.1` and a throwaway SQLite. Use it instead of `artisan serve`.
 

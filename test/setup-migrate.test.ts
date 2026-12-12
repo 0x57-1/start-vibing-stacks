@@ -17,6 +17,8 @@ import {
 import { exportKimiAgents } from '../src/targets/kimi-agents.ts';
 import { exportKimiSkills } from '../src/targets/kimi-skills.ts';
 import { detectFrontend, detectNodeFramework, detectProject } from '../src/detector.ts';
+import { filterServersForExport } from '../src/targets/mcp-export.ts';
+import { setupProject } from '../src/setup.ts';
 import {
   AGENTS_DESIGN_SYSTEM_REL,
   DESIGN_SYSTEM_SKILL_REL,
@@ -363,6 +365,97 @@ test('pruneBlockedSkillDirs drops offensive packs while preserving defensive ski
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+async function testAsync(name: string, fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn();
+    console.log(`ok   ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.log(`FAIL ${name}\n     ${(err as Error).message}`);
+  }
+}
+
+await testAsync('iOS native stack detects iOS Xcode projects, shares Apple skills, seeds iOS design-system, and exports Xcode MCP', async () => {
+  const iosDir = mkdtempSync(join(tmpdir(), 'svs-ios-stack-'));
+  const macDir = mkdtempSync(join(tmpdir(), 'svs-mac-detect-'));
+  try {
+    // 1. iOS .xcodeproj detection vs macOS .xcodeproj detection
+    mkdirSync(join(iosDir, 'MyPhoneApp.xcodeproj'), { recursive: true });
+    writeFileSync(
+      join(iosDir, 'MyPhoneApp.xcodeproj', 'project.pbxproj'),
+      'SDKROOT = iphoneos;\nIPHONEOS_DEPLOYMENT_TARGET = 18.0;\nTARGETED_DEVICE_FAMILY = "1,2";\n'
+    );
+    const iosDetected = detectProject(iosDir);
+    assert.equal(iosDetected.stacks[0]?.id, 'ios', `expected ios first, got ${JSON.stringify(iosDetected.stacks)}`);
+    assert.equal(detectFrontend(iosDir, 'ios'), 'none');
+
+    mkdirSync(join(macDir, 'MyMacApp.xcodeproj'), { recursive: true });
+    writeFileSync(
+      join(macDir, 'MyMacApp.xcodeproj', 'project.pbxproj'),
+      'SDKROOT = macosx;\nMACOSX_DEPLOYMENT_TARGET = 15.0;\n'
+    );
+    const macDetected = detectProject(macDir);
+    assert.equal(macDetected.stacks[0]?.id, 'macos', `expected macos first, got ${JSON.stringify(macDetected.stacks)}`);
+
+    // 2. Full setupProject for stack=ios
+    const ok = await setupProject(
+      iosDir,
+      {
+        name: 'MyPhoneApp',
+        stack: 'ios',
+        framework: 'swiftui-uikit',
+        database: 'swiftdata',
+        frontend: 'none',
+        deploy: 'testflight',
+        mcps: ['xcode'],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true }
+    );
+    assert.equal(ok, true);
+
+    // 3. Dedicated + shared cross-Apple skills present in .claude/skills and curated targets
+    for (const s of ['ios-app', 'ios-ui-hig', 'ios-security-attest', 'swift-ios', 'apple-security', 'apple-testing', 'apple-ai']) {
+      assert.equal(existsSync(join(iosDir, '.claude/skills', s, 'SKILL.md')), true, `missing .claude skill ${s}`);
+      assert.equal(existsSync(join(iosDir, '.agents/skills', s, 'SKILL.md')), true, `missing .agents skill ${s}`);
+    }
+    const curated = resolveProjectCuratedSkills(iosDir);
+    assert.ok(curated.includes('ios-security-attest'));
+    assert.ok(curated.includes('apple-security'));
+    assert.ok(!curated.includes('axios-http-client'));
+    assert.ok(!curated.includes('playwright-automation'));
+
+    // 4. iOS memory, scripts, workflows, CLAUDE.md, and 4-target design-system seed
+    const mems = memoryFilesForStack('ios', 'none');
+    assert.ok(mems.includes('.claude/memories/ios-native.md'));
+    assert.ok(!mems.includes('.claude/memories/macos-native.md'));
+    assert.equal(existsSync(join(iosDir, 'scripts/ios-dev.mjs')), true);
+    assert.equal(existsSync(join(iosDir, 'scripts/check-apple-entitlements.mjs')), true);
+    assert.equal(existsSync(join(iosDir, '.github/workflows/ci.yml')), true);
+    assert.ok(readFileSync(join(iosDir, 'CLAUDE.md'), 'utf8').includes('iPhone Simulator'));
+
+    const dsBody = readFileSync(join(iosDir, DESIGN_SYSTEM_SKILL_REL), 'utf8');
+    assert.ok(dsBody.includes('iOS / Apple HIG'));
+    assert.equal(existsSync(join(iosDir, AGENTS_DESIGN_SYSTEM_REL)), true);
+    assert.equal(existsSync(join(iosDir, GROK_DESIGN_SYSTEM_REL)), true);
+    assert.equal(existsSync(join(iosDir, KIMI_DESIGN_SYSTEM_REL)), true);
+
+    // 5. MCP export keeps only xcrun mcpbridge for ios
+    const filtered = filterServersForExport(
+      {
+        playwright: { command: 'npx', args: ['-y', '@playwright/mcp@latest'] },
+        context7: { command: 'npx', args: ['-y', '@upstash/context7-mcp'] },
+      },
+      'ios'
+    );
+    assert.deepEqual(Object.keys(filtered.servers), ['xcode']);
+    assert.equal(filtered.servers.xcode?.command, 'xcrun');
+  } finally {
+    rmSync(iosDir, { recursive: true, force: true });
+    rmSync(macDir, { recursive: true, force: true });
   }
 });
 

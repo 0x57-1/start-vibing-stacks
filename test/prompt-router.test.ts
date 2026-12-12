@@ -269,6 +269,25 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
 
   const appleAi = routePrompt('integre FoundationModels @Generable e SpeechAnalyzer no app macOS', 'macos')!;
   assert.ok(renderRouteDirective(appleAi, 'claude').includes('.claude/skills/apple-ai/SKILL.md'));
+
+  const iosUi = routePrompt('crie uma tela SwiftUI com TabView, NavigationStack e sheet no iPhone Simulator', 'ios')!;
+  assert.equal(iosUi.visualUi, false);
+  const iosUiOut = renderRouteDirective(iosUi, 'claude');
+  assert.ok(iosUiOut.includes('.claude/skills/ios-ui-hig/SKILL.md'), iosUiOut);
+  assert.ok(iosUiOut.includes('.claude/skills/ios-app/SKILL.md'), iosUiOut);
+
+  const iosAttest = routePrompt('implemente App Attest e assinatura de device key no Secure Enclave com Keychain', 'ios')!;
+  const iosAttestOut = renderRouteDirective(iosAttest, 'codex');
+  assert.ok(iosAttestOut.includes('.agents/skills/ios-security-attest/SKILL.md'), iosAttestOut);
+  assert.ok(iosAttestOut.includes('.agents/skills/apple-security/SKILL.md'), iosAttestOut);
+
+  const iosAi = routePrompt('use FoundationModels e sqlite-vec no app iOS nativo', 'ios')!;
+  const iosAiOut = renderRouteDirective(iosAi, 'grok');
+  assert.ok(iosAiOut.includes('.grok/skills/apple-ai/SKILL.md'), iosAiOut);
+  assert.ok(iosAiOut.includes('.grok/skills/sqlite-vec/SKILL.md'), iosAiOut);
+
+  const iosNoAxios = routePrompt('corrija o refresh token no URLSession do app iOS', 'ios')!;
+  assert.ok(!renderRouteDirective(iosNoAxios, 'claude').includes('axios-http-client'));
 });
 
 if (failed > 0) {

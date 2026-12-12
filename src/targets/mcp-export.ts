@@ -463,14 +463,17 @@ export function filterServersForExport(
       dropped.push(name);
       continue;
     }
-    if (stackId === 'macos' && !isXcodeMcp(name, cfg)) {
+    if ((stackId === 'macos' || stackId === 'ios') && !isXcodeMcp(name, cfg)) {
       dropped.push(name);
       continue;
     }
     out[name] = cfg;
   }
 
-  if (stackId === 'macos' && !Object.entries(out).some(([name, cfg]) => isXcodeMcp(name, cfg))) {
+  if (
+    (stackId === 'macos' || stackId === 'ios') &&
+    !Object.entries(out).some(([name, cfg]) => isXcodeMcp(name, cfg))
+  ) {
     out.xcode = { command: 'xcrun', args: ['mcpbridge'] };
   }
 
@@ -771,7 +774,7 @@ export function exportMcpToTargets(
   const stackId = opts.stack !== undefined ? opts.stack : readProjectStack(projectDir);
   const loaded = loadProjectMcpServers(projectDir) ?? {};
   const sources = listMcpSourceLabels(projectDir);
-  if (stackId !== 'macos' && Object.keys(loaded).length === 0) {
+  if (stackId !== 'macos' && stackId !== 'ios' && Object.keys(loaded).length === 0) {
     return {
       kimiWritten: false,
       grokWritten: false,

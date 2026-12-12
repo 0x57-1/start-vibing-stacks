@@ -78,6 +78,7 @@ export const STACK_MEMORY_FILES: Record<string, readonly string[]> = {
   php: ['.claude/memories/laravel-page-layout.md'],
   python: ['.claude/memories/python-automation.md'],
   macos: ['.claude/memories/macos-native.md'],
+  ios: ['.claude/memories/ios-native.md'],
   'react-native': [
     '.claude/memories/react-native-authorization.md',
     '.claude/memories/expo-router-modules.md',
@@ -100,7 +101,7 @@ export function memoryFilesForStack(
       : frontendOrOpts === null
         ? true
         : frontendOrOpts.hasWebUi !== false;
-  const dropWeb = !hasWebUi || stackId === 'react-native' || stackId === 'macos';
+  const dropWeb = !hasWebUi || stackId === 'react-native' || stackId === 'macos' || stackId === 'ios';
   const base = CRITICAL_MEMORY_FILES.filter((m) => !(dropWeb && m === DESIGN_SYSTEM_MEMORY));
   const extra = stackId && STACK_MEMORY_FILES[stackId] ? STACK_MEMORY_FILES[stackId]! : [];
   return [...base, ...extra];

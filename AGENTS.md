@@ -1,5 +1,5 @@
 ---
-svs-version: 2.9.0
+svs-version: 2.10.0
 generated-by: start-vibing-stacks
 targets: kimi, grok, codex, cursor
 ---
@@ -12,7 +12,7 @@ targets: kimi, grok, codex, cursor
 
 ## 30 Seconds Overview
 
-CLI tool published to npm as `start-vibing-stacks`. Generates a complete multi-agent setup (`.claude/`, `.agents/skills/`, `.codex/`, `.cursor/`, `.grok/`, `.kimi-code/`, `CLAUDE.md`, `AGENTS.md`) for PHP, Node.js, Python, React Native/Expo, and macOS across macOS, Linux/WSL, and Windows. Ships `migrate` (idempotent diff/upgrade) and `doctor` (offline repo health & CVE check).
+CLI tool published to npm as `start-vibing-stacks`. Generates a complete multi-agent setup (`.claude/`, `.agents/skills/`, `.codex/`, `.cursor/`, `.grok/`, `.kimi-code/`, `CLAUDE.md`, `AGENTS.md`) for PHP, Node.js, Python, React Native/Expo, iOS Native, and macOS across macOS, Linux/WSL, and Windows. Ships `migrate` (idempotent diff/upgrade) and `doctor` (offline repo health & CVE check).
 
 Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
@@ -29,6 +29,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 | Release | GitHub Actions: `auto-release.yml` (push to main with `package.json` bump → test → release → `npm publish --provenance`) |
 
 ## Recent Changes (mirrored from CLAUDE.md)
+
+### 2026-12-12 · main · v3.11.0
+Added dedicated 6th stack `ios` (iOS Native — SwiftUI + UIKit): ships `stacks/ios/` (`stack.json`, `ios-native.md`, `ios-app`, `ios-ui-hig`, `ios-security-attest`, `swift-ios`, `ios-dev.mjs` iPhone Simulator runner, `check-apple-entitlements.mjs` v1.2.0, `ci.yml`/`security.yml`) + `templates/CLAUDE-ios.md`, shares cross-Apple skills without duplication, differentiates iOS vs macOS `.xcodeproj` in `detector.ts`, exports `xcrun mcpbridge` + iOS `design-system` across all 5 targets, and updates `prompt-router` (v2.6.0), `security-auditor` (v2.9.0 / Grok v2.2.0), `tester`, `documenter`, `stop-validator` (v1.16.0), `policy-pack` (v2.10.0), and `svs doctor`.
 
 ### 2026-12-10 · main · v3.10.2
 Fixed Kimi Code `mysql` MCP startup crash (`connected · 1 tool (stdio)` → `closed unexpectedly`): bumped `MCP_EXPORT_VERSION` to `2.1.0` so `migrate --apply` strips `mysql` (including stale `.kimi-code/mcp.json` entries) and disabled entries, enforces `npx -y` for Kimi, detects unexpanded `${DB_*}` placeholders in `isMysqlMissingEnv()`, and warns via `svs doctor` (`mcp.kimi`).

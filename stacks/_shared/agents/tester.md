@@ -1,7 +1,7 @@
 ---
 name: tester
-version: 1.6.0
-description: "AUTOMATICALLY invoke AFTER implementing any function or utility. Picks the stack from active-project.json and runs that stack's check. PHP or React UI: boots 127.0.0.1 headless (artisan + Vite) without asking. Expo is Jest. macOS is xcodebuild. Podman only when a test needs a database."
+version: 1.7.0
+description: "AUTOMATICALLY invoke AFTER implementing any function or utility. Picks the stack from active-project.json and runs that stack's check. PHP or React UI: boots 127.0.0.1 headless (artisan + Vite) without asking. Expo is Jest. iOS/macOS is xcodebuild (iPhone Simulator on iOS). Podman only when a test needs a database."
 model: claude-opus-5-5
 tools: Read, Write, Edit, Bash, Grep, Glob
 skills: test-coverage, playwright-automation
@@ -25,7 +25,8 @@ This tells you which framework to use:
 | `nodejs` | `bun run test` or `npm test` | `dev` on `127.0.0.1`. Headless Playwright on the URL it prints. |
 | `python` | `pytest` | Web UI: `uvicorn` or `runserver` on `127.0.0.1`, then the same headless walk. |
 | `react-native` | Jest + RNTL | One simulator after the tests, when a screen changed. No Playwright. |
-| `macos` | `xcodebuild test` | No Playwright. No Vite. The simulator is the check. |
+| `macos` | `xcodebuild test` | No Playwright. No Vite. The macOS app / Xcode Preview is the check. |
+| `ios` | `node scripts/ios-dev.mjs test` (`xcodebuild test`) | No Playwright. No Vite. The iPhone Simulator (`XCUITest` / `#Preview`) is the check. |
 
 Prefer `commands.test` from `active-project.json` when set.
 

@@ -35,6 +35,7 @@ test('all stack.json and package.json files are valid JSON', () => {
     'stacks/python/stack.json',
     'stacks/react-native/stack.json',
     'stacks/macos/stack.json',
+    'stacks/ios/stack.json',
   ];
   for (const rel of files) {
     const raw = readFileSync(join(ROOT, rel), 'utf8');
@@ -92,12 +93,28 @@ test('retired remote jev-judge files are gone', () => {
   assert.equal(existsSync(join(ROOT, 'stacks/_shared/hooks/prompt-router.ts')), true);
 });
 
-test('react-native and macos ship both CI/security workflows and static security scripts', () => {
+test('react-native, macos, and ios ship both CI/security workflows and static security scripts', () => {
   assert.equal(existsSync(join(ROOT, 'stacks/react-native/workflows/security.yml')), true);
   assert.equal(existsSync(join(ROOT, 'stacks/react-native/scripts/check-expo-public-secrets.mjs')), true);
   assert.equal(existsSync(join(ROOT, 'stacks/macos/workflows/ci.yml')), true);
   assert.equal(existsSync(join(ROOT, 'stacks/macos/workflows/security.yml')), true);
   assert.equal(existsSync(join(ROOT, 'stacks/macos/scripts/check-apple-entitlements.mjs')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/ios/workflows/ci.yml')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/ios/workflows/security.yml')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/ios/scripts/ios-dev.mjs')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/ios/scripts/check-apple-entitlements.mjs')), true);
+  assert.equal(existsSync(join(ROOT, 'templates/CLAUDE-ios.md')), true);
+  assert.equal(existsSync(join(ROOT, 'stacks/ios/memories/ios-native.md')), true);
+  for (const s of ['ios-app', 'ios-ui-hig', 'ios-security-attest', 'swift-ios']) {
+    assert.equal(existsSync(join(ROOT, 'stacks/ios/skills', s, 'SKILL.md')), true);
+  }
+  const iosStack = JSON.parse(readFileSync(join(ROOT, 'stacks/ios/stack.json'), 'utf8')) as {
+    commands: Record<string, string>;
+    qualityGates: Array<{ name: string }>;
+  };
+  assert.ok(iosStack.commands.build?.includes('ios-dev.mjs'));
+  assert.ok(iosStack.commands.test?.includes('ios-dev.mjs'));
+  assert.ok(iosStack.qualityGates.length >= 3);
 });
 
 test('post-quantum cryptography and apple-security skills ship with valid frontmatter', () => {

@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-12 · main · v3.11.0
+Added dedicated 6th stack `ios` (iOS Native — SwiftUI + UIKit): ships `stacks/ios/` (`stack.json`, `ios-native.md`, `ios-app`, `ios-ui-hig`, `ios-security-attest`, `swift-ios`, `ios-dev.mjs` iPhone Simulator runner, `check-apple-entitlements.mjs` v1.2.0, `ci.yml`/`security.yml`) + `templates/CLAUDE-ios.md`, shares cross-Apple skills (`apple-security`, `apple-persistence`, `grdb-sqlite`, `sqlite-vec`, `apple-metal`, `apple-ai`, `apple-testing`, `apple-distribution`) without duplication, differentiates iOS vs macOS `.xcodeproj` (`SDKROOT = iphoneos`) in `detector.ts`, exports `xcrun mcpbridge` + iOS `design-system` across all 5 targets, and updates `prompt-router` (v2.6.0), `security-auditor` (v2.9.0 / Grok v2.2.0), `tester`, `documenter`, `stop-validator` (v1.16.0), `policy-pack` (v2.10.0), and `svs doctor`.
+
 ### 2026-12-10 · main · v3.10.2
 Fixed Kimi Code `mysql` MCP startup crash (`connected · 1 tool (stdio)` → `closed unexpectedly`): `@benborla29/mcp-server-mysql` calls `process.exit(1)` asynchronously after stdio connect whenever MySQL isn't reachable on boot, and `toKimiMcpJson()` previously exported it without filtering. Bumped `MCP_EXPORT_VERSION` to `2.1.0` so `migrate --apply` strips `mysql` (including stale entries in `.kimi-code/mcp.json`) and disabled entries, ensures `npx -y` for Kimi, detects unexpanded `${DB_*}` placeholders in `isMysqlMissingEnv()`, and warns via `svs doctor` (`mcp.kimi`).
 
@@ -37,14 +40,11 @@ Added calibrated autonomous planning across all 5 models (`autonomous-planning.m
 ### 2026-12-04 · main · v3.5.2
 Hardened Claude BypassMode end-to-end: migrated project `.claude/settings.json` `permissions.defaultMode` from `plan` → `bypassPermissions` (so bare/IDE/resumed sessions and subagents don't start read-only), added `--permission-mode bypassPermissions` to Claude launch args, and removed `permissionDecision: "ask"` from `plan-gate.ts` (`v1.5.0`) so it never overrides `--dangerously-skip-permissions` or hangs background subagents.
 
-### 2026-12-04 · main · v3.5.1
-Fixed infinite "1 update waiting" loop caused by hardcoded `1.[2-9]` regex in `mcpExportNeedsUpdate()` (`src/targets/manifest.ts`) rejecting `# svs-version: 2.0.0` in `.grok/config.toml`; expanded `runMigrateQuiet()` receipts for MCP/Cursor/`.agents/skills`/Grok agents and added `syncTargets` idempotency regression test.
-
 ---
 
 ## 30 Seconds Overview
 
-CLI tool published to npm as `start-vibing-stacks`. Generates a complete `.claude/` setup (agents, skills, hooks, commands, configs) and `CLAUDE.md` for a target project, parametrized by stack (PHP / Node.js / Python / React Native / macOS). Auto-detects existing project standards (lint configs, lockfiles, env shapes) and either adapts to them or seeds defaults. Also ships a `migrate` subcommand that diffs installed skill versions against the bundled package and upgrades outdated ones.
+CLI tool published to npm as `start-vibing-stacks`. Generates a complete `.claude/` setup (agents, skills, hooks, commands, configs) and `CLAUDE.md` for a target project, parametrized by stack (PHP / Node.js / Python / React Native / iOS Native / macOS). Auto-detects existing project standards (lint configs, lockfiles, env shapes) and either adapts to them or seeds defaults. Also ships a `migrate` subcommand that diffs installed skill versions against the bundled package and upgrades outdated ones.
 
 Run via `npx start-vibing-stacks` — no install required.
 
@@ -75,8 +75,8 @@ start-vibing-stacks/
 ├── stacks/
 │   ├── _shared/                # agents (7), commands (/spec, /feature, ...), config, hooks (svs-bridge, prompt-router, skill-sync, scope, ...), memories, skills, targets
 │   ├── frontend/{react,react-inertia}/skills/
-│   └── {php,nodejs,python,react-native,macos}/ # stack.json, skills/, scripts/, workflows/, memories/
-├── templates/                  # CLAUDE-{php,nodejs,python,react-native,macos,default}.md
+│   └── {php,nodejs,python,react-native,ios,macos}/ # stack.json, skills/, scripts/, workflows/, memories/
+├── templates/                  # CLAUDE-{php,nodejs,python,react-native,ios,macos,default}.md
 ├── test/                       # 13 offline suites
 └── .github/workflows/          # ci.yml (3-OS), auto-release.yml, publish.yml
 ```

@@ -141,7 +141,27 @@ export async function setupProject(
 
     // 6. Copy stack-specific skills
     const stackSkillsDir = join(PACKAGE_ROOT, 'stacks', config.stack, 'skills');
-    const stackSkillCount = copyDirRecursive(stackSkillsDir, join(claudeDir, 'skills'), options.force);
+    let stackSkillCount = copyDirRecursive(stackSkillsDir, join(claudeDir, 'skills'), options.force);
+
+    // iOS projects share cross-Apple skills from macos/skills without duplicating the skill folders
+    if (config.stack === 'ios') {
+      const sharedAppleSkills = [
+        'apple-security',
+        'apple-persistence',
+        'grdb-sqlite',
+        'sqlite-vec',
+        'apple-metal',
+        'apple-ai',
+        'apple-testing',
+        'apple-distribution',
+      ];
+      for (const skillName of sharedAppleSkills) {
+        const src = join(PACKAGE_ROOT, 'stacks', 'macos', 'skills', skillName);
+        if (existsSync(src)) {
+          stackSkillCount += copyDirRecursive(src, join(claudeDir, 'skills', skillName), options.force);
+        }
+      }
+    }
 
     // 7. Copy stack-specific config
     const stackConfigDir = join(PACKAGE_ROOT, 'stacks', config.stack, 'config');

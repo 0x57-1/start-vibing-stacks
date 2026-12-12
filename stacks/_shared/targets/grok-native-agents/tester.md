@@ -1,6 +1,6 @@
 ---
 name: tester
-version: 1.7.0
+version: 1.8.0
 description: >
   AFTER new logic — write isolated tests for the stack in active-project.json
   (PHPUnit / Vitest / pytest / Jest+RNTL). Run them. Tool-first.
@@ -40,6 +40,7 @@ jq -r '.stack, .commands.test // empty' .claude/config/active-project.json
 | `python` | `pytest -q` | Web UI: `uvicorn` or `runserver` on `127.0.0.1`, then the same walk. |
 | `react-native` | Jest + RNTL | One simulator after green tests. No Playwright. |
 | `macos` | `xcodebuild test` | No Playwright. No Vite. |
+| `ios` | `node scripts/ios-dev.mjs test` | iPhone Simulator (`xcodebuild test` / `XCUITest`). No Playwright. No Vite. |
 
 Prefer `.commands.test` when set. Put files where this repo already puts them
 (`tests/Feature`, `tests/`, `*.test.ts`). Mirror a neighbour test — do not invent a second layout.

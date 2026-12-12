@@ -73,6 +73,7 @@ When adding a `## Files` row, use paths that exist on **this** `$STACK`. Do not 
 | `nodejs` | `src/lib/api/axios.ts` client; `src/app/api/**/route.ts` handler |
 | `python` | `app/routers/*.py` routes; `app/schemas/*.py` Pydantic |
 | `macos` | `App.swift` entry; a `*View.swift` screen; SwiftData or a GRDB file for the store |
+| `ios` | `App.swift` entry; `*View.swift` screens (`TabView`/`NavigationStack`); Keychain/AppAttest auth services; SwiftData or GRDB store |
 
 ### 3. For each affected domain
 

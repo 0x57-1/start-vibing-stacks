@@ -110,6 +110,7 @@ if (FLAGS.help) {
     📦 Node.js/TS     Next.js 16, Fastify, tRPC, Tailwind v4
     🐍 Python 3.13+   FastAPI, Django 6, Local Scripts
     📱 Expo SDK 58    React Native 0.88, Expo Router, sqlite-vec
+    📲 iOS Native     SwiftUI, UIKit, Simulator, App Attest, Secure Enclave, APNs
     🍎 macOS          SwiftUI, AppKit/UIKit, Metal 4, MLX, GRDB + sqlite-vec
   `);
   process.exit(0);

@@ -116,11 +116,60 @@ export function detectProject(projectDir: string): DetectionResult {
   }
 
   const topNames = result.files;
-  if (topNames.some((n) => n.endsWith('.xcodeproj') || n.endsWith('.xcworkspace'))) {
-    const existing = stackScores.get('macos') || { confidence: 0, reasons: [] };
-    existing.confidence = Math.min(100, existing.confidence + 94);
-    existing.reasons.push('.xcodeproj or .xcworkspace');
-    stackScores.set('macos', existing);
+  const xcodeProjs = topNames.filter((n) => n.endsWith('.xcodeproj'));
+  const hasXcode = xcodeProjs.length > 0 || topNames.some((n) => n.endsWith('.xcworkspace'));
+  if (hasXcode) {
+    let sawIos = false;
+    let sawMacos = false;
+    for (const proj of xcodeProjs) {
+      const pbx = join(projectDir, proj, 'project.pbxproj');
+      if (!existsSync(pbx)) continue;
+      try {
+        const content = readFileSync(pbx, 'utf8');
+        if (
+          /\bSDKROOT\s*=\s*iphoneos\b/i.test(content) ||
+          /\bIPHONEOS_DEPLOYMENT_TARGET\s*=/.test(content) ||
+          /\bTARGETED_DEVICE_FAMILY\s*=/.test(content) ||
+          /\bSUPPORTED_PLATFORMS\b[^\n]*iphone/i.test(content)
+        ) {
+          sawIos = true;
+        }
+        if (
+          /\bSDKROOT\s*=\s*macosx\b/i.test(content) ||
+          /\bMACOSX_DEPLOYMENT_TARGET\s*=/.test(content) ||
+          /\bSUPPORTED_PLATFORMS\b[^\n]*macosx/i.test(content)
+        ) {
+          sawMacos = true;
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    if (sawIos && !sawMacos) {
+      const existing = stackScores.get('ios') || { confidence: 0, reasons: [] };
+      existing.confidence = Math.min(100, existing.confidence + 96);
+      existing.reasons.push('.xcodeproj (iOS SDKROOT/target)');
+      stackScores.set('ios', existing);
+    } else if (sawIos && sawMacos) {
+      const existingIos = stackScores.get('ios') || { confidence: 0, reasons: [] };
+      existingIos.confidence = Math.min(100, existingIos.confidence + 94);
+      existingIos.reasons.push('.xcodeproj (iOS + macOS multiplatform)');
+      stackScores.set('ios', existingIos);
+      const existingMac = stackScores.get('macos') || { confidence: 0, reasons: [] };
+      existingMac.confidence = Math.min(100, existingMac.confidence + 93);
+      existingMac.reasons.push('.xcodeproj (iOS + macOS multiplatform)');
+      stackScores.set('macos', existingMac);
+    } else {
+      const existing = stackScores.get('macos') || { confidence: 0, reasons: [] };
+      existing.confidence = Math.min(100, existing.confidence + 94);
+      existing.reasons.push('.xcodeproj or .xcworkspace');
+      stackScores.set('macos', existing);
+    }
+  } else if (existsSync(join(projectDir, 'Podfile')) && !rnPkgBoost) {
+    const existing = stackScores.get('ios') || { confidence: 0, reasons: [] };
+    existing.confidence = Math.min(100, existing.confidence + 88);
+    existing.reasons.push('CocoaPods Podfile detected');
+    stackScores.set('ios', existing);
   }
 
   if (rnPkgBoost) {
@@ -190,7 +239,7 @@ export function detectNodeFramework(projectDir: string): string | null {
 /** Detect web/native frontend track from project dependencies & markers. */
 export function detectFrontend(projectDir: string, stack?: string): string | null {
   if (stack === 'react-native') return 'native';
-  if (stack === 'macos') return 'none';
+  if (stack === 'macos' || stack === 'ios') return 'none';
   if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
   if (existsSync(join(projectDir, 'nuxt.config.ts')) || existsSync(join(projectDir, 'nuxt.config.js'))) return 'vue';
   if (existsSync(join(projectDir, 'svelte.config.js')) || existsSync(join(projectDir, 'svelte.config.ts'))) return 'svelte';

@@ -1,4 +1,4 @@
-// @sv-version: 2.5.0
+// @sv-version: 2.6.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -232,7 +232,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   const clean = stripFilePaths(prompt);
   const stackNorm = stack.toLowerCase();
-  const isNativeStack = stackNorm === 'macos' || stackNorm === 'react-native';
+  const isNativeStack = stackNorm === 'macos' || stackNorm === 'ios' || stackNorm === 'react-native';
 
   // 1. Ship / Status / Work classification with negation & false-friend protection
   const cleanedForShip = clean.replace(PUSH_NOTIF_RE, ' ');
@@ -310,12 +310,13 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   // 3b. Cryptography & Post-Quantum Readiness (on-demand)
   if (
-    /\b(criptograf[a-z\u00e0-\u00ff]*|cryptograph[a-z]*|p[oó]s[- ]qu[aâ]ntic[ao]?s?|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
+    /\b(criptograf[a-z\u00e0-\u00ff]*|cryptograph[a-z]*|p[oó]s[- ]qu[aâ]ntic[ao]?s?|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|app\s*attest|dcappattest|devicecheck|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
       clean
     )
   ) {
     const cryptoSkills = ['crypto-post-quantum'];
     if (stackNorm === 'macos') cryptoSkills.push('apple-security');
+    if (stackNorm === 'ios') cryptoSkills.push('apple-security', 'ios-security-attest');
     addMatch({
       domain: 'cryptography',
       memories: [],
@@ -400,10 +401,21 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
       memories: [],
       skills: ['macos-ui-hig', 'macos-app'],
     });
+  } else if (
+    stackNorm === 'ios' &&
+    /\b(swiftui|uikit|liquid\s+glass|glasseffect|hig\b|tabview|navigationstack|navigationpath|sheet|presentationdetents|safe\s*area|dynamic\s+island|dynamic\s+type|haptics?|sensoryfeedback|dark\s*mode|light\s*mode|tema\s+(claro|escuro)|voiceover|xcuitest|simulator|simulador|testflight|apns|push\s+notification|notifica[cç][aã]o|tela|screen|iphone|ipad)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'ios-ui',
+      memories: [],
+      skills: ['ios-ui-hig', 'ios-app'],
+    });
   }
 
   if (
-    stackNorm === 'macos' &&
+    (stackNorm === 'macos' || stackNorm === 'ios') &&
     /\b(foundation\s*models|languagemodelsession|@generable|@guide|mlx\s*swift|mlxllm|core\s*ml|mltensor|speechanalyzer|speechtranscriber|recognizedocumentsrequest|nlcontextualembedding|translationsession|app\s*intents|apple\s+intelligence|on[- ]device\s+(llm|ai|model))\b/i.test(
       clean
     )
@@ -418,6 +430,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
   // 4d. Axios / HTTP Client Hardening
   if (
     stackNorm !== 'macos' &&
+    stackNorm !== 'ios' &&
     /\b(axios|interceptor|withxsrftoken|allowabsoluteurls|sanctum\/csrf|csrf[- ]cookie|refresh\s+token|single[- ]flight|err_canceled|abort\s*signal|idempotency[- ]key|retry[- ]after|419\b)\b/i.test(
       clean
     )
@@ -515,7 +528,10 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     addMatch({ domain: 'php-octane', memories: [], skills: ['laravel-octane'] });
   } else if (stackNorm === 'php' && /\b(saloon|http::|vendor\s+sdk|external\s+api)\b/i.test(clean)) {
     addMatch({ domain: 'php-http', memories: [], skills: ['external-api-patterns'] });
-  } else if (stackNorm === 'macos' && /\b(metal\s*4?|shader|mtltensor|mlx|core\s*ml|foundationmodels|sqlite-vec|grdb)\b/i.test(clean)) {
+  } else if (
+    (stackNorm === 'macos' || stackNorm === 'ios') &&
+    /\b(metal\s*4?|shader|mtltensor|mlx|core\s*ml|foundationmodels|sqlite-vec|grdb)\b/i.test(clean)
+  ) {
     const skills: string[] = [];
     if (/\b(metal|shader|mtltensor)\b/i.test(clean)) skills.push('apple-metal');
     if (/\b(mlx|core\s*ml|foundationmodels|ai\s+local|on-device)\b/i.test(clean)) skills.push('apple-ai');

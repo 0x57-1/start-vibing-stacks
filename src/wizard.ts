@@ -25,6 +25,7 @@ const STACKS = [
   { id: 'nodejs', name: 'Node.js / TypeScript (Next.js 16, Fastify)', icon: '📦' },
   { id: 'python', name: 'Python 3.13+ (FastAPI, Django 6, Scripts)', icon: '🐍' },
   { id: 'react-native', name: 'React Native / Expo SDK 58', icon: '📱' },
+  { id: 'ios', name: 'iOS Native (SwiftUI + UIKit + Simulator + App Attest)', icon: '📲' },
   { id: 'macos', name: 'macOS (SwiftUI + AppKit / UIKit + Metal 4)', icon: '🍎' },
 ];
 
@@ -316,7 +317,7 @@ export async function runWizard(opts: {
 }
 
 function webUi(stackId: string, frontend: string): boolean {
-  return stackId !== 'react-native' && stackId !== 'macos' && frontend !== 'none' && frontend !== '';
+  return stackId !== 'react-native' && stackId !== 'macos' && stackId !== 'ios' && frontend !== 'none' && frontend !== '';
 }
 
 function prelineLabel(

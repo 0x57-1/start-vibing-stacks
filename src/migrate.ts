@@ -338,6 +338,28 @@ function listSkillSources(
       out.push({ source: twSkill, name: 'tailwind-patterns' });
     }
   }
+
+  // iOS projects share cross-Apple skills from macos/skills without duplicating the skill folders
+  if (stack === 'ios') {
+    const sharedAppleSkills = [
+      'apple-security',
+      'apple-persistence',
+      'grdb-sqlite',
+      'sqlite-vec',
+      'apple-metal',
+      'apple-ai',
+      'apple-testing',
+      'apple-distribution',
+    ];
+    for (const name of sharedAppleSkills) {
+      if (seen.has(name)) continue;
+      const p = join(CLI_ROOT, 'stacks', 'macos', 'skills', name, 'SKILL.md');
+      if (existsSync(p)) {
+        seen.add(name);
+        out.push({ source: p, name });
+      }
+    }
+  }
   return out;
 }
 

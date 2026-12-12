@@ -81,7 +81,8 @@ npx --yes start-vibing-stacks@latest doctor
 | 📦 | [**Node.js ≥ 22**](#-nodejs--typescript-strict) | `package.json`, `angular.json` | Next.js 16 (`proxy.ts`, `'use cache'`), Angular 20–22 (standalone + Signals + zoneless), Nuxt 4 / Vue 3.5, SvelteKit / Svelte 5, Fastify, Hono, tRPC, Drizzle/Prisma, TypeScript strict, Tailwind CSS 4.3, hardened Axios ≥ 1.21.0. Node 24 LTS recommended for new apps. |
 | 🐍 | [**Python ≥ 3.15.2**](#-python--uv-automations-to-fastapi--django-6) | `pyproject.toml`, `requirements.txt` | Fast local automations (`uv run --script` PEP 723, `typer`, `httpx`, SQLite WAL) scaling to FastAPI + Uvicorn or Django 6, Pydantic v2, SQLAlchemy async + Alembic, pytest, Argon2id, static `check-python-security.mjs`. |
 | 📱 | [**React Native**](#-react-native--expo-sdk-58) | `app.json`, Expo config | Expo SDK 58 + React Native 0.88 + Expo Router, SecureStore, hardened Axios (`react-native-http`), TanStack Query, Zod, Reanimated 4, FlashList v2, `@expo/ui`, Jest + RNTL + Maestro E2E, static `EXPO_PUBLIC_*` secret checks. |
-| 🍎 | [**macOS / Apple**](#-macos--apple--swiftui-6--appkit) | `.xcodeproj`, `.xcworkspace`, `Package.swift` | SwiftUI 6+ (Liquid Glass, `NavigationSplitView`, `Settings`, `Commands`) + AppKit/UIKit (`macos-ui-hig`), Metal 4, MLX Swift, Apple AI (Foundation Models), GRDB + `sqlite-vec` + FTS5, entitlement audits, `xcodebuild` + `XCUITest`, signed DMG/pkg shipping. |
+| 📲 | [**iOS Native**](#-ios-native--swiftui-6--uikit) | `.xcodeproj` (`iphoneos`), `Podfile` | SwiftUI 6+ (`TabView`, `NavigationStack`, `.sheet`, Liquid Glass) + UIKit (`ios-ui-hig`, `ios-app`), iPhone Simulator runner (`ios-dev.mjs` + `xcrun simctl`), App Attest (`DCAppAttestService`), Keychain + Secure Enclave (`ios-security-attest`), APNs, SwiftData/GRDB + `sqlite-vec`, Metal 4, Apple AI, TestFlight shipping. |
+| 🍎 | [**macOS / Apple**](#-macos--apple--swiftui-6--appkit) | `.xcodeproj` (`macosx`), `.xcworkspace`, `Package.swift` | SwiftUI 6+ (Liquid Glass, `NavigationSplitView`, `Settings`, `Commands`) + AppKit/UIKit (`macos-ui-hig`), Metal 4, MLX Swift, Apple AI (Foundation Models), GRDB + `sqlite-vec` + FTS5, entitlement audits, `xcodebuild` + `XCUITest`, signed DMG/pkg shipping. |
 
 **Web frontend tracks** (when applicable): ⚛️ `react` · 🅰️ `angular` · 💚 `vue` · 🔥 `svelte` · 🔌 `react-api` · 🌀 `react-inertia`.
 
@@ -100,6 +101,10 @@ npx --yes start-vibing-stacks@latest doctor
 ### 📱 React Native — Expo SDK 58
 
 <img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-expo.svg" alt="React Native Expo stack visual flow: Auto-Discovery from app.json and Expo Router, native UI with Reanimated 4 and FlashList v2, SecureStore hardened Axios and EXPO_PUBLIC secret guard, Jest RNTL expo export and Maestro E2E quality gates" width="840" />
+
+### 📲 iOS Native — SwiftUI 6+ & UIKit
+
+Dedicated native iPhone & iPad stack with auto-detection (`SDKROOT = iphoneos` / `Podfile`), `node scripts/ios-dev.mjs` (`build` · `test` · `run` · `simulators`) on iPhone Simulator via `xcodebuild` + `xcrun simctl`, `ios-ui-hig` (`TabView`, `NavigationStack`, `.sheet`/detents, Liquid Glass, Dynamic Island, haptics), `ios-security-attest` (**App Attest `DCAppAttestService`**, **Keychain + Secure Enclave `SecureEnclave.P256`**, single-flight `URLSession` token refresh), APNs push notifications, `PrivacyInfo.xcprivacy`, shared Apple AI/Metal/GRDB/`sqlite-vec` skills, and TestFlight / App Store Connect shipping.
 
 ### 🍎 macOS / Apple — SwiftUI 6+ & AppKit
 

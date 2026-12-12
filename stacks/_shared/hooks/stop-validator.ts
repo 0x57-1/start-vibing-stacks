@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.15.0
+// @sv-version: 1.16.0
 /**
  * Stop Validator Hook — Start Vibing Stacks (Universal)
  *
@@ -79,6 +79,7 @@ const STACK_EXTENSIONS: Record<string, Set<string>> = {
   python: new Set(['.py']),
   'react-native': new Set(['.ts', '.tsx', '.js', '.jsx']),
   macos: new Set(['.swift', '.metal']),
+  ios: new Set(['.swift', '.metal']),
   go: new Set(['.go']),
   rust: new Set(['.rs']),
 };

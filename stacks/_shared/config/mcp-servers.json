@@ -195,7 +195,7 @@
       "description": "Build, test, previews, and Apple docs via the bridge Xcode already ships (xcrun mcpbridge)",
       "icon": "🔨",
       "tier": "core",
-      "stacks": ["macos"],
+      "stacks": ["macos", "ios"],
       "install": null,
       "config": {
         "command": "xcrun",

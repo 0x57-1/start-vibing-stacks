@@ -1,0 +1,93 @@
+{
+  "id": "ios",
+  "name": "iOS Native (SwiftUI + UIKit)",
+  "icon": "📲",
+  "runtime": "Swift, Xcode + iOS Simulator",
+  "minVersion": "5.9",
+  "packageManager": "xcodebuild",
+  "extensions": [".swift", ".metal"],
+  "testExtensions": ["*Tests.swift"],
+  "detectFiles": ["Podfile"],
+  "commands": {
+    "test": "node scripts/ios-dev.mjs test",
+    "lint": "node scripts/ios-dev.mjs lint",
+    "format": "node scripts/ios-dev.mjs format",
+    "serve": "node scripts/ios-dev.mjs run",
+    "build": "node scripts/ios-dev.mjs build",
+    "typecheck": "node scripts/ios-dev.mjs build"
+  },
+  "qualityGates": [
+    {
+      "name": "AppleEntitlements",
+      "command": "node scripts/check-apple-entitlements.mjs",
+      "required": true,
+      "order": 1,
+      "description": "Static check for dangerous entitlements, ATS bypasses, UserDefaults secrets, App Attest debug bypass leaks, 128-bit keys, and hardcoded secrets."
+    },
+    {
+      "name": "SwiftLint",
+      "command": "node scripts/ios-dev.mjs lint",
+      "required": false,
+      "order": 2,
+      "description": "Runs swiftlint or swift-format lint when installed."
+    },
+    {
+      "name": "iOSSimulatorTest",
+      "command": "node scripts/ios-dev.mjs test",
+      "required": true,
+      "order": 3,
+      "description": "Auto-detects .xcworkspace/.xcodeproj/Package.swift and runs xcodebuild test on an available iPhone Simulator (or swift test for SwiftPM)."
+    }
+  ],
+  "frameworks": [
+    {
+      "id": "swiftui-uikit",
+      "name": "SwiftUI + UIKit (iPhone & iPad)",
+      "icon": "📲",
+      "default": true,
+      "skills": [
+        "ios-app",
+        "ios-ui-hig",
+        "ios-security-attest",
+        "swift-ios",
+        "apple-security",
+        "apple-persistence",
+        "grdb-sqlite",
+        "sqlite-vec",
+        "apple-metal",
+        "apple-ai",
+        "apple-testing",
+        "apple-distribution"
+      ]
+    }
+  ],
+  "databases": [
+    { "id": "swiftdata", "name": "SwiftData (SwiftUI, iPhone & iPad)", "icon": "🗂️", "default": true },
+    { "id": "coredata", "name": "Core Data", "icon": "🗄️" },
+    { "id": "sqlite", "name": "SQLite (GRDB)", "icon": "📁" },
+    { "id": "none", "name": "No local database (API-only)", "icon": "⬜" }
+  ],
+  "frontendOptions": [
+    { "id": "none", "name": "Native iOS screens — no web frontend", "icon": "📲", "default": true }
+  ],
+  "deployTargets": [
+    { "id": "testflight", "name": "TestFlight (App Store Connect)", "icon": "✈️", "default": true },
+    { "id": "app-store", "name": "iOS App Store", "icon": "🛍️" },
+    { "id": "github", "name": "GitHub (git push)", "icon": "🐙" }
+  ],
+  "skills": [
+    "ios-app",
+    "ios-ui-hig",
+    "ios-security-attest",
+    "swift-ios",
+    "apple-security",
+    "apple-persistence",
+    "grdb-sqlite",
+    "sqlite-vec",
+    "apple-metal",
+    "apple-ai",
+    "apple-testing",
+    "apple-distribution"
+  ],
+  "requirements": []
+}
