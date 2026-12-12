@@ -400,6 +400,26 @@ await testAsync('iOS native stack detects iOS Xcode projects, shares Apple skill
     const macDetected = detectProject(macDir);
     assert.equal(macDetected.stacks[0]?.id, 'macos', `expected macos first, got ${JSON.stringify(macDetected.stacks)}`);
 
+    // 1b. XcodeGen project.yml detection for iOS
+    const xgenDir = mkdtempSync(join(tmpdir(), 'svs-ios-xgen-'));
+    try {
+      writeFileSync(
+        join(xgenDir, 'project.yml'),
+        'name: MobileApp\ntargets:\n  MobileApp:\n    type: application\n    platform: iOS\n'
+      );
+      const xgenDetected = detectProject(xgenDir);
+      assert.equal(xgenDetected.stacks[0]?.id, 'ios', `expected ios from project.yml, got ${JSON.stringify(xgenDetected.stacks)}`);
+    } finally {
+      rmSync(xgenDir, { recursive: true, force: true });
+    }
+
+    // 1c. domain-mapping.json covers Swift tests and views
+    const mapping = JSON.parse(readFileSync(join(ROOT, 'stacks/_shared/config/domain-mapping.json'), 'utf8')) as {
+      domains: Record<string, { patterns: string[] }>;
+    };
+    assert.ok(mapping.domains.testing?.patterns.includes('**/*Tests.swift'));
+    assert.ok(mapping.domains['ui-components']?.patterns.includes('**/*View.swift'));
+
     // 2. Full setupProject for stack=ios
     const ok = await setupProject(
       iosDir,

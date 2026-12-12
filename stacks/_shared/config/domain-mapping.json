@@ -1,40 +1,42 @@
 {
-  "$sv-version": "1.1.0",
+  "$sv-version": "1.2.0",
   "$schema": "Domain mapping - maps file patterns to documentation domains",
   "domains": {
     "authentication": {
-      "patterns": ["**/auth/**", "**/login/**", "**/session/**", "**/*auth*", "**/*login*", "**/two-factor/**"],
-      "description": "User authentication, sessions, tokens"
+      "patterns": ["**/auth/**", "**/Auth/**", "**/login/**", "**/session/**", "**/*auth*", "**/*Auth*", "**/*login*", "**/two-factor/**"],
+      "description": "User authentication, sessions, tokens, device attestation"
     },
     "api": {
-      "patterns": ["**/api/**", "**/routes/**", "**/routers/**", "**/controllers/**"],
-      "description": "API endpoints and routes"
+      "patterns": ["**/api/**", "**/routes/**", "**/routers/**", "**/controllers/**", "**/Services/**", "**/Networking/**"],
+      "description": "API endpoints, HTTP clients, and services"
     },
     "database": {
-      "patterns": ["**/models/**", "**/migrations/**", "**/db/**", "**/schemas/**", "**/*.model.*", "**/*.schema.*"],
+      "patterns": ["**/models/**", "**/Models/**", "**/migrations/**", "**/db/**", "**/schemas/**", "**/*.model.*", "**/*.schema.*"],
       "description": "Database models, schemas, migrations"
     },
     "ui-components": {
-      "patterns": ["**/components/**", "**/ui/**", "**/views/**", "**/templates/**"],
-      "description": "Reusable UI components"
+      "patterns": ["**/components/**", "**/ui/**", "**/views/**", "**/Views/**", "**/templates/**", "**/*View.swift"],
+      "description": "Reusable UI components and native views"
     },
     "pages": {
       "patterns": [
         "**/pages/**",
+        "**/Screens/**",
+        "**/*Screen.swift",
         "**/app/**/page.*",
         "**/app/**/layout.*",
         "**/app/**/_layout.*",
         "**/app/**/+not-found.*",
         "**/app/**/*.tsx"
       ],
-      "description": "Page routes, Expo Router screens, and layouts"
+      "description": "Page routes, native screens, and layouts"
     },
     "utilities": {
       "patterns": ["**/lib/**", "**/utils/**", "**/helpers/**", "**/common/**"],
       "description": "Utility functions and helpers"
     },
     "testing": {
-      "patterns": ["**/tests/**", "**/*.test.*", "**/*.spec.*", "**/*Test.php"],
+      "patterns": ["**/tests/**", "**/Tests/**", "**/*.test.*", "**/*.spec.*", "**/*Test.php", "**/*Tests.swift", "**/*UITests.swift"],
       "description": "All test files"
     },
     "infrastructure": {

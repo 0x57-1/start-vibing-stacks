@@ -1,6 +1,6 @@
 ---
 name: ios-app
-version: 1.0.0
+version: 1.1.0
 description: >-
   Native iOS app lifecycle, Xcode MCP (xcrun mcpbridge), iPhone Simulator
   workflows, APNs push notifications, PrivacyInfo.xcprivacy, capabilities &
@@ -24,7 +24,36 @@ SwiftUI owns screens, navigation, and reactive state (`@Observable`). UIKit stay
   - `accessibility-*` (VoiceOver, contrast, Dynamic Type)
   - `app-intents-specialist` (Shortcuts / Spotlight / Siri)
 
-## 2. Project Structure & App Entry Point
+## 2. Bootstrapping & Project Structure
+
+When creating a brand-new iOS Xcode project from the CLI, **never hand-edit `.xcodeproj/project.pbxproj` UUIDs**. Author a declarative `project.yml` and generate the project with **`xcodegen generate`** (`brew install xcodegen` if missing):
+
+```yaml
+name: MyMobileApp
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "18.0"
+targets:
+  MyMobileApp:
+    type: application
+    platform: iOS
+    sources: [Sources/App]
+    entitlements:
+      path: Sources/App/MyMobileApp.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.mymobileapp
+        SWIFT_VERSION: "6.0"
+  MyMobileAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/UnitTests]
+    dependencies:
+      - target: MyMobileApp
+```
+
+Re-run `xcodegen generate` whenever adding targets, capabilities, or SwiftPM packages in `project.yml`.
 
 ```swift
 import SwiftUI

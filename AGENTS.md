@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-12 · main · v3.11.1
+Polished the native `ios` workflow end-to-end: ranked standard iOS Simulator runtimes ahead of device-specific runtimes in `ios-dev.mjs` (v1.1.0), added XcodeGen (`project.yml`) guidance to `ios-app` (v1.1.0) and `detector.ts`, added Swift patterns to `domain-mapping.json` (v1.2.0), and generalized stack script version sync in `migrate.ts` across `ios`, `macos`, `php`, `python`, and `react-native`.
+
 ### 2026-12-12 · main · v3.11.0
 Added dedicated 6th stack `ios` (iOS Native — SwiftUI + UIKit): ships `stacks/ios/` (`stack.json`, `ios-native.md`, `ios-app`, `ios-ui-hig`, `ios-security-attest`, `swift-ios`, `ios-dev.mjs` iPhone Simulator runner, `check-apple-entitlements.mjs` v1.2.0, `ci.yml`/`security.yml`) + `templates/CLAUDE-ios.md`, shares cross-Apple skills without duplication, differentiates iOS vs macOS `.xcodeproj` in `detector.ts`, exports `xcrun mcpbridge` + iOS `design-system` across all 5 targets, and updates `prompt-router` (v2.6.0), `security-auditor` (v2.9.0 / Grok v2.2.0), `tester`, `documenter`, `stop-validator` (v1.16.0), `policy-pack` (v2.10.0), and `svs doctor`.
 

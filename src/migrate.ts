@@ -1099,14 +1099,23 @@ export function ensureRuntimeArtefacts(projectDir: string, dryRun: boolean): Run
     }
   }
 
-  // PHP layout checker. Same version rule as the shared scripts.
-  if (loadProjectConfig(projectDir)?.stack === 'php') {
-    const phpScriptsDir = join(CLI_ROOT, 'stacks', 'php', 'scripts');
-    if (existsSync(phpScriptsDir)) {
+  // Stack-scoped helper scripts (synced by @sv-version like shared scripts).
+  const STACK_SYNC_SCRIPTS: Record<string, string[]> = {
+    php: ['check-laravel-layout.mjs'],
+    ios: ['ios-dev.mjs', 'check-apple-entitlements.mjs'],
+    macos: ['macos-dev.mjs', 'check-apple-entitlements.mjs'],
+    python: ['check-python-security.mjs'],
+    'react-native': ['check-expo-public-secrets.mjs'],
+  };
+  const activeStack = loadProjectConfig(projectDir)?.stack;
+  const syncScripts = activeStack ? STACK_SYNC_SCRIPTS[activeStack] : undefined;
+  if (activeStack && syncScripts) {
+    const stackScriptsDir = join(CLI_ROOT, 'stacks', activeStack, 'scripts');
+    if (existsSync(stackScriptsDir)) {
       const projectScriptsDir = join(projectDir, 'scripts');
-      for (const name of readdirSync(phpScriptsDir)) {
-        if (name !== 'check-laravel-layout.mjs') continue;
-        const src = join(phpScriptsDir, name);
+      for (const name of syncScripts) {
+        const src = join(stackScriptsDir, name);
+        if (!existsSync(src)) continue;
         const dest = join(projectScriptsDir, name);
         const bundledVer = parseHookVersion(src) ?? '0.0.0';
         const installedVer = existsSync(dest) ? parseHookVersion(dest) : null;

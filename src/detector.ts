@@ -165,6 +165,23 @@ export function detectProject(projectDir: string): DetectionResult {
       existing.reasons.push('.xcodeproj or .xcworkspace');
       stackScores.set('macos', existing);
     }
+  } else if (existsSync(join(projectDir, 'project.yml'))) {
+    try {
+      const yml = readFileSync(join(projectDir, 'project.yml'), 'utf8');
+      if (/\bplatform:\s*iOS\b/i.test(yml) || /\biOS:\s*["']?\d/i.test(yml)) {
+        const existing = stackScores.get('ios') || { confidence: 0, reasons: [] };
+        existing.confidence = Math.min(100, existing.confidence + 92);
+        existing.reasons.push('XcodeGen project.yml (iOS)');
+        stackScores.set('ios', existing);
+      } else if (/\bplatform:\s*macOS\b/i.test(yml)) {
+        const existing = stackScores.get('macos') || { confidence: 0, reasons: [] };
+        existing.confidence = Math.min(100, existing.confidence + 92);
+        existing.reasons.push('XcodeGen project.yml (macOS)');
+        stackScores.set('macos', existing);
+      }
+    } catch {
+      /* ignore */
+    }
   } else if (existsSync(join(projectDir, 'Podfile')) && !rnPkgBoost) {
     const existing = stackScores.get('ios') || { confidence: 0, reasons: [] };
     existing.confidence = Math.min(100, existing.confidence + 88);

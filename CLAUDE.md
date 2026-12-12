@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-12 · main · v3.11.1
+Polished the native `ios` workflow end-to-end: ranked standard iOS Simulator runtimes (`SimRuntime.iOS-XX-Y` + Pro/standard models) ahead of device-specific runtimes (`iPhone Duo`) in `ios-dev.mjs` (v1.1.0), added XcodeGen (`project.yml` + `xcodegen generate`) guidance to `ios-app` (v1.1.0) and iOS/macOS `project.yml` detection in `detector.ts`, added Swift test/view/screen/service patterns to `domain-mapping.json` (v1.2.0), and generalized stack script version sync in `migrate.ts` across `ios`, `macos`, `php`, `python`, and `react-native`.
+
 ### 2026-12-12 · main · v3.11.0
 Added dedicated 6th stack `ios` (iOS Native — SwiftUI + UIKit): ships `stacks/ios/` (`stack.json`, `ios-native.md`, `ios-app`, `ios-ui-hig`, `ios-security-attest`, `swift-ios`, `ios-dev.mjs` iPhone Simulator runner, `check-apple-entitlements.mjs` v1.2.0, `ci.yml`/`security.yml`) + `templates/CLAUDE-ios.md`, shares cross-Apple skills (`apple-security`, `apple-persistence`, `grdb-sqlite`, `sqlite-vec`, `apple-metal`, `apple-ai`, `apple-testing`, `apple-distribution`) without duplication, differentiates iOS vs macOS `.xcodeproj` (`SDKROOT = iphoneos`) in `detector.ts`, exports `xcrun mcpbridge` + iOS `design-system` across all 5 targets, and updates `prompt-router` (v2.6.0), `security-auditor` (v2.9.0 / Grok v2.2.0), `tester`, `documenter`, `stop-validator` (v1.16.0), `policy-pack` (v2.10.0), and `svs doctor`.
 
@@ -36,9 +39,6 @@ Full Frontend & Axios overhaul across Web (React 19 + Tailwind 4 + new Angular 1
 
 ### 2026-12-04 · main · v3.6.0
 Added calibrated autonomous planning across all 5 models (`autonomous-planning.md` v1.0.0, `policy-pack.md` v2.3.0, `spec-driven-flow` & `/spec` v1.1.0, `user-prompt-submit.ts` v1.34.0): agents plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans or real ambiguity, and replan tactical errors mid-flight autonomously.
-
-### 2026-12-04 · main · v3.5.2
-Hardened Claude BypassMode end-to-end: migrated project `.claude/settings.json` `permissions.defaultMode` from `plan` → `bypassPermissions` (so bare/IDE/resumed sessions and subagents don't start read-only), added `--permission-mode bypassPermissions` to Claude launch args, and removed `permissionDecision: "ask"` from `plan-gate.ts` (`v1.5.0`) so it never overrides `--dangerously-skip-permissions` or hangs background subagents.
 
 ---
 

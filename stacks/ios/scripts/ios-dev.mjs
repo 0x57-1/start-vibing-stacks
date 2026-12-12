@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
  * iOS / SwiftUI dev automation runner (iPhone Simulator + SwiftPM).
  * Auto-detects .xcworkspace, .xcodeproj, or Package.swift and selects a booted
@@ -84,12 +84,32 @@ function listAvailableIphoneSimulators() {
       }
     }
   }
-  // Prefer newer runtimes first, then booted devices, then Pro/standard models.
+  const parseRuntimeVersion = (rt) => {
+    const m = /SimRuntime\.iOS-(\d+)-(\d+)(?:-(.+))?$/i.exec(rt);
+    if (!m) return { standard: 0, major: 0, minor: 0 };
+    return {
+      standard: m[3] ? 0 : 1,
+      major: Number(m[1]),
+      minor: Number(m[2]),
+    };
+  };
+  const modelRank = (name) => {
+    if (/iPhone\s+\d+\s+Pro$/i.test(name)) return 4;
+    if (/iPhone\s+\d+\s+Pro\s+Max$/i.test(name)) return 3;
+    if (/iPhone\s+\d+$/i.test(name)) return 2;
+    return 1;
+  };
+  // Prefer booted standard iPhones, then standard iOS runtimes (newest first), then Pro/standard models.
   list.sort((a, b) => {
+    const ra = parseRuntimeVersion(a.runtime);
+    const rb = parseRuntimeVersion(b.runtime);
     const bootedDiff = (b.state === 'Booted' ? 1 : 0) - (a.state === 'Booted' ? 1 : 0);
     if (bootedDiff !== 0) return bootedDiff;
-    const rtDiff = b.runtime.localeCompare(a.runtime, undefined, { numeric: true });
-    if (rtDiff !== 0) return rtDiff;
+    if (rb.standard !== ra.standard) return rb.standard - ra.standard;
+    if (rb.major !== ra.major) return rb.major - ra.major;
+    if (rb.minor !== ra.minor) return rb.minor - ra.minor;
+    const rankDiff = modelRank(b.name) - modelRank(a.name);
+    if (rankDiff !== 0) return rankDiff;
     return b.name.localeCompare(a.name, undefined, { numeric: true });
   });
   return list;
