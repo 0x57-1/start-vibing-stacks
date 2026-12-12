@@ -1,0 +1,81 @@
+{
+  "id": "android",
+  "name": "Android Native (Kotlin + Jetpack Compose)",
+  "icon": "🤖",
+  "runtime": "JDK 21+, Kotlin 2.1+, Android SDK & Gradle",
+  "minVersion": "21",
+  "packageManager": "gradle",
+  "extensions": [".kt", ".kts", ".xml"],
+  "testExtensions": ["*Test.kt", "*AndroidTest.kt"],
+  "detectFiles": ["build.gradle.kts", "settings.gradle.kts", "gradlew"],
+  "commands": {
+    "test": "node scripts/android-dev.mjs test",
+    "lint": "node scripts/android-dev.mjs lint",
+    "format": "node scripts/android-dev.mjs format",
+    "serve": "node scripts/android-dev.mjs run",
+    "build": "node scripts/android-dev.mjs build",
+    "typecheck": "node scripts/android-dev.mjs build"
+  },
+  "qualityGates": [
+    {
+      "name": "AndroidSecurity",
+      "command": "node scripts/check-android-security.mjs",
+      "required": true,
+      "order": 1,
+      "description": "Checks native Android security settings and source before commit."
+    },
+    {
+      "name": "KotlinLint",
+      "command": "node scripts/android-dev.mjs lint",
+      "required": false,
+      "order": 2,
+      "description": "Runs the project's Gradle lint checks."
+    },
+    {
+      "name": "GradleUnitTest",
+      "command": "node scripts/android-dev.mjs test",
+      "required": true,
+      "order": 3,
+      "description": "Runs local JVM unit tests through the Gradle wrapper."
+    }
+  ],
+  "frameworks": [
+    {
+      "id": "compose-m3",
+      "name": "Jetpack Compose + Material 3",
+      "icon": "🤖",
+      "default": true,
+      "skills": [
+        "android-app",
+        "android-ui-compose",
+        "android-security-integrity",
+        "android-persistence",
+        "android-testing",
+        "kotlin-android"
+      ]
+    }
+  ],
+  "databases": [
+    { "id": "room", "name": "Room (SQLite / Jetpack)", "icon": "🗂️", "default": true },
+    { "id": "sqldelight", "name": "SQLDelight (Type-safe SQLite)", "icon": "🗄️" },
+    { "id": "datastore", "name": "Proto DataStore (structured preferences)", "icon": "📁" },
+    { "id": "none", "name": "No local database (API-only)", "icon": "⬜" }
+  ],
+  "frontendOptions": [
+    { "id": "none", "name": "Native Android screens — no web frontend", "icon": "🤖", "default": true }
+  ],
+  "deployTargets": [
+    { "id": "play-internal", "name": "Google Play Internal Testing (AAB)", "icon": "✈️", "default": true },
+    { "id": "play-production", "name": "Google Play Production (AAB)", "icon": "🛍️" },
+    { "id": "github", "name": "GitHub (git push)", "icon": "🐙" }
+  ],
+  "skills": [
+    "android-app",
+    "android-ui-compose",
+    "android-security-integrity",
+    "android-persistence",
+    "android-testing",
+    "kotlin-android"
+  ],
+  "requirements": []
+}

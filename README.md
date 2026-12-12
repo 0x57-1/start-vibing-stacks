@@ -18,7 +18,7 @@ Auto-detects your stack and installs agents, `.agents/skills/`, native MCP/hooks
 
 <br />
 
-🐘 **PHP** &nbsp;·&nbsp; 📦 **Node.js** &nbsp;·&nbsp; 🐍 **Python** &nbsp;·&nbsp; 📱 **Expo** &nbsp;·&nbsp; 🍎 **macOS**
+🐘 **PHP** &nbsp;·&nbsp; 📦 **Node.js** &nbsp;·&nbsp; 🐍 **Python** &nbsp;·&nbsp; 📱 **Expo** &nbsp;·&nbsp; 📲 **iOS** &nbsp;·&nbsp; 🤖 **Android** &nbsp;·&nbsp; 🍎 **macOS**
 
 [Quick Start](#-quick-start) · [What's New](#-whats-new-in-v30) · [Stacks](#-supported-stacks) · [Multi-Agent Parity](#-multi-agent-architecture) · [Multi-Instance Safety](#-multi-instance-coordination) · [CLI & Migrate](#-cli--migrate-reference)
 
@@ -31,7 +31,7 @@ Auto-detects your stack and installs agents, `.agents/skills/`, native MCP/hooks
 Run three commands in any repository — no global install required, zero edits to your app code:
 
 ```bash
-# 1. Enter your project root (PHP, Node.js, Python, Expo, or macOS)
+# 1. Enter your project root (PHP, Node.js, Python, Expo, iOS, Android, or macOS)
 cd your-project
 
 # 2. Detect your stack and set up Claude Code, Codex CLI, Cursor, Kimi & Grok
@@ -64,11 +64,11 @@ npx --yes start-vibing-stacks@latest doctor
 | ⚡ **Unified BypassMode + Calibrated Planning (all 5 models)** | Launches Claude (`--dangerously-skip-permissions --permission-mode bypassPermissions`), Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` folder trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), and Cursor CLI (`.cursor/cli.json` allowlist + secret deny guardrails). Ships `autonomous-planning.md` across all targets: agents plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans, and replan tactical errors mid-flight autonomously. Toggle Safe mode anytime via `--safe`, `SVS_BYPASS=0`, or the launcher menu. |
 | 🟢 **Codex CLI + `.agents/skills/` + Native Cursor** | Exports stack-scoped skills to the open `.agents/skills/` standard (natively discovered by Cursor, Codex CLI, OpenCode, Gemini CLI, Windsurf, Goose). Fixes Cursor `.cursor/mcp.json` (`${env:VAR}`, `${workspaceFolder}`, remote URL schema, `npx -y`, non-destructive merge), writes `.codex/config.toml` + `.codex/hooks.json` + `.cursor/hooks.json`, and supports Codex `apply_patch` file leases. |
 | 🩺 **`svs doctor` & `/spec` Flow** | Offline health/drift CLI (`svs doctor [--ci] [--strict] [--json]`) auditing `CLAUDE.md` size budget, skills spec, Cursor/Codex/Kimi/Grok MCP schemas, multi-instance bus integrity, and Dec 2026 CVE floors. Ships lightweight `/spec` (`spec-driven-flow` skill) for `docs/specs/<slug>.md` + RED-GREEN TDD. |
-| 🔐 **Post-Quantum Crypto & Apple Security** | Added `crypto-post-quantum` (hybrid TLS 1.3 `X25519MLKEM768`, ML-KEM, ML-DSA, SLH-DSA, Argon2id 64 MiB, 256-bit AEAD, keyed blind indexes) and `apple-security` skills across all 5 stacks. |
+| 🔐 **Post-Quantum Crypto & Mobile/Apple Security** | Added `crypto-post-quantum` (hybrid TLS 1.3 `X25519MLKEM768`, ML-KEM, ML-DSA, SLH-DSA, Argon2id 64 MiB, 256-bit AEAD, keyed blind indexes), `apple-security`, `ios-security-attest` (App Attest + Secure Enclave), and `android-security-integrity` (Play Integrity + Keystore/StrongBox + Tink AEAD) across all 7 stacks. |
 | ⚡ **Zero-Latency Prompt Router** | Replaced remote classification hops with deterministic local `prompt-router.ts`. Trimmed Claude always-loaded boot memories from ~143 KB down to ~24 KB (~10 critical memories), routing 30+ conditional memories on demand. |
 | 🤝 **Cross-Model Multi-Instance Safety** | Unified file-edit detection across Claude, Codex (`apply_patch`), Cursor (`afterFileEdit`), Grok, and Kimi (`EDIT_TOOL_RE`), per-file leases in `.claude/state/locks/`, mid-turn peer inbox, live surfaced `handoffs.jsonl`, and atomic scoped commits via `/commit-mine`. |
 | 🖥️ **Rebuilt Terminal & Session Picker** | Fast head/tail transcript reader (~100 ms even on 1 GB+ JSONLs) for Claude, Codex, Grok, and Kimi, real `/rename` (`custom-title`), live active `●` indicators, synthetic hook filtering, and ANSI/emoji-safe open-right panels. |
-| 🧱 **5-Stack Architecture & Dec 2026 Security** | PHP defaults to precompiled Vite React SPA + secured async Axios API (no Inertia SSR); Node covers Next.js 16 (`proxy.ts`, `'use cache'`); Python covers Django 6 + FastAPI; Expo targets SDK 58; macOS adds Metal 4, MLX Swift, GRDB + `sqlite-vec`. CVE watchlist covers Dec 2026 floors + OWASP Agentic Top 10. |
+| 🧱 **7-Stack Architecture & Dec 2026 Security** | PHP defaults to precompiled Vite React SPA + secured async Axios API (no Inertia SSR); Node covers Next.js 16 (`proxy.ts`, `'use cache'`); Python covers Django 6 + FastAPI; Expo targets SDK 58; iOS Native covers SwiftUI 6+ + UIKit + iPhone Simulator (`xcrun mcpbridge` / `ios-dev.mjs`) + App Attest + SwiftData/GRDB; Android Native covers Kotlin 2.1+ + Jetpack Compose M3 + Room/SQLDelight/DataStore + Play Integrity + StrongBox; macOS adds Metal 4, MLX Swift, GRDB + `sqlite-vec`. CVE watchlist covers Dec 2026 floors + OWASP Agentic Top 10. |
 | 🔄 **Bidirectional Skill Auto-Sync & Cross-OS** | Creating or editing a custom project skill in Claude, Grok, Kimi, or `.agents/skills/` mirrors automatically across targets (`skill-sync.ts`). Full macOS, Linux/WSL, and Windows support verified on 3-OS CI. |
 
 ---
@@ -81,7 +81,8 @@ npx --yes start-vibing-stacks@latest doctor
 | 📦 | [**Node.js ≥ 22**](#-nodejs--typescript-strict) | `package.json`, `angular.json` | Next.js 16 (`proxy.ts`, `'use cache'`), Angular 20–22 (standalone + Signals + zoneless), Nuxt 4 / Vue 3.5, SvelteKit / Svelte 5, Fastify, Hono, tRPC, Drizzle/Prisma, TypeScript strict, Tailwind CSS 4.3, hardened Axios ≥ 1.21.0. Node 24 LTS recommended for new apps. |
 | 🐍 | [**Python ≥ 3.15.2**](#-python--uv-automations-to-fastapi--django-6) | `pyproject.toml`, `requirements.txt` | Fast local automations (`uv run --script` PEP 723, `typer`, `httpx`, SQLite WAL) scaling to FastAPI + Uvicorn or Django 6, Pydantic v2, SQLAlchemy async + Alembic, pytest, Argon2id, static `check-python-security.mjs`. |
 | 📱 | [**React Native**](#-react-native--expo-sdk-58) | `app.json`, Expo config | Expo SDK 58 + React Native 0.88 + Expo Router, SecureStore, hardened Axios (`react-native-http`), TanStack Query, Zod, Reanimated 4, FlashList v2, `@expo/ui`, Jest + RNTL + Maestro E2E, static `EXPO_PUBLIC_*` secret checks. |
-| 📲 | [**iOS Native**](#-ios-native--swiftui-6--uikit) | `.xcodeproj` (`iphoneos`), `Podfile` | SwiftUI 6+ (`TabView`, `NavigationStack`, `.sheet`, Liquid Glass) + UIKit (`ios-ui-hig`, `ios-app`), iPhone Simulator runner (`ios-dev.mjs` + `xcrun simctl`), App Attest (`DCAppAttestService`), Keychain + Secure Enclave (`ios-security-attest`), APNs, SwiftData/GRDB + `sqlite-vec`, Metal 4, Apple AI, TestFlight shipping. |
+| 📲 | [**iOS Native**](#-ios-native--swiftui-6--uikit) | `.xcodeproj` (`iphoneos`), `project.yml`, `Podfile` | SwiftUI 6+ (`TabView`, `NavigationStack`, `.sheet`, Liquid Glass) + UIKit (`ios-ui-hig`, `ios-app`), iPhone Simulator runner (`ios-dev.mjs` + `xcrun simctl` + `xcrun mcpbridge`), App Attest (`DCAppAttestService`), Keychain + Secure Enclave (`ios-security-attest`), APNs, SwiftData/Core Data/GRDB + `sqlite-vec`, Metal 4, Apple AI, TestFlight shipping. |
+| 🤖 | [**Android Native**](#-android-native--kotlin--jetpack-compose) | `app/build.gradle(.kts)`, `AndroidManifest.xml` | Kotlin 2.1+ & Jetpack Compose + Material 3 (`enableEdgeToEdge()`, `WindowInsets`, Dynamic Color — `android-ui-compose`, `android-app`), Room / SQLDelight / Proto DataStore (`android-persistence`), Play Integrity + Keystore/StrongBox + Tink AEAD (`android-security-integrity`), `android-dev.mjs` + `check-android-security.mjs`, Android Emulator & Play Console AAB shipping. |
 | 🍎 | [**macOS / Apple**](#-macos--apple--swiftui-6--appkit) | `.xcodeproj` (`macosx`), `.xcworkspace`, `Package.swift` | SwiftUI 6+ (Liquid Glass, `NavigationSplitView`, `Settings`, `Commands`) + AppKit/UIKit (`macos-ui-hig`), Metal 4, MLX Swift, Apple AI (Foundation Models), GRDB + `sqlite-vec` + FTS5, entitlement audits, `xcodebuild` + `XCUITest`, signed DMG/pkg shipping. |
 
 **Web frontend tracks** (when applicable): ⚛️ `react` · 🅰️ `angular` · 💚 `vue` · 🔥 `svelte` · 🔌 `react-api` · 🌀 `react-inertia`.
@@ -104,7 +105,11 @@ npx --yes start-vibing-stacks@latest doctor
 
 ### 📲 iOS Native — SwiftUI 6+ & UIKit
 
-Dedicated native iPhone & iPad stack with auto-detection (`SDKROOT = iphoneos` / `Podfile`), `node scripts/ios-dev.mjs` (`build` · `test` · `run` · `simulators`) on iPhone Simulator via `xcodebuild` + `xcrun simctl`, `ios-ui-hig` (`TabView`, `NavigationStack`, `.sheet`/detents, Liquid Glass, Dynamic Island, haptics), `ios-security-attest` (**App Attest `DCAppAttestService`**, **Keychain + Secure Enclave `SecureEnclave.P256`**, single-flight `URLSession` token refresh), APNs push notifications, `PrivacyInfo.xcprivacy`, shared Apple AI/Metal/GRDB/`sqlite-vec` skills, and TestFlight / App Store Connect shipping.
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-ios.svg" alt="iOS Native stack visual flow: Auto-Discovery from xcodeproj project.yml and Podfile, SwiftUI 6 UIKit Liquid Glass SwiftData GRDB and Apple AI, App Attest Secure Enclave Keychain and entitlement guardrails, ios-dev.mjs XCUITest mcpbridge Simulator and TestFlight shipping" width="840" />
+
+### 🤖 Android Native — Kotlin & Jetpack Compose
+
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-android.svg" alt="Android Native stack visual flow: Auto-Discovery from Gradle and AndroidManifest, Kotlin 2.1 Jetpack Compose Material 3 Room SQLDelight and Proto DataStore, Play Integrity StrongBox Keystore Tink AEAD and Network Security Config guardrails, android-dev.mjs JUnit 5 Compose UI tests Emulator and Play Console AAB shipping" width="840" />
 
 ### 🍎 macOS / Apple — SwiftUI 6+ & AppKit
 
@@ -173,7 +178,7 @@ Running multiple Claude Code, Codex CLI, Cursor, Grok, or Kimi sessions in the s
 
 - **Pre-commit `security-auditor` with VETO power:** checks auth, IDOR, SSRF, SQLi/XSS, secret exposure, OWASP Agentic Top 10 (2026), and current CVE floors from `security-baseline/cve-watchlist.md`.
 - **Fail-closed release gates:** the exact npm tarball is checked for unexpected files, private paths, binary payloads, and credential patterns; source recommendations and multi-ecosystem lockfiles are checked against Dec 2026 floors.
-- **Automated local verification:** web UI changes run headless Playwright checks on `127.0.0.1`; Expo runs Jest + RNTL; macOS runs `xcodebuild`; static stack scripts validate Vite manifests, Laravel layouts, Expo `EXPO_PUBLIC_*` env vars, and Apple entitlements.
+- **Automated local verification:** web UI changes run headless Playwright checks on `127.0.0.1`; Expo runs Jest + RNTL; iOS runs `ios-dev.mjs` (`xcodebuild` + iPhone Simulator / `xcrun mcpbridge`); Android runs `android-dev.mjs` (Gradle JVM + Compose UI tests on Android Emulator); macOS runs `xcodebuild`; static stack scripts validate Vite manifests, Laravel layouts, Expo `EXPO_PUBLIC_*` env vars, Apple entitlements, and Android security configs.
 - **Clear safety boundaries:** installed policies strictly refuse impersonation (phishing, fake bank/charity branding) and unauthorized scanning of third-party systems, and never attempt to bypass model provider safety controls.
 
 ---

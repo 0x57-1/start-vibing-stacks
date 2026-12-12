@@ -479,6 +479,119 @@ await testAsync('iOS native stack detects iOS Xcode projects, shares Apple skill
   }
 });
 
+await testAsync('Android native stack detects Gradle Android projects (not Expo/RN), seeds Material 3 design-system, and validates check-android-security.mjs', async () => {
+  const androidDir = mkdtempSync(join(tmpdir(), 'svs-android-stack-'));
+  const rnDir = mkdtempSync(join(tmpdir(), 'svs-rn-with-android-'));
+  try {
+    // 1. Native Android Gradle project detection
+    mkdirSync(join(androidDir, 'app', 'src', 'main'), { recursive: true });
+    writeFileSync(
+      join(androidDir, 'app', 'build.gradle.kts'),
+      'plugins { id("com.android.application") }\nandroid { compileSdk = 36 }\n'
+    );
+    writeFileSync(
+      join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml'),
+      '<manifest package="com.example.app"><application android:allowBackup="false" /></manifest>\n'
+    );
+    const detected = detectProject(androidDir);
+    assert.equal(detected.stacks[0]?.id, 'android', `expected android first, got ${JSON.stringify(detected.stacks)}`);
+    assert.equal(detectFrontend(androidDir, 'android'), 'none');
+
+    // 1b. Expo/RN project with android/ subfolder still detects react-native (not android)
+    mkdirSync(join(rnDir, 'android', 'app'), { recursive: true });
+    writeFileSync(
+      join(rnDir, 'package.json'),
+      JSON.stringify({ dependencies: { expo: '^58.0.0', 'react-native': '0.88.1' } })
+    );
+    writeFileSync(join(rnDir, 'app.json'), JSON.stringify({ expo: { name: 'RnApp', slug: 'rn-app' } }));
+    writeFileSync(join(rnDir, 'android', 'app', 'build.gradle'), 'apply plugin: "com.android.application"\n');
+    const rnDetected = detectProject(rnDir);
+    assert.equal(rnDetected.stacks[0]?.id, 'react-native', `expected react-native first, got ${JSON.stringify(rnDetected.stacks)}`);
+
+    // 1c. domain-mapping.json covers Kotlin screens, DAOs, and tests
+    const mapping = JSON.parse(readFileSync(join(ROOT, 'stacks/_shared/config/domain-mapping.json'), 'utf8')) as {
+      domains: Record<string, { patterns: string[] }>;
+    };
+    assert.ok(mapping.domains.testing?.patterns.includes('**/*Test.kt'));
+    assert.ok(mapping.domains.pages?.patterns.includes('**/*Screen.kt'));
+
+    // 2. Full setupProject for stack=android
+    const ok = await setupProject(
+      androidDir,
+      {
+        name: 'MyAndroidApp',
+        stack: 'android',
+        framework: 'compose-m3',
+        database: 'room',
+        frontend: 'none',
+        deploy: 'play-internal',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true }
+    );
+    assert.equal(ok, true);
+
+    // 3. Dedicated Android skills present in .claude/skills and curated targets
+    for (const s of [
+      'android-app',
+      'android-ui-compose',
+      'android-security-integrity',
+      'android-persistence',
+      'android-testing',
+      'kotlin-android',
+    ]) {
+      assert.equal(existsSync(join(androidDir, '.claude/skills', s, 'SKILL.md')), true, `missing .claude skill ${s}`);
+      assert.equal(existsSync(join(androidDir, '.agents/skills', s, 'SKILL.md')), true, `missing .agents skill ${s}`);
+    }
+    const curated = resolveProjectCuratedSkills(androidDir);
+    assert.ok(curated.includes('android-security-integrity'));
+    assert.ok(curated.includes('android-persistence'));
+    assert.ok(!curated.includes('axios-http-client'));
+    assert.ok(!curated.includes('playwright-automation'));
+
+    // 4. Android memory, scripts, workflows, CLAUDE.md, and 4-target Material 3 design-system seed
+    const mems = memoryFilesForStack('android', 'none');
+    assert.ok(mems.includes('.claude/memories/android-native.md'));
+    assert.ok(!mems.includes('.claude/memories/ios-native.md'));
+    assert.equal(existsSync(join(androidDir, 'scripts/android-dev.mjs')), true);
+    assert.equal(existsSync(join(androidDir, 'scripts/check-android-security.mjs')), true);
+    assert.equal(existsSync(join(androidDir, '.github/workflows/ci.yml')), true);
+    assert.ok(readFileSync(join(androidDir, 'CLAUDE.md'), 'utf8').includes('Jetpack Compose'));
+
+    const dsBody = readFileSync(join(androidDir, DESIGN_SYSTEM_SKILL_REL), 'utf8');
+    assert.ok(dsBody.includes('Android / Material 3'));
+    assert.equal(existsSync(join(androidDir, AGENTS_DESIGN_SYSTEM_REL)), true);
+    assert.equal(existsSync(join(androidDir, GROK_DESIGN_SYSTEM_REL)), true);
+    assert.equal(existsSync(join(androidDir, KIMI_DESIGN_SYSTEM_REL)), true);
+
+    // 5. check-android-security.mjs passes on clean fixture and catches cleartext traffic
+    const cleanRes = execFileSync(process.execPath, [join(androidDir, 'scripts/check-android-security.mjs')], {
+      cwd: androidDir,
+      encoding: 'utf8',
+    });
+    assert.ok(cleanRes.length >= 0);
+
+    writeFileSync(
+      join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml'),
+      '<manifest package="com.example.app"><application android:usesCleartextTraffic="true" android:debuggable="true" /></manifest>\n'
+    );
+    let caught = false;
+    try {
+      execFileSync(process.execPath, [join(androidDir, 'scripts/check-android-security.mjs')], {
+        cwd: androidDir,
+        stdio: 'pipe',
+      });
+    } catch {
+      caught = true;
+    }
+    assert.equal(caught, true, 'check-android-security.mjs should fail on usesCleartextTraffic + debuggable');
+  } finally {
+    rmSync(androidDir, { recursive: true, force: true });
+    rmSync(rnDir, { recursive: true, force: true });
+  }
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

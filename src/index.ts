@@ -111,6 +111,7 @@ if (FLAGS.help) {
     🐍 Python 3.13+   FastAPI, Django 6, Local Scripts
     📱 Expo SDK 58    React Native 0.88, Expo Router, sqlite-vec
     📲 iOS Native     SwiftUI, UIKit, Simulator, App Attest, Secure Enclave, APNs
+    🤖 Android Native Kotlin 2.1+, Jetpack Compose M3, Room/SQLDelight, Play Integrity, StrongBox
     🍎 macOS          SwiftUI, AppKit/UIKit, Metal 4, MLX, GRDB + sqlite-vec
   `);
   process.exit(0);

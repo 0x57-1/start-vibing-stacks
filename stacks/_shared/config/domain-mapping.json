@@ -1,5 +1,5 @@
 {
-  "$sv-version": "1.2.0",
+  "$sv-version": "1.3.0",
   "$schema": "Domain mapping - maps file patterns to documentation domains",
   "domains": {
     "authentication": {
@@ -7,15 +7,15 @@
       "description": "User authentication, sessions, tokens, device attestation"
     },
     "api": {
-      "patterns": ["**/api/**", "**/routes/**", "**/routers/**", "**/controllers/**", "**/Services/**", "**/Networking/**"],
+      "patterns": ["**/api/**", "**/routes/**", "**/routers/**", "**/controllers/**", "**/Services/**", "**/Networking/**", "**/network/**"],
       "description": "API endpoints, HTTP clients, and services"
     },
     "database": {
-      "patterns": ["**/models/**", "**/Models/**", "**/migrations/**", "**/db/**", "**/schemas/**", "**/*.model.*", "**/*.schema.*"],
+      "patterns": ["**/models/**", "**/Models/**", "**/migrations/**", "**/db/**", "**/data/**", "**/schemas/**", "**/*.model.*", "**/*.schema.*", "**/*Dao.kt", "**/*Entity.kt"],
       "description": "Database models, schemas, migrations"
     },
     "ui-components": {
-      "patterns": ["**/components/**", "**/ui/**", "**/views/**", "**/Views/**", "**/templates/**", "**/*View.swift"],
+      "patterns": ["**/components/**", "**/ui/**", "**/views/**", "**/Views/**", "**/templates/**", "**/*View.swift", "**/*Components.kt"],
       "description": "Reusable UI components and native views"
     },
     "pages": {
@@ -23,6 +23,7 @@
         "**/pages/**",
         "**/Screens/**",
         "**/*Screen.swift",
+        "**/*Screen.kt",
         "**/app/**/page.*",
         "**/app/**/layout.*",
         "**/app/**/_layout.*",
@@ -36,7 +37,7 @@
       "description": "Utility functions and helpers"
     },
     "testing": {
-      "patterns": ["**/tests/**", "**/Tests/**", "**/*.test.*", "**/*.spec.*", "**/*Test.php", "**/*Tests.swift", "**/*UITests.swift"],
+      "patterns": ["**/tests/**", "**/Tests/**", "**/*.test.*", "**/*.spec.*", "**/*Test.php", "**/*Tests.swift", "**/*UITests.swift", "**/*Test.kt", "**/*AndroidTest.kt"],
       "description": "All test files"
     },
     "infrastructure": {

@@ -1,6 +1,6 @@
 ---
 name: ios-security-attest
-version: 1.0.0
+version: 1.1.0
 description: >-
   iOS device identity, hardware attestation, and mobile API auth hardening for
   native Swift apps: App Attest (DCAppAttestService challenge/attestation and
@@ -139,7 +139,123 @@ enum DeviceKeyStore {
 
 ---
 
-## 3. Hardened `URLSession` & Single-Flight Refresh
+## 3. Simulator Development vs. Real-Device Hardware Verification (Protocol Abstraction)
+
+The iPhone Simulator has no attestation or Secure Enclave hardware:
+
+- `DCAppAttestService.shared.isSupported` returns **`false`** on Simulator.
+- `SecureEnclave.P256` key creation fails on Simulator (`SecureEnclave.isAvailable == false`); it needs a physical device with a Secure Enclave.
+
+Do not scatter `#if` checks through feature code. Hide the hardware behind two `Sendable` protocols, inject them, and compile the dev stubs **only** into Debug Simulator builds:
+
+```swift
+import CryptoKit
+import DeviceCheck
+import Foundation
+
+protocol DeviceKeyProvider: Sendable {
+    func publicKeyDER() throws -> Data
+    func sign(_ payload: Data) throws -> Data
+}
+
+protocol AppAttestProvider: Sendable {
+    var isHardwareBacked: Bool { get }
+    func generateKey() async throws -> String
+    func attestKey(_ keyId: String, clientDataHash: Data) async throws -> Data
+    func generateAssertion(_ keyId: String, clientDataHash: Data) async throws -> Data
+}
+
+// MARK: Production (physical device)
+
+struct SecureEnclaveDeviceKeyProvider: DeviceKeyProvider {
+    func publicKeyDER() throws -> Data {
+        try DeviceKeyStore.loadOrCreateSigningKey().publicKey.derRepresentation
+    }
+    func sign(_ payload: Data) throws -> Data {
+        try DeviceKeyStore.signChallenge(payload)
+    }
+}
+
+struct LiveAppAttestProvider: AppAttestProvider {
+    var isHardwareBacked: Bool { true }
+
+    func generateKey() async throws -> String {
+        guard DCAppAttestService.shared.isSupported else { throw AppAttestClient.AttestError.unsupported }
+        return try await DCAppAttestService.shared.generateKey()
+    }
+    func attestKey(_ keyId: String, clientDataHash: Data) async throws -> Data {
+        try await DCAppAttestService.shared.attestKey(keyId, clientDataHash: clientDataHash)
+    }
+    func generateAssertion(_ keyId: String, clientDataHash: Data) async throws -> Data {
+        try await DCAppAttestService.shared.generateAssertion(keyId, clientDataHash: clientDataHash)
+    }
+}
+
+// MARK: Local dev / staging only — never compiled into Release
+
+#if DEBUG && targetEnvironment(simulator)
+struct SimulatorSoftwareDeviceKeyProvider: DeviceKeyProvider {
+    private static let account = "dev_sim_signing_key_raw"
+
+    private func key() throws -> P256.Signing.PrivateKey {
+        if let raw = KeychainStore.readData(account: Self.account) {
+            return try P256.Signing.PrivateKey(rawRepresentation: raw)
+        }
+        let key = P256.Signing.PrivateKey()
+        try KeychainStore.saveData(
+            key.rawRepresentation,
+            account: Self.account,
+            accessibility: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        )
+        return key
+    }
+    func publicKeyDER() throws -> Data { try key().publicKey.derRepresentation }
+    func sign(_ payload: Data) throws -> Data { try key().signature(for: payload).derRepresentation }
+}
+
+struct SimulatorDevAppAttestProvider: AppAttestProvider {
+    var isHardwareBacked: Bool { false }
+
+    func generateKey() async throws -> String { "dev-sim-\(UUID().uuidString)" }
+    func attestKey(_ keyId: String, clientDataHash: Data) async throws -> Data {
+        Data("dev-sim-attestation:\(keyId)".utf8)
+    }
+    func generateAssertion(_ keyId: String, clientDataHash: Data) async throws -> Data {
+        Data("dev-sim-assertion:\(keyId)".utf8) + clientDataHash
+    }
+}
+#endif
+
+enum SecurityProviders {
+    static func make() -> (keys: any DeviceKeyProvider, attest: any AppAttestProvider) {
+        #if DEBUG && targetEnvironment(simulator)
+        (SimulatorSoftwareDeviceKeyProvider(), SimulatorDevAppAttestProvider())
+        #else
+        (SecureEnclaveDeviceKeyProvider(), LiveAppAttestProvider())
+        #endif
+    }
+}
+```
+
+Rules:
+
+- Inject `SecurityProviders.make()` into `AppAttestClient`, `AuthSessionCoordinator`, and device registration instead of calling `DCAppAttestService` or `SecureEnclave` directly.
+- Send `isHardwareBacked` to the server as an explicit attestation mode. **Production backends MUST reject** any non-hardware mode, and stub payloads fail Apple certificate-chain verification anyway. Only dev/staging backends may accept them, behind a server-side allowlist.
+- Add a CI or release check that the Release build contains no `dev-sim-` strings, for example `strings MyApp.app/MyApp | rg dev-sim-` should return nothing.
+- Simulator stubs prove UI and networking flow only. They prove **nothing** about key protection or attestation.
+
+### Before shipping: verify the real hardware handshake
+
+On a **physical iPhone** (USB debug build with `appattest-environment = development`, then a TestFlight build with `production`), confirm end to end:
+
+1. **Secure Enclave signing:** the key is created with `SecureEnclave.isAvailable == true`, and the server verifies an ECDSA P-256 signature against the registered public key.
+2. **App Attest attestation:** the server decodes the CBOR attestation object and validates the Apple App Attest root chain, `rpIdHash` (Team ID + Bundle ID), nonce, and `aaguid` (`appattestdevelop` vs `appattest` + 7 zero bytes).
+3. **Assertion replay protection:** `signCount` **strictly increases** across consecutive assertions, and a replayed assertion is rejected.
+4. **Reinstall / restore:** deleting and reinstalling the app forces a new key and attestation. Keychain `ThisDeviceOnly` items do not migrate to a new device.
+
+---
+
+## 4. Hardened `URLSession` & Single-Flight Refresh
 
 - Keep **App Transport Security (ATS)** enabled (`NSAllowsArbitraryLoads` MUST NOT be `true`); iOS 26 `URLSession` negotiates hybrid post-quantum TLS 1.3 (`X25519MLKEM768`) by default.
 - Use an `actor` for **single-flight token refresh** so concurrent `401` responses coalesce onto one refresh request instead of racing and invalidating rotating refresh tokens:
@@ -170,7 +286,7 @@ actor AuthSessionCoordinator {
 
 ---
 
-## 4. Universal Links, Background Privacy & Logging
+## 5. Universal Links, Background Privacy & Logging
 
 - **Universal Links:** validate host + path strictly; **never** pass access/refresh tokens or session secrets in URL query parameters (use one-time opaque codes exchanged over POST).
 - **App Switcher Snapshot Redaction:** observe `@Environment(\.scenePhase)` and overlay a privacy blur/shield when `scenePhase != .active` on screens showing financial, medical, or auth secrets.

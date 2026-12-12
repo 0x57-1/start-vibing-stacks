@@ -189,6 +189,40 @@ export function detectProject(projectDir: string): DetectionResult {
     stackScores.set('ios', existing);
   }
 
+  // Android Native (Kotlin / Jetpack Compose) — ignore React Native projects that have an android/ subfolder
+  if (!rnPkgBoost) {
+    const androidManifest =
+      existsSync(join(projectDir, 'app', 'src', 'main', 'AndroidManifest.xml')) ||
+      existsSync(join(projectDir, 'AndroidManifest.xml'));
+    const appGradle =
+      existsSync(join(projectDir, 'app', 'build.gradle.kts')) ||
+      existsSync(join(projectDir, 'app', 'build.gradle'));
+    let rootGradleAndroid = false;
+    for (const gf of ['build.gradle.kts', 'build.gradle', 'settings.gradle.kts', 'settings.gradle']) {
+      const gp = join(projectDir, gf);
+      if (!existsSync(gp)) continue;
+      try {
+        const txt = readFileSync(gp, 'utf8');
+        if (/com\.android\.(application|library)|androidx\.compose|android\s*\{/i.test(txt)) {
+          rootGradleAndroid = true;
+          break;
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    if (androidManifest || appGradle || rootGradleAndroid) {
+      const existing = stackScores.get('android') || { confidence: 0, reasons: [] };
+      const reasons: string[] = [];
+      if (androidManifest) reasons.push('AndroidManifest.xml');
+      if (appGradle) reasons.push('app/build.gradle(.kts)');
+      if (rootGradleAndroid) reasons.push('Gradle Android plugin');
+      existing.confidence = Math.min(100, existing.confidence + (androidManifest && appGradle ? 97 : 92));
+      existing.reasons.push(...reasons);
+      stackScores.set('android', existing);
+    }
+  }
+
   if (rnPkgBoost) {
     const existing = stackScores.get('react-native') || { confidence: 0, reasons: [] };
     existing.confidence = Math.min(100, existing.confidence + rnPkgBoost.confidence);
@@ -256,7 +290,7 @@ export function detectNodeFramework(projectDir: string): string | null {
 /** Detect web/native frontend track from project dependencies & markers. */
 export function detectFrontend(projectDir: string, stack?: string): string | null {
   if (stack === 'react-native') return 'native';
-  if (stack === 'macos' || stack === 'ios') return 'none';
+  if (stack === 'macos' || stack === 'ios' || stack === 'android') return 'none';
   if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
   if (existsSync(join(projectDir, 'nuxt.config.ts')) || existsSync(join(projectDir, 'nuxt.config.js'))) return 'vue';
   if (existsSync(join(projectDir, 'svelte.config.js')) || existsSync(join(projectDir, 'svelte.config.ts'))) return 'svelte';

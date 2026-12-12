@@ -288,6 +288,23 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
 
   const iosNoAxios = routePrompt('corrija o refresh token no URLSession do app iOS', 'ios')!;
   assert.ok(!renderRouteDirective(iosNoAxios, 'claude').includes('axios-http-client'));
+
+  const androidUi = routePrompt('crie uma tela Jetpack Compose Material 3 com NavigationBar, edge-to-edge e ModalBottomSheet no Android Emulator', 'android')!;
+  assert.equal(androidUi.visualUi, false);
+  const androidUiOut = renderRouteDirective(androidUi, 'claude');
+  assert.ok(androidUiOut.includes('.claude/skills/android-ui-compose/SKILL.md'), androidUiOut);
+  assert.ok(androidUiOut.includes('.claude/skills/android-app/SKILL.md'), androidUiOut);
+
+  const androidSec = routePrompt('implemente Play Integrity API com Android Keystore StrongBox e Tink AEAD', 'android')!;
+  const androidSecOut = renderRouteDirective(androidSec, 'codex');
+  assert.ok(androidSecOut.includes('.agents/skills/android-security-integrity/SKILL.md'), androidSecOut);
+  assert.ok(androidSecOut.includes('.agents/skills/crypto-post-quantum/SKILL.md'), androidSecOut);
+
+  const androidDb = routePrompt('adicione uma migration Room e Proto DataStore no app Android', 'android')!;
+  assert.ok(renderRouteDirective(androidDb, 'grok').includes('.grok/skills/android-persistence/SKILL.md'));
+
+  const androidNoAxios = routePrompt('corrija o refresh token interceptor no OkHttp do app Android', 'android')!;
+  assert.ok(!renderRouteDirective(androidNoAxios, 'claude').includes('axios-http-client'));
 });
 
 if (failed > 0) {

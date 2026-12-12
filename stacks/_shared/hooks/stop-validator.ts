@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.16.0
+// @sv-version: 1.17.0
 /**
  * Stop Validator Hook — Start Vibing Stacks (Universal)
  *
@@ -80,6 +80,7 @@ const STACK_EXTENSIONS: Record<string, Set<string>> = {
   'react-native': new Set(['.ts', '.tsx', '.js', '.jsx']),
   macos: new Set(['.swift', '.metal']),
   ios: new Set(['.swift', '.metal']),
+  android: new Set(['.kt', '.kts', '.xml']),
   go: new Set(['.go']),
   rust: new Set(['.rs']),
 };
@@ -88,7 +89,7 @@ const sourceExtensions = STACK_EXTENSIONS[stackId] || new Set(['.ts', '.js', '.p
 
 /** Broad source set for finalize-chain (all stacks). */
 const FINALIZE_SOURCE_RE =
-  /\.(ts|tsx|js|jsx|mjs|cjs|php|py|go|rs|vue|svelte|swift|metal|blade\.php)$/i;
+  /\.(ts|tsx|js|jsx|mjs|cjs|php|py|go|rs|vue|svelte|swift|metal|kt|kts|blade\.php)$/i;
 
 function finalizeHint(): string {
   const target = (process.env['SVS_TARGET'] || '').toLowerCase();

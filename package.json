@@ -1,7 +1,7 @@
 {
   "name": "start-vibing-stacks",
-  "version": "3.11.1",
-  "description": "One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok. Agents, .agents/skills, MCP sync, hooks, post-quantum security, and multi-instance coordination for PHP, Node.js, Python, Expo, iOS Native, and macOS.",
+  "version": "3.12.0",
+  "description": "One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok. Agents, .agents/skills, MCP sync, hooks, post-quantum security, and multi-instance coordination for PHP, Node.js, Python, Expo, iOS Native, Android Native, and macOS.",
   "type": "module",
   "bin": {
     "start-vibing-stacks": "dist/index.js",
@@ -38,6 +38,9 @@
     "react-native",
     "expo",
     "ios",
+    "android",
+    "kotlin",
+    "jetpack-compose",
     "macos",
     "swift",
     "vibing",

@@ -185,7 +185,7 @@ function checkSourceRepository(projectDir: string): DoctorCheck[] {
   }
 
   const stackErrors: string[] = [];
-  for (const stack of ['php', 'nodejs', 'python', 'react-native', 'macos', 'ios']) {
+  for (const stack of ['php', 'nodejs', 'python', 'react-native', 'macos', 'ios', 'android']) {
     const path = join(projectDir, 'stacks', stack, 'stack.json');
     try {
       JSON.parse(readFileSync(path, 'utf8'));
@@ -199,7 +199,7 @@ function checkSourceRepository(projectDir: string): DoctorCheck[] {
     severity: stackErrors.length === 0 ? 'ok' : 'fail',
     message:
       stackErrors.length === 0
-        ? 'All 6 stack.json files parse'
+        ? 'All 7 stack.json files parse'
         : `Invalid stack.json: ${stackErrors.join(', ')}`,
   });
 

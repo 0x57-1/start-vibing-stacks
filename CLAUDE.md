@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-12 · main · v3.12.0
+Upgraded iOS Native Simulator/attestation skills and added dedicated 7th stack `android` (Android Native — Kotlin 2.1+ & Jetpack Compose M3) + flow SVGs/docs: expanded `ios-app` (v1.2.0, Xcode 27 `xcrun mcpbridge` `DeviceInteraction*`, `#Preview`, CLI/crash diagnostics) and `ios-security-attest` (v1.1.0, `Sendable` Simulator protocol seam + real-device checklist); shipped `stacks/android/` (`stack.json` with Room/SQLDelight/Proto DataStore, `android-native.md`, 6 skills, `android-dev.mjs`, `check-android-security.mjs`, `ci.yml`/`security.yml`) + `templates/CLAUDE-android.md`; wired Android across `detector`, `wizard`, `reopen`, `memories-canon`, `migrate`, `doctor`, 4-target Material 3 `design-system`, `grok-skills`, `prompt-router` (v2.7.0), `stop-validator` (v1.17.0), `security-auditor` (v2.10.0 / Grok v2.3.0), `tester`, `documenter`, `domain-mapping` (v1.3.0), `mcp-servers`, and `policy-pack` (v2.11.0); added `docs/assets/stack-ios.svg`, `docs/assets/stack-android.svg`, and updated `demo.svg` + `README.md`.
+
 ### 2026-12-12 · main · v3.11.1
 Polished the native `ios` workflow end-to-end: ranked standard iOS Simulator runtimes (`SimRuntime.iOS-XX-Y` + Pro/standard models) ahead of device-specific runtimes (`iPhone Duo`) in `ios-dev.mjs` (v1.1.0), added XcodeGen (`project.yml` + `xcodegen generate`) guidance to `ios-app` (v1.1.0) and iOS/macOS `project.yml` detection in `detector.ts`, added Swift test/view/screen/service patterns to `domain-mapping.json` (v1.2.0), and generalized stack script version sync in `migrate.ts` across `ios`, `macos`, `php`, `python`, and `react-native`.
 
@@ -37,14 +40,11 @@ Closed all remaining stack gaps & completed Dec 2026 security audit: added Vue 3
 ### 2026-12-04 · main · v3.7.0
 Full Frontend & Axios overhaul across Web (React 19 + Tailwind 4 + new Angular 19–21 track), React Native/Expo (`react-native-theme` v1.2.0, `react-native-http` v1.2.0), and macOS (`macos-ui-hig` v1.0.0 + moved `swift-macos` out of `_shared/`): added `axios-http-client` v1.0.0, hardened `axios-laravel-api` v2.3.0 & `react-api-standards` v2.3.0 (single-flight CSRF/refresh lock, `ERR_CANCELED`, `AbortSignal`), stack-aware 4-target `design-system` mirroring, multi-stack UI/Axios `prompt-router` v2.2.0, curated React/Angular/HIG export to `.agents/skills`/Grok/Kimi, and `svs doctor` Frontend checks.
 
-### 2026-12-04 · main · v3.6.0
-Added calibrated autonomous planning across all 5 models (`autonomous-planning.md` v1.0.0, `policy-pack.md` v2.3.0, `spec-driven-flow` & `/spec` v1.1.0, `user-prompt-submit.ts` v1.34.0): agents plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans or real ambiguity, and replan tactical errors mid-flight autonomously.
-
 ---
 
 ## 30 Seconds Overview
 
-CLI tool published to npm as `start-vibing-stacks`. Generates a complete `.claude/` setup (agents, skills, hooks, commands, configs) and `CLAUDE.md` for a target project, parametrized by stack (PHP / Node.js / Python / React Native / iOS Native / macOS). Auto-detects existing project standards (lint configs, lockfiles, env shapes) and either adapts to them or seeds defaults. Also ships a `migrate` subcommand that diffs installed skill versions against the bundled package and upgrades outdated ones.
+CLI tool published to npm as `start-vibing-stacks`. Generates a complete `.claude/` setup (agents, skills, hooks, commands, configs) and `CLAUDE.md` for a target project, parametrized by stack (PHP / Node.js / Python / React Native / iOS Native / Android Native / macOS). Auto-detects existing project standards (lint configs, lockfiles, env shapes) and either adapts to them or seeds defaults. Also ships a `migrate` subcommand that diffs installed skill versions against the bundled package and upgrades outdated ones.
 
 Run via `npx start-vibing-stacks` — no install required.
 
@@ -75,8 +75,8 @@ start-vibing-stacks/
 ├── stacks/
 │   ├── _shared/                # agents (7), commands (/spec, /feature, ...), config, hooks (svs-bridge, prompt-router, skill-sync, scope, ...), memories, skills, targets
 │   ├── frontend/{react,react-inertia}/skills/
-│   └── {php,nodejs,python,react-native,ios,macos}/ # stack.json, skills/, scripts/, workflows/, memories/
-├── templates/                  # CLAUDE-{php,nodejs,python,react-native,ios,macos,default}.md
+│   └── {php,nodejs,python,react-native,ios,android,macos}/ # stack.json, skills/, scripts/, workflows/, memories/
+├── templates/                  # CLAUDE-{php,nodejs,python,react-native,ios,android,macos,default}.md
 ├── test/                       # 13 offline suites
 └── .github/workflows/          # ci.yml (3-OS), auto-release.yml, publish.yml
 ```

@@ -1,6 +1,6 @@
 ---
 name: documenter
-version: 1.6.1
+version: 1.6.2
 description: >
   AFTER the code commit — map HEAD files to codebase-knowledge domains,
   stamp last_commit, PREPEND Recent Changes, and write one Attention crumb
@@ -47,6 +47,7 @@ Do not restamp after a follow-up `docs:` commit — `last_commit` may stay on th
 `$STACK` from `active-project.json`. On `react-native`, Files Role uses Expo
 paths (`app/(auth)/login.tsx`, `lib/api/axios.ts`) — not Laravel controllers.
 On `macos` and `ios`, a screen is `*View.swift` and the store is SwiftData or GRDB (plus Keychain/AppAttest services on `ios`).
+On `android`, a screen is `*Screen.kt` + `*ViewModel.kt` and the store is Room, SQLDelight, or Proto DataStore (plus Keystore/PlayIntegrity services).
 
 | Status | Action |
 |---|---|

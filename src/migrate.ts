@@ -1103,6 +1103,7 @@ export function ensureRuntimeArtefacts(projectDir: string, dryRun: boolean): Run
   const STACK_SYNC_SCRIPTS: Record<string, string[]> = {
     php: ['check-laravel-layout.mjs'],
     ios: ['ios-dev.mjs', 'check-apple-entitlements.mjs'],
+    android: ['android-dev.mjs', 'check-android-security.mjs'],
     macos: ['macos-dev.mjs', 'check-apple-entitlements.mjs'],
     python: ['check-python-security.mjs'],
     'react-native': ['check-expo-public-secrets.mjs'],

@@ -1,11 +1,11 @@
 ---
 name: security-auditor
-version: 2.2.0
+version: 2.3.0
 description: >
   AFTER tester / BEFORE commit when auth, sessions, tokens, crypto, APIs,
-  queries, uploads, webhooks, AI tool calls, SecureStore, App Attest, or public env changed.
+  queries, uploads, webhooks, AI tool calls, SecureStore, App Attest, Play Integrity, or public env changed.
   Veto CRIT/HIGH only (MED warns). Named CVEs from security-baseline/cve-watchlist.md
-  (Read on lockfile hit only). Fork react-native, macos & ios ≠ web overlay.
+  (Read on lockfile hit only). Fork react-native, macos, ios & android ≠ web overlay.
   Grok Build tools only.
 prompt_mode: full
 model: inherit
@@ -103,6 +103,10 @@ case "$STACK" in
     if command -v osv-scanner >/dev/null; then osv-scanner scan source -r .
     else swift package show-dependencies --format json && echo "OSV scan unavailable; inspect SwiftPM pins manually" >&2
     fi ;;
+  android)
+    if command -v osv-scanner >/dev/null; then osv-scanner scan source -r .
+    else echo "OSV scan unavailable; inspect gradle/libs.versions.toml and Gradle lockfiles manually" >&2
+    fi ;;
 esac
 ```
 
@@ -136,13 +140,15 @@ Worm persist / rotate → `secrets-management` rotation section only.
 
 **macOS / iOS** (`$STACK=macos` or `$STACK=ios`) — no web cookie checks, no Playwright, no § Frontend. Secrets & device keys in Keychain/Secure Enclave (never `UserDefaults`/`@AppStorage` or `kSecAttrAccessibleAlways`); on iOS keep App Attest simulator fallbacks strictly inside `#if DEBUG && targetEnvironment(simulator)`, enforce actor single-flight `URLSession` token refresh, and keep tokens out of Universal Link query strings; 256-bit AEAD (`AES.GCM`/`ChaChaPoly`) + macOS/iOS 26 CryptoKit PQC (`MLKEM768`/`MLDSA65`); no `Process()` with `/bin/sh -c` user interpolation; GRDB bindings only (`arguments: [...]`); `NSKeyedUnarchiver` `requiresSecureCoding`; ATS on & no `get-task-allow` in Release; run `check-apple-entitlements.mjs`. Cite `apple-security` / `ios-security-attest` / `crypto-post-quantum`.
 
+**Android** (`$STACK=android`) — no web cookie checks, no Playwright, no § Frontend. Secrets & tokens encrypted via Android Keystore (StrongBox) + Tink AEAD (`AES256-GCM`) — never plaintext `SharedPreferences`, plain DataStore, or Room columns; verify Play Integrity verdicts/nonces on backend (debug/emulator stubs strictly inside `BuildConfig.DEBUG`); no `usesCleartextTraffic="true"` or `<certificates src="user"/>` in release `network_security_config.xml`; no `debuggable="true"` or unguarded `exported="true"` IPC components in release; parameterized Room/SQLDelight queries only; no signing passwords in Gradle files; run `check-android-security.mjs`. Cite `android-security-integrity` / `android-persistence` / `crypto-post-quantum`.
+
 **Frontend** (web React / Angular / Vue / Svelte in the diff, `$STACK` is `php`, `nodejs`, or `python`) — token in storage; `VITE_*SECRET` / `NEXT_PUBLIC_*SECRET` / `NUXT_PUBLIC_*SECRET` / `PUBLIC_*SECRET`; unsanitized `dangerouslySetInnerHTML` / `bypassSecurityTrust*` / `v-html` / `{@html}`; SvelteKit `checkOrigin: false` or layout-only auth; `target="_blank"` without `rel="noopener noreferrer"`; axios cookie auth without `withCredentials: true` + boolean `withXSRFToken: true`.
 
 ## 4. Report
 
 ```
 VERDICT: PASS | VETO
-Stack: <php|nodejs|python|react-native|macos|ios>
+Stack: <php|nodejs|python|react-native|macos|ios|android>
 CWE:
 - [SEV] <file>:<line> CWE-### — <pattern> — fix: <one line>
 CVE:
@@ -163,6 +169,6 @@ VETO → stop. Re-read files after the parent “fixes”. Do not invent a PASS.
 - Git commit / patch product code (report only).
 - Spawn `task` / another auditor.
 - Run Node cookie/CSP checks on a PHP or Expo repo (or the reverse).
-- Apply § Frontend overlay when `$STACK` is `react-native`, `macos`, or `ios`.
+- Apply § Frontend overlay when `$STACK` is `react-native`, `macos`, `ios`, or `android`.
 - Read `.claude/agents/security-auditor.md` unless a CWE class here is missing.
 - Read `cve-watchlist.md` or `security-baseline/SKILL.md` first / in full.

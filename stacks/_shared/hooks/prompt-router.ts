@@ -1,4 +1,4 @@
-// @sv-version: 2.6.0
+// @sv-version: 2.7.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -232,7 +232,11 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   const clean = stripFilePaths(prompt);
   const stackNorm = stack.toLowerCase();
-  const isNativeStack = stackNorm === 'macos' || stackNorm === 'ios' || stackNorm === 'react-native';
+  const isNativeStack =
+    stackNorm === 'macos' ||
+    stackNorm === 'ios' ||
+    stackNorm === 'android' ||
+    stackNorm === 'react-native';
 
   // 1. Ship / Status / Work classification with negation & false-friend protection
   const cleanedForShip = clean.replace(PUSH_NOTIF_RE, ' ');
@@ -310,13 +314,14 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   // 3b. Cryptography & Post-Quantum Readiness (on-demand)
   if (
-    /\b(criptograf[a-z\u00e0-\u00ff]*|cryptograph[a-z]*|p[oó]s[- ]qu[aâ]ntic[ao]?s?|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|app\s*attest|dcappattest|devicecheck|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
+    /\b(criptograf[a-z\u00e0-\u00ff]*|cryptograph[a-z]*|p[oó]s[- ]qu[aâ]ntic[ao]?s?|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|app\s*attest|dcappattest|devicecheck|play\s*integrity|strongbox|android\s*keystore|tink\b|biometricprompt|network_security_config|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
       clean
     )
   ) {
     const cryptoSkills = ['crypto-post-quantum'];
     if (stackNorm === 'macos') cryptoSkills.push('apple-security');
     if (stackNorm === 'ios') cryptoSkills.push('apple-security', 'ios-security-attest');
+    if (stackNorm === 'android') cryptoSkills.push('android-security-integrity');
     addMatch({
       domain: 'cryptography',
       memories: [],
@@ -412,6 +417,30 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
       memories: [],
       skills: ['ios-ui-hig', 'ios-app'],
     });
+  } else if (
+    stackNorm === 'android' &&
+    /\b(jetpack\s+compose|compose|material\s*3|m3\b|navigationbar|modalbottomsheet|scaffold|edge[- ]to[- ]edge|windowinsets|dynamic\s+color|dark\s*mode|light\s*mode|tema\s+(claro|escuro)|talkback|emulator|emulador|adb\b|play\s+console|\baab\b|\bfcm\b|push\s+notification|notifica[cç][aã]o|tela|screen|android)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'android-ui',
+      memories: [],
+      skills: ['android-ui-compose', 'android-app'],
+    });
+  }
+
+  if (
+    stackNorm === 'android' &&
+    /\b(room\b|sqldelight|datastore|proto\s+datastore|sqlcipher|migration|migra[cç][aã]o|dao\b|sqlite|banco\s+de\s+dados|persist[eê]ncia)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'android-persistence',
+      memories: [],
+      skills: ['android-persistence'],
+    });
   }
 
   if (
@@ -431,6 +460,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
   if (
     stackNorm !== 'macos' &&
     stackNorm !== 'ios' &&
+    stackNorm !== 'android' &&
     /\b(axios|interceptor|withxsrftoken|allowabsoluteurls|sanctum\/csrf|csrf[- ]cookie|refresh\s+token|single[- ]flight|err_canceled|abort\s*signal|idempotency[- ]key|retry[- ]after|419\b)\b/i.test(
       clean
     )

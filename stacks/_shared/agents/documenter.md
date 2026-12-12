@@ -1,6 +1,6 @@
 ---
 name: documenter
-version: 3.2.2
+version: 3.2.3
 description: "AUTOMATICALLY invoke AFTER `commit-manager` succeeds. Maintains the project's local long-term memory under `.claude/skills/codebase-knowledge/domains/` so the next session does not re-explore the codebase. Search-optimized layout (YAML frontmatter + `_index.json` sidecar + stable anchors + capped commit log + bidirectional connections). Atomic files (≤ 8 KB / ~2k tokens / 200 lines). v3.2.0: stack-typical Files roles (Expo vs Laravel). v3.1.0: Kimi/Grok execute this file inline (no Task); required by svs-finalize / stop-validator."
 model: claude-sonnet-5-5
 tools: Read, Write, Edit, Grep, Glob, Bash
@@ -74,6 +74,7 @@ When adding a `## Files` row, use paths that exist on **this** `$STACK`. Do not 
 | `python` | `app/routers/*.py` routes; `app/schemas/*.py` Pydantic |
 | `macos` | `App.swift` entry; a `*View.swift` screen; SwiftData or a GRDB file for the store |
 | `ios` | `App.swift` entry; `*View.swift` screens (`TabView`/`NavigationStack`); Keychain/AppAttest auth services; SwiftData or GRDB store |
+| `android` | `MainActivity.kt` entry; `*Screen.kt` Compose screens + `*ViewModel.kt`; Keystore/PlayIntegrity auth services; Room/SQLDelight/DataStore persistence |
 
 ### 3. For each affected domain
 

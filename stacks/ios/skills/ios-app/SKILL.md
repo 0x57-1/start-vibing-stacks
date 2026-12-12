@@ -1,6 +1,6 @@
 ---
 name: ios-app
-version: 1.1.0
+version: 1.2.0
 description: >-
   Native iOS app lifecycle, Xcode MCP (xcrun mcpbridge), iPhone Simulator
   workflows, APNs push notifications, PrivacyInfo.xcprivacy, capabilities &
@@ -111,7 +111,54 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 4. Test locally on iPhone Simulator with `.apns` payload files:
    `xcrun simctl push booted <bundle-id> payload.apns`
 
-## 4. TestFlight & App Store Connect Shipping (Only When Asked)
+## 4. Visual Verification & Debugging on iPhone Simulator (Xcode 27+ `DeviceInteraction*` & CLI Fallback)
+
+Verify every UI change on a running iPhone Simulator before calling it done. Pick the path based on whether Xcode is open.
+
+### Xcode open (`xcrun mcpbridge` connected)
+
+Follow Apple's bundled `device-interaction` skill lifecycle:
+
+1. **`DeviceInteractionStartWorkspaceSession`**: attach to the open workspace and pick the iPhone Simulator destination.
+2. **`DeviceInteractionInstallAndRun`**: build, install, and launch the current scheme.
+3. **`DeviceEventSynthesize`**: drive the flow (tap / type / scroll / swipe), then capture a **screenshot** and the **UI hierarchy** after each step. Check for:
+   - truncated or clipped text, overlapping views, and controls hidden under the Dynamic Island or home indicator
+   - Dark Mode contrast and hard-coded colors
+   - Dynamic Type at accessibility sizes (`AX1`–`AX5`) without layout breakage
+   - missing accessibility labels in the hierarchy
+4. **`DeviceInteractionEndSession`**: **always** close the session when done, including after failures.
+
+For fast component iteration, render SwiftUI `#Preview` blocks through `xcrun mcpbridge` instead of relaunching the full app. Add previews for light/dark and large Dynamic Type variants:
+
+```swift
+#Preview("Dark · AX3") {
+    ProfileCard(user: .preview)
+        .preferredColorScheme(.dark)
+        .dynamicTypeSize(.accessibility3)
+}
+```
+
+### Xcode closed (headless CLI fallback)
+
+```bash
+node scripts/ios-dev.mjs run                                 # build + boot + install + launch
+xcrun simctl io booted screenshot /tmp/ios.png               # capture the current screen
+xcrun simctl ui booted appearance dark                       # toggle Dark Mode (use `light` to revert)
+xcrun simctl ui booted content_size extra-extra-extra-large  # Dynamic Type check
+xcrun simctl spawn booted log stream --level debug \
+  --predicate 'subsystem == "com.example.mymobileapp"'       # live os.Logger output
+ls -t ~/Library/Logs/DiagnosticReports/*.ips | head -5       # recent crash reports
+xcrun xctrace list devices                                   # find the booted Simulator UDID
+xcrun xctrace record --template 'Time Profiler' \
+  --device "$SIM_UDID" --attach MyApp \
+  --output /tmp/MyApp.trace                                  # CPU; also 'Allocations', 'Leaks', 'Animation Hitches'
+```
+
+- Read the screenshot after each capture; do not claim a layout is fixed without looking at it.
+- Symbolicate `.ips` crash reports against the matching build's dSYM before diagnosing.
+- Profile Release-like builds for performance numbers; Debug builds overstate CPU cost.
+
+## 5. TestFlight & App Store Connect Shipping (Only When Asked)
 
 Store App Store Connect API credentials (`Issuer ID`, `Key ID`, `.p8` key) in CI secrets or Keychain — never in git or `.env`.
 

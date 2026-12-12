@@ -197,6 +197,57 @@ test('v3.10.1 exploration rules keep stacks, caches, and missing tools from beco
   assert.ok(!research.includes('`use_proxy: true` ALWAYS'));
 });
 
+test('v3.12.0 iOS Simulator upgrades, Android Native stack, and stack flow SVGs ship cleanly', () => {
+  // Upgraded iOS skills
+  const iosApp = readFileSync(join(ROOT, 'stacks/ios/skills/ios-app/SKILL.md'), 'utf8');
+  assert.ok(iosApp.includes('DeviceInteractionStartWorkspaceSession'));
+  assert.ok(iosApp.includes('xcrun mcpbridge'));
+
+  const iosAttest = readFileSync(join(ROOT, 'stacks/ios/skills/ios-security-attest/SKILL.md'), 'utf8');
+  assert.ok(iosAttest.includes('targetEnvironment(simulator)'));
+  assert.ok(iosAttest.includes('DeviceKeyProvider'));
+
+  // Android Native stack files
+  const androidStack = JSON.parse(readFileSync(join(ROOT, 'stacks/android/stack.json'), 'utf8')) as {
+    id: string;
+    databases: Array<{ id: string }>;
+    commands: Record<string, string>;
+    qualityGates: Array<{ name: string }>;
+  };
+  assert.equal(androidStack.id, 'android');
+  const dbIds = androidStack.databases.map((d) => d.id);
+  assert.ok(dbIds.includes('room'));
+  assert.ok(dbIds.includes('sqldelight'));
+  assert.ok(dbIds.includes('datastore'));
+  assert.ok(androidStack.commands.build?.includes('android-dev.mjs'));
+  assert.ok(androidStack.commands.test?.includes('android-dev.mjs'));
+  assert.ok(androidStack.qualityGates.length >= 3);
+
+  for (const rel of [
+    'stacks/android/memories/android-native.md',
+    'stacks/android/skills/android-app/SKILL.md',
+    'stacks/android/skills/android-ui-compose/SKILL.md',
+    'stacks/android/skills/android-security-integrity/SKILL.md',
+    'stacks/android/skills/android-persistence/SKILL.md',
+    'stacks/android/skills/android-testing/SKILL.md',
+    'stacks/android/skills/kotlin-android/SKILL.md',
+    'stacks/android/scripts/android-dev.mjs',
+    'stacks/android/scripts/check-android-security.mjs',
+    'stacks/android/workflows/ci.yml',
+    'stacks/android/workflows/security.yml',
+    'templates/CLAUDE-android.md',
+    'docs/assets/stack-ios.svg',
+    'docs/assets/stack-android.svg',
+  ]) {
+    assert.equal(existsSync(join(ROOT, rel)), true, `missing ${rel}`);
+  }
+
+  // README embeds both new SVGs
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes('docs/assets/stack-ios.svg'));
+  assert.ok(readme.includes('docs/assets/stack-android.svg'));
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

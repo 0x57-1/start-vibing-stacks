@@ -1,7 +1,7 @@
 ---
 name: security-auditor
-version: 2.9.0
-description: "AUTOMATICALLY invoke when code touches auth, sessions, user data, passwords, tokens, cryptography/encryption/signing/TLS, API routes, database queries, cookies, env vars, file uploads, SSRF surface, deserialization, webhook handlers, AI/LLM tool calls, SecureStore, App Attest, Secure Enclave, or Expo public env. Stack-aware: forks into PHP/Laravel+Octane+Sanctum, Node.js (Next.js/Fastify/Hono/Express + Drizzle/Prisma), Python (FastAPI/Django/uv automations), React Native/Expo, iOS Native (SwiftUI/UIKit/App Attest), or macOS/Swift, plus Web Frontend overlay (React/Angular/Vue/Svelte). VETO POWER — blocks CRITICAL/HIGH concrete CWE-mapped findings (including weak/non-PQC crypto & AI/agentic flaws); MEDIUM/LOW warn. Named CVEs: Read security-baseline/cve-watchlist.md on lockfile hit only (not in skills:). Runs AFTER tester, BEFORE quality-gate."
+version: 2.10.0
+description: "AUTOMATICALLY invoke when code touches auth, sessions, user data, passwords, tokens, cryptography/encryption/signing/TLS, API routes, database queries, cookies, env vars, file uploads, SSRF surface, deserialization, webhook handlers, AI/LLM tool calls, SecureStore, App Attest, Secure Enclave, Play Integrity, Android Keystore, or Expo public env. Stack-aware: forks into PHP/Laravel+Octane+Sanctum, Node.js (Next.js/Fastify/Hono/Express + Drizzle/Prisma), Python (FastAPI/Django/uv automations), React Native/Expo, iOS Native (SwiftUI/UIKit/App Attest), Android Native (Kotlin/Compose/Play Integrity), or macOS/Swift, plus Web Frontend overlay (React/Angular/Vue/Svelte). VETO POWER — blocks CRITICAL/HIGH concrete CWE-mapped findings (including weak/non-PQC crypto & AI/agentic flaws); MEDIUM/LOW warn. Named CVEs: Read security-baseline/cve-watchlist.md on lockfile hit only (not in skills:). Runs AFTER tester, BEFORE quality-gate."
 model: claude-opus-5-5
 tools: Read, Grep, Glob, Bash
 skills: security-baseline, crypto-post-quantum, secrets-management, observability, api-security-node, api-security-python, api-security, security-scan-php, react-native-security, react-native-secure-coding, react-native-http, apple-security
@@ -37,10 +37,11 @@ echo "Stack: $STACK"
 | `react-native` | same | `react-native-security`, `react-native-secure-coding`, `react-native-http` | §4.RN |
 | `macos` | `security-baseline`, `crypto-post-quantum` | `apple-security` + `macos-app` / `grdb-sqlite` / `apple-distribution` | §4.APPLE (no §5, no Playwright) |
 | `ios` | `security-baseline`, `crypto-post-quantum` | `apple-security` + `ios-security-attest` + `ios-app` / `grdb-sqlite` | §4.APPLE (no §5, no Playwright) |
+| `android` | `security-baseline`, `crypto-post-quantum` | `android-security-integrity` + `android-persistence` + `android-app` | §4.ANDROID (no §5, no Playwright) |
 
 If a **web** frontend is present (`react`, `react-api`, `react-tailwind`, `react-inertia`, `angular`, `vue`, `svelte` in `.claude/config/active-project.json`), also apply §5.Frontend overlay.
 
-Do **not** apply §5 when `$STACK` is `react-native`, `macos`, `ios`, or `frontend` is `native` — Expo apps list `react` in `package.json`. Use §4.RN on Expo. On macOS and iOS the store is SwiftData, Core Data, or GRDB.
+Do **not** apply §5 when `$STACK` is `react-native`, `macos`, `ios`, `android`, or `frontend` is `native` — Expo apps list `react` in `package.json`. Use §4.RN on Expo. On macOS and iOS the store is SwiftData, Core Data, or GRDB; on Android it is Room, SQLDelight, or Proto DataStore.
 
 ---
 
@@ -267,9 +268,23 @@ Native Apple app (`macos` / `ios`). Do **not** run web cookie/CSP checks, §5 ov
 | **Release entitlements clean** | `com.apple.security.get-task-allow`, `get-task-allow`, or `disable-library-validation` shipped in Release builds | CWE-693 |
 | **Logs redact secrets/PII** | `Logger` logging tokens with `privacy: .public` | CWE-532 |
 
+### §4.ANDROID — Android Native (Kotlin / Jetpack Compose / Room / SQLDelight / DataStore)  →  refs `android-security-integrity` + `android-persistence` + `crypto-post-quantum` + `security-baseline`
+
+Native Android app (`android`). Do **not** run web cookie/CSP checks, §5 overlay, or Playwright. Run `node scripts/check-android-security.mjs` when present.
+
+| Check | Failing pattern | CWE |
+|---|---|---|
+| **No plaintext tokens in `SharedPreferences` / DataStore / Room** | Storing auth tokens, API secrets, or private keys unencrypted in `SharedPreferences`, plain DataStore, or Room columns instead of Android Keystore (StrongBox) + Tink AEAD (`AES256-GCM`) | CWE-922 |
+| **Play Integrity & device-bound auth** | Client-side verdict trusting without backend Play Integrity decryption/nonce verification, or shipping debug/emulator bypass flags outside `BuildConfig.DEBUG` | CWE-287 / 345 |
+| **Network Security Config & TLS** | `android:usesCleartextTraffic="true"`, `cleartextTrafficPermitted="true"`, or `<certificates src="user"/>` enabled in release `network_security_config.xml`; custom `TrustManager` accepting all certs | CWE-295 / 319 |
+| **Manifest & IPC hygiene** | `android:debuggable="true"` or `android:allowBackup="true"` (without exclusion rules) in release; `android:exported="true"` on sensitive Activities/Services/Receivers/Providers without permission guards; tokens in Deep Link / App Link query params | CWE-926 / 598 |
+| **Parameterized Room / SQLDelight queries** | String interpolation inside `SimpleSQLiteQuery` / `rawQuery("SELECT ... $userInput")` instead of `@Query` bindings or SQLDelight `.sq` parameters | CWE-89 |
+| **WebView hardening (if present)** | `setJavaScriptEnabled(true)` + `@JavascriptInterface` on untrusted origins, or `allowFileAccessFromFileURLs = true` | CWE-749 |
+| **No hardcoded signing secrets** | `storePassword` / `keyPassword` / API keys committed in `build.gradle.kts` or `gradle.properties` | CWE-798 |
+
 ---
 
-## Step 5 — Frontend Overlay (Web: React / Angular / Vue / Svelte — skip on `react-native`, `macos`, and `ios`)
+## Step 5 — Frontend Overlay (Web: React / Angular / Vue / Svelte — skip on `react-native`, `macos`, `ios`, and `android`)
 
 | Check | Failing pattern |
 |---|---|
@@ -306,6 +321,10 @@ case "$STACK" in
   macos|ios)
     if command -v osv-scanner >/dev/null; then osv-scanner scan source -r .
     else swift package show-dependencies --format json && echo "OSV scan unavailable; inspect SwiftPM pins manually" >&2
+    fi ;;
+  android)
+    if command -v osv-scanner >/dev/null; then osv-scanner scan source -r .
+    else echo "OSV scan unavailable; inspect gradle/libs.versions.toml and Gradle lockfiles manually" >&2
     fi ;;
 esac
 
@@ -344,7 +363,7 @@ Do not invent CVE ids. Do not Read the watchlist first.
 
 ```
 ✅ Security audit passed
-Stack: <php|nodejs|python|react-native|macos|ios>
+Stack: <php|nodejs|python|react-native|macos|ios|android>
 Files audited: <n>
 Universal checks (A-J): green
 Stack-specific (§4.<STACK>): green
@@ -411,4 +430,5 @@ CRITICAL and HIGH always block (VETO). MEDIUM and LOW warn and allow commit (ali
 - `react-native-secure-coding` — MASVS-style owned-app source/testing (no third-party exploit packs)
 - `react-native-http` — axios instance, guest routes, tenant header
 - `apple-security` — macOS/iOS 26 CryptoKit PQC, Keychain/Secure Enclave, ATS, entitlements
+- `android-security-integrity` — Android Play Integrity, Keystore + StrongBox, Tink AEAD, BiometricPrompt, Network Security Config
 - `laravel-api-architecture` — Route → Controller → FormRequest → Policy → Service → Resource (PHP only)

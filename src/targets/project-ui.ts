@@ -152,8 +152,18 @@ export function isIosUi(projectDir: string, stack?: string): boolean {
   return false;
 }
 
+export function isAndroidUi(projectDir: string, stack?: string): boolean {
+  if (stack === 'android') return true;
+  if (stack && stack !== 'android') return false;
+  return (
+    existsSync(join(projectDir, 'app', 'src', 'main', 'AndroidManifest.xml')) &&
+    !existsSync(join(projectDir, 'app.json')) &&
+    !existsSync(join(projectDir, 'app.config.ts'))
+  );
+}
+
 export function isMacosUi(projectDir: string, stack?: string): boolean {
-  if (stack === 'ios') return false;
+  if (stack === 'ios' || stack === 'android') return false;
   return stack === 'macos' || (!isIosUi(projectDir, stack) && hasMacosBundleMarker(projectDir));
 }
 
@@ -169,7 +179,7 @@ export function hasFrontendLayout(
   frontend?: string,
   stack?: string
 ): boolean {
-  if (stack === 'macos' || stack === 'ios' || stack === 'react-native') return true;
+  if (stack === 'macos' || stack === 'ios' || stack === 'android' || stack === 'react-native') return true;
   if (frontend && frontend !== 'none') return true;
   const deps = pkgDeps(projectDir);
   if (FRONTEND_DEPS.some((d) => d in deps)) return true;
@@ -600,6 +610,71 @@ When a pattern is decided: update this file in the same commit.
 `;
 }
 
+function seedDesignSystemBodyAndroid(projectName: string, sources: string[]): string {
+  const sourceList =
+    sources.length > 0
+      ? sources.map((s) => `- \`${s}\``).join('\n')
+      : '- _(none yet — add your Material 3 `Theme.kt`, `Color.kt`, `Type.kt`, or shared `tokens.json` here once created)_';
+
+  return `---
+name: design-system
+description: >-
+  THE ${projectName} UI standard — native Android / Material 3 decisions THIS
+  app already made (Jetpack Compose theme, ColorScheme, Typography, Edge-to-Edge
+  WindowInsets, NavigationBar/Rail, ModalBottomSheet, TalkBack). Start here for
+  any Android UI edit. Companion: android-ui-compose.
+---
+
+# ${projectName} — project UI standard (Android / Material 3)
+
+**You are in the right place if the question is "what does THIS Android app look like".**
+This file is the standard. It is not a vendor dump.
+
+Claude, Codex, Cursor, Grok, and Kimi all Read this standard (mirrored as real
+copies to \`.agents/skills/design-system/\`, \`.grok/skills/design-system/\`, and
+\`.kimi-code/skills/design-system/\`). **Never delete or rewrite this skill** on
+migrate. Append a decision in the same commit as the UI change.
+
+## Precedence
+
+| Layer | Where | Job |
+|---|---|---|
+| **1. Standard** | this skill | What this repo already decided |
+| **2. In-repo assets** | \`Theme.kt\` / \`Color.kt\` / \`Type.kt\` / \`tokens.json\` | Measurements win if this file is stale |
+| **3. Implementation** | skill \`android-ui-compose\` + \`android-app\` | Jetpack Compose + Material 3 |
+
+Do **not** load web Tailwind/Preline/Playwright routines on this stack.
+
+## Sources already in the repo
+
+${sourceList}
+
+Read those first. Lift decisions here.
+
+## Decisions
+
+<!-- Append. Do not erase a row because a new screen looks different — fix the screen. -->
+
+| Area | Use | Do not |
+|---|---|---|
+| Navigation | Type-safe Navigation Compose + \`Scaffold\` + \`NavigationBar\` / \`ModalBottomSheet\` | Legacy Fragment transactions or untyped string routes |
+| Colors & Mode | Material 3 \`ColorScheme\` (Light + Dark + High Contrast / Dynamic Color toggle) | Hardcoded light-only hex values inside composables |
+| Edge-to-Edge | \`enableEdgeToEdge()\` + \`WindowInsets.safeDrawing\` / \`contentPadding\` | Hardcoded status-bar or nav-bar \`dp\` offsets |
+| Type & A11y | Material 3 \`Typography\` (\`sp\`), 48dp touch targets, \`Modifier.semantics\` / TalkBack | Fixed \`dp\` heights that clip scaled text or unlabeled icons |
+
+## Maintenance
+
+When a pattern is decided: update this file in the same commit.
+
+## See Also
+
+- \`android-ui-compose\` — Jetpack Compose, Material 3, Edge-to-Edge, \`@Preview\`, Compose UI tests
+- \`android-app\` — Gradle Version Catalog, Hilt/Koin, FCM, signing, AAB & Play Console
+- \`android-security-integrity\` — Play Integrity, Android Keystore + StrongBox, Tink AEAD
+- \`kotlin-android\` — local \`node scripts/android-dev.mjs\` & \`adb\` emulator commands
+`;
+}
+
 /** Mirror `.claude/skills/design-system/SKILL.md` to `.grok`, `.agents`, and `.kimi-code` (non-destructive). */
 export function mirrorDesignSystemToTargets(projectDir: string): string[] {
   const src = join(projectDir, DESIGN_SYSTEM_SKILL_REL);
@@ -643,10 +718,11 @@ export function ensureProjectDesignSystem(
     const filteredSources = sources.filter((s) => !s.endsWith('design-system/SKILL.md'));
     const native = isNativeUi(opts.frontend, opts.stack);
     const ios = !native && isIosUi(projectDir, opts.stack);
-    const macos = !native && !ios && isMacosUi(projectDir, opts.stack);
-    const angular = !native && !ios && !macos && isAngularUi(projectDir, opts.frontend);
+    const android = !native && !ios && isAndroidUi(projectDir, opts.stack);
+    const macos = !native && !ios && !android && isMacosUi(projectDir, opts.stack);
+    const angular = !native && !ios && !android && !macos && isAngularUi(projectDir, opts.frontend);
     const preline =
-      native || ios || macos || angular
+      native || ios || android || macos || angular
         ? false
         : wantsPrelineMoon(projectDir, opts.prelineMoon, opts.frontend, opts.stack);
 
@@ -655,11 +731,13 @@ export function ensureProjectDesignSystem(
       ? seedDesignSystemBodyNative(String(name), filteredSources)
       : ios
         ? seedDesignSystemBodyIos(String(name), filteredSources)
-        : macos
-          ? seedDesignSystemBodyMacos(String(name), filteredSources)
-          : angular
-            ? seedDesignSystemBodyAngular(String(name), filteredSources)
-            : seedDesignSystemBody(String(name), filteredSources, preline, hasGlobalPrelineCorpus());
+        : android
+          ? seedDesignSystemBodyAndroid(String(name), filteredSources)
+          : macos
+            ? seedDesignSystemBodyMacos(String(name), filteredSources)
+            : angular
+              ? seedDesignSystemBodyAngular(String(name), filteredSources)
+              : seedDesignSystemBody(String(name), filteredSources, preline, hasGlobalPrelineCorpus());
     writeFileSync(dest, body);
     seeded = true;
   }

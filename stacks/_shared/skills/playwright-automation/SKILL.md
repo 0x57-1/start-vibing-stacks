@@ -1,7 +1,7 @@
 ---
 name: playwright-automation
-version: 2.2.0
-description: "Playwright headless on 127.0.0.1 before a PHP or React screen is done. The agent boots artisan and Vite itself and does not ask. Node and Python the same. Expo and macOS stay off this browser."
+version: 2.2.1
+description: "Playwright headless on 127.0.0.1 before a PHP or React screen is done. The agent boots artisan and Vite itself and does not ask. Node and Python the same. Expo, iOS, Android, and macOS stay off this browser."
 ---
 
 # Playwright — walk the local app, then commit the test

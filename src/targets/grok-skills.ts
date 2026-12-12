@@ -94,6 +94,7 @@ const STACK_BUNDLED_EXTRA: Record<string, readonly string[]> = {
     'apple-testing',
     'apple-distribution',
   ],
+  android: [],
   'react-native': ['typescript-strict'],
 };
 
@@ -146,6 +147,12 @@ export const GROK_CURATED_SKILL_NAMES = [
   'ios-ui-hig',
   'ios-security-attest',
   'swift-ios',
+  'android-app',
+  'android-ui-compose',
+  'android-security-integrity',
+  'android-persistence',
+  'android-testing',
+  'kotlin-android',
   'apple-security',
   'apple-metal',
   'apple-persistence',
@@ -230,15 +237,21 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
     }
 
     // Drop web-only UI skills on native/API-only projects (keep design-system on native)
-    if (stack === 'macos' || stack === 'ios' || stack === 'react-native' || frontend === 'none') {
+    if (
+      stack === 'macos' ||
+      stack === 'ios' ||
+      stack === 'android' ||
+      stack === 'react-native' ||
+      frontend === 'none'
+    ) {
       out.delete('react-theme-apply');
       out.delete('preline-moon');
       out.delete('preline-ui');
       out.delete('playwright-automation');
-      if (frontend === 'none' && stack !== 'macos' && stack !== 'ios') {
+      if (frontend === 'none' && stack !== 'macos' && stack !== 'ios' && stack !== 'android') {
         out.delete('project-ui-standard');
       }
-      if (stack === 'macos' || stack === 'ios') {
+      if (stack === 'macos' || stack === 'ios' || stack === 'android') {
         out.delete('axios-http-client');
         out.delete('accessibility-wcag22');
       }
@@ -619,6 +632,7 @@ export function memoryIndexSkillBody(
     '| `laravel-page-layout.md` | Prefer precompiled React SPA + async Axios API (no Inertia SSR); optional client Inertia (PHP only) |',
     '| `macos-native.md` | SwiftUI + AppKit/UIKit, SwiftData/GRDB + sqlite-vec, Metal 4, MLX/CoreML (macOS only) |',
     '| `ios-native.md` | SwiftUI + UIKit, iPhone Simulator, App Attest, Secure Enclave, APNs, TestFlight (iOS only) |',
+    '| `android-native.md` | Kotlin + Jetpack Compose M3, Room/SQLDelight/DataStore, Play Integrity, StrongBox, FCM, Emulator (Android only) |',
     '| `react-native-authorization.md` | Owned Expo app rules (react-native stack only) |',
     '| `expo-router-modules.md` | Expo Router and native modules (react-native stack only) |',
     '| `mobile-secure-coding.md` | SecureStore; no tokens in EXPO_PUBLIC (react-native stack only) |',
@@ -724,7 +738,7 @@ function bundledSkillMd(name: string): string | null {
     const p = join(PACKAGE_ROOT, 'stacks', 'frontend', fe, 'skills', name, 'SKILL.md');
     if (existsSync(p)) return p;
   }
-  for (const stack of ['nodejs', 'python', 'php', 'react-native', 'macos', 'ios'] as const) {
+  for (const stack of ['nodejs', 'python', 'php', 'react-native', 'macos', 'ios', 'android'] as const) {
     const p = join(PACKAGE_ROOT, 'stacks', stack, 'skills', name, 'SKILL.md');
     if (existsSync(p)) return p;
   }
