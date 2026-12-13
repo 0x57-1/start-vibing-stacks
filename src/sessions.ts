@@ -34,7 +34,45 @@ export interface PastSession {
 const LIMIT = 10;
 const CLAUDE_HEAD_BYTES = 64 * 1024;
 const CLAUDE_TAIL_BYTES = 2 * 1024 * 1024;
+const CLAUDE_DERIVED_SCAN_BYTES = 2 * 1024 * 1024;
 const ACTIVE_WINDOW_MS = 180 * 1000;
+const CLAUDE_AUTO_BRANCH_TITLE_RE = /\(Branch\)\s*$/;
+
+export function isClaudeAutoBranchTitle(title: string): boolean {
+  return CLAUDE_AUTO_BRANCH_TITLE_RE.test(title.trim());
+}
+
+function formatIsoDate(ms: number): string {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
+ * Derive a branched Claude session title from its parent's title and the branch
+ * creation date (`YYYY-MM-DD`). Replaces trailing date suffixes (e.g.
+ * `pubweb-backend_2026-10-01` → `pubweb-backend_2026-12-13`,
+ * `legolas-my-sites-2026_09_12` → `legolas-my-sites-2026_12_13`,
+ * `Topic (2026-12-10)` → `Topic (2026-12-13)`) or appends ` (YYYY-MM-DD)`.
+ */
+export function deriveBranchedSessionTitle(parentTitle: string, derivedAtMs: number): string {
+  const clean = parentTitle.trim();
+  if (!clean) return '';
+  const dateDash = formatIsoDate(derivedAtMs);
+  if (/[_-]\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    return clean.replace(/\d{4}-\d{2}-\d{2}$/, dateDash);
+  }
+  if (/[_-]\d{4}_\d{2}_\d{2}$/.test(clean)) {
+    return clean.replace(/\d{4}_\d{2}_\d{2}$/, dateDash.replace(/-/g, '_'));
+  }
+  if (/\s+\(\d{4}-\d{2}-\d{2}\)$/.test(clean)) {
+    return clean.replace(/\(\d{4}-\d{2}-\d{2}\)$/, `(${dateDash})`);
+  }
+  return `${clean} (${dateDash})`;
+}
 
 const SYNTHETIC_PROMPT_RE =
   /^\s*(Stop hook feedback:|<task-notification|<cross-session-message|<command-|<local-command-|<system-reminder|<ide_|This session is being continued from a previous conversation|Another Claude session sent a message:|\[Request interrupted|The user interrupted the previous|The user sent a message while|Caveat: The messages below were generated|User activated the skill\b)/i;
@@ -137,11 +175,12 @@ export function parseClaudeSessionChunks(
   head: string,
   tail: string,
   fallbackAt: number
-): Omit<PastSession, 'id' | 'active'> {
+): Omit<PastSession, 'id' | 'active'> & { derivedFromId?: string } {
   let customTitle = '';
   let agentName = '';
   let aiTitle = '';
   let summary = '';
+  let derivedFromId = '';
   let started = 0;
   let lastEventAt = 0;
   let firstHumanPrompt = '';
@@ -159,6 +198,7 @@ export function parseClaudeSessionChunks(
         agentName?: unknown;
         aiTitle?: unknown;
         summary?: unknown;
+        sessions?: unknown;
         timestamp?: unknown;
         lastPrompt?: unknown;
         isMeta?: unknown;
@@ -186,6 +226,17 @@ export function parseClaudeSessionChunks(
         aiTitle = row.aiTitle.trim();
       } else if (row.type === 'summary' && typeof row.summary === 'string' && row.summary.trim()) {
         summary = row.summary.trim();
+      } else if (row.type === 'derived-from' && !derivedFromId && Array.isArray(row.sessions)) {
+        const branchRef = row.sessions.find(
+          (s): s is { id: string; via?: string } =>
+            Boolean(s && typeof s === 'object' && typeof (s as { id?: unknown }).id === 'string' && (s as { via?: unknown }).via === 'branch')
+        );
+        const firstRef = row.sessions.find(
+          (s): s is { id: string } =>
+            Boolean(s && typeof s === 'object' && typeof (s as { id?: unknown }).id === 'string')
+        );
+        const chosen = branchRef || firstRef;
+        if (chosen?.id?.trim()) derivedFromId = chosen.id.trim();
       } else if (row.type === 'last-prompt' && typeof row.lastPrompt === 'string') {
         const cleaned = cleanPromptText(row.lastPrompt, 120);
         if (cleaned) explicitLastPrompt = cleaned;
@@ -219,6 +270,7 @@ export function parseClaudeSessionChunks(
     at,
     started: started || fallbackAt,
     lastPrompt,
+    ...(derivedFromId ? { derivedFromId } : {}),
   };
 }
 
@@ -240,6 +292,98 @@ function extractUserText(content: unknown): string {
   return '';
 }
 
+/**
+ * Scan up to `CLAUDE_DERIVED_SCAN_BYTES` from the start of a branched Claude
+ * JSONL to find its `derived-from` parent ID when it sat outside the 64 KB head
+ * and 2 MB tail (common on 5–25 MB sessions after compact_boundary).
+ */
+function scanDerivedFromId(filePath: string): string {
+  if (!existsSync(filePath)) return '';
+  try {
+    const size = statSync(filePath).size;
+    const take = Math.min(size, CLAUDE_DERIVED_SCAN_BYTES);
+    const buf = Buffer.alloc(take);
+    const fd = openSync(filePath, 'r');
+    try {
+      readSync(fd, buf, 0, take, 0);
+    } finally {
+      closeSync(fd);
+    }
+    const text = buf.toString('utf8');
+    for (const line of text.split('\n')) {
+      if (!line.includes('"derived-from"')) continue;
+      try {
+        const row = JSON.parse(line) as { type?: string; sessions?: unknown };
+        if (row.type !== 'derived-from' || !Array.isArray(row.sessions)) continue;
+        const branchRef = row.sessions.find(
+          (s): s is { id: string; via?: string } =>
+            Boolean(s && typeof s === 'object' && typeof (s as { id?: unknown }).id === 'string' && (s as { via?: unknown }).via === 'branch')
+        );
+        const firstRef = row.sessions.find(
+          (s): s is { id: string } =>
+            Boolean(s && typeof s === 'object' && typeof (s as { id?: unknown }).id === 'string')
+        );
+        const id = (branchRef || firstRef)?.id?.trim();
+        if (id) return id;
+      } catch {
+        /* ignore partial line */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return '';
+}
+
+/**
+ * When Claude Code auto-branches a session (`via: "branch"`) and overwrites its
+ * title with `<prompt snippet> (Branch)` or `Branched session (Branch)`, trace
+ * the `derived-from` parent chain in `dir` and derive a clean title carrying
+ * the parent's name updated with the branch creation date.
+ */
+export function resolveClaudeBranchedTitle(
+  dir: string,
+  sessionId: string,
+  currentTitle: string,
+  derivedAtMs: number,
+  hintParentId?: string,
+  cache: Map<string, { title: string; derivedFromId?: string }> = new Map()
+): string {
+  if (!isClaudeAutoBranchTitle(currentTitle)) return currentTitle;
+
+  const visited = new Set<string>([sessionId]);
+  let nextId = hintParentId || scanDerivedFromId(join(dir, `${sessionId}.jsonl`));
+
+  for (let depth = 0; depth < 5 && nextId; depth++) {
+    if (visited.has(nextId)) break;
+    visited.add(nextId);
+
+    const parentPath = join(dir, `${nextId}.jsonl`);
+    if (!existsSync(parentPath)) break;
+
+    let cached = cache.get(nextId);
+    if (!cached) {
+      try {
+        const st = statSync(parentPath);
+        const { head, tail } = readHeadAndTail(parentPath, CLAUDE_HEAD_BYTES, CLAUDE_TAIL_BYTES);
+        const detail = parseClaudeSessionChunks(head, tail, st.mtimeMs);
+        cached = { title: detail.title, derivedFromId: detail.derivedFromId };
+        cache.set(nextId, cached);
+      } catch {
+        break;
+      }
+    }
+
+    if (cached.title && !isClaudeAutoBranchTitle(cached.title)) {
+      return deriveBranchedSessionTitle(cached.title, derivedAtMs);
+    }
+
+    nextId = cached.derivedFromId || scanDerivedFromId(parentPath);
+  }
+
+  return currentTitle;
+}
+
 function claudeSessions(
   projectDir: string,
   live: Map<string, { active: boolean; at: number; title?: string }>
@@ -253,22 +397,29 @@ function claudeSessions(
       const path = join(dir, name);
       try {
         const st = statSync(path);
-        return { path, id: name.slice(0, -'.jsonl'.length), at: st.mtimeMs, size: st.size };
+        const birth = st.birthtimeMs && st.birthtimeMs > 0 ? st.birthtimeMs : 0;
+        return { path, id: name.slice(0, -'.jsonl'.length), at: st.mtimeMs, birth, size: st.size };
       } catch {
         return null;
       }
     })
-    .filter((x): x is { path: string; id: string; at: number; size: number } => Boolean(x && x.size > 0))
+    .filter((x): x is { path: string; id: string; at: number; birth: number; size: number } => Boolean(x && x.size > 0))
     .sort((a, b) => b.at - a.at)
     .slice(0, 30);
 
+  const parentCache = new Map<string, { title: string; derivedFromId?: string }>();
   const rows: PastSession[] = [];
   for (const file of files) {
     try {
       const { head, tail } = readHeadAndTail(file.path, CLAUDE_HEAD_BYTES, CLAUDE_TAIL_BYTES);
       const detail = parseClaudeSessionChunks(head, tail, file.at);
+      parentCache.set(file.id, { title: detail.title, derivedFromId: detail.derivedFromId });
       const liveInfo = live.get(file.id);
-      const title = detail.title || liveInfo?.title || '';
+      const rawTitle = detail.title || liveInfo?.title || '';
+      const derivedAt = file.birth || detail.started || file.at;
+      const title = isClaudeAutoBranchTitle(rawTitle)
+        ? resolveClaudeBranchedTitle(dir, file.id, rawTitle, derivedAt, detail.derivedFromId, parentCache)
+        : rawTitle;
       const at = liveInfo?.at ? Math.max(detail.at, liveInfo.at) : detail.at;
       rows.push({
         id: file.id,

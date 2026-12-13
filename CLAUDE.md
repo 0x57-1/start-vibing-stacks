@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-13 · main · v3.12.3
+Auto-derive meaningful titles for Claude Code auto-branched (`... (Branch)`) sessions in `src/sessions.ts`: when Claude Code creates a `derived-from` (`via: "branch"`) session and overwrites its title with `<prompt snippet> (Branch)` or `Branched session (Branch)`, `resolveClaudeBranchedTitle()` walks the parent session chain and derives the parent's name updated with the branch date (`pubweb-backend_2026-10-01` → `pubweb-backend_2026-12-13` or `Topic (2026-12-13)`), while preserving manual `/rename` titles untouched; added unit & chained-branch tests in `test/sessions-ui.test.ts`.
+
 ### 2026-12-13 · main · v3.12.2
 Added turnkey macOS (Apple Silicon) Android bootstrap, environment preflight (`doctor`), live `screenshot`/`logcat`, and Dec-2026 AGP 9 / Jetpack guidance to `stacks/android/` so new Android repos never require external toolchain research: expanded `android-dev.mjs` (v1.1.0) with OS-default SDK auto-detection (`~/Library/Android/sdk`), `doctor` (JDK 21, Studio, SDK/adb/emulator/AVDs, cloud-sync folder warning), `screenshot`, and `logcat`; updated `android-native.md` (v1.1.0), `kotlin-android` (v1.1.0 — Homebrew do/don'ts, `~/.zshrc`, `arm64-v8a` `_ps16k` AVD, USB/wireless `adb` + `scrcpy`, cloud-sync warning, `.gitignore`), `android-app` (v1.1.0 — AGP 9 built-in Kotlin without `kotlin-android`, Navigation 3, 16 KB page compliance), `android-persistence` (v1.1.0 — Room 3 & `datastore-tink`), `android-security-integrity` (v1.1.0 — `EncryptedSharedPreferences` deprecation, Tink 1.24 X-Wing PQC, Play Integrity emulator verdict), `android-testing` (v1.1.0 — Roborazzi + Robolectric + MockWebServer3), `CLAUDE-android.md`, and `prompt-router` (v2.9.0).
 
@@ -36,9 +39,6 @@ Calibrated multi-model BIAS & contextual security across all 5 targets and 7 mod
 
 ### 2026-12-05 · main · v3.9.1
 Corrected the Dec-2026 security catalog from authoritative advisory research: expanded `svs doctor` and the active recommendation gate across current frontend, Node, PHP, Python, and React Native packages; removed unverified advisory claims; and refreshed policy, security-agent, API-security, frontend, and CVE-watchlist guidance.
-
-### 2026-12-05 · main · v3.9.0
-Added fail-closed npm disclosure and active recommendation gates, completed the deterministic offline Memory Optimization Pipeline, added PHP/Python Vue+Svelte parity, and made `svs doctor` source-aware with nested/multi-lockfile Dec-2026 CVE checks. Raised new-project floors to Python 3.15.2, PHP 8.3.37, Expo 58/RN 0.88.1/React 19.3.1; hardened installers, security agents, release actions, package scans, and adversarial memory/directive evaluation.
 
 ---
 

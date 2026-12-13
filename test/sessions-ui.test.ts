@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClaudeSessionChunks } from '../src/sessions.js';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  deriveBranchedSessionTitle,
+  isClaudeAutoBranchTitle,
+  parseClaudeSessionChunks,
+  resolveClaudeBranchedTitle,
+} from '../src/sessions.js';
 import { shortAge } from '../src/i18n.js';
 import { visLen, formatSessionChoice } from '../src/ui.js';
 
@@ -115,4 +123,89 @@ test('formatSessionChoice omits duplicate prompt when identical to title and mar
   assert.ok(distinct.includes('●'));
   assert.ok(distinct.includes('api-backend_2026-10-01'));
   assert.ok(distinct.includes('Veja o pod model-hub'));
+});
+
+test('deriveBranchedSessionTitle updates trailing dates or appends branch date', () => {
+  const dec13 = Date.parse('2026-12-13T15:00:00.000Z');
+  assert.equal(isClaudeAutoBranchTitle('Branched session (Branch)'), true);
+  assert.equal(isClaudeAutoBranchTitle('Continue, internet caiu (Branch)'), true);
+  assert.equal(isClaudeAutoBranchTitle('pubweb-link_sms-2026-12-13'), false);
+
+  assert.equal(deriveBranchedSessionTitle('pubweb-backend_2026-10-01', dec13), 'pubweb-backend_2026-12-13');
+  assert.equal(deriveBranchedSessionTitle('legolas-tools-2026-08-06', dec13), 'legolas-tools-2026-12-13');
+  assert.equal(deriveBranchedSessionTitle('legolas-my-sites-2026_09_12', dec13), 'legolas-my-sites-2026_12_13');
+  assert.equal(
+    deriveBranchedSessionTitle('Ajustes de SEO (2026-12-10)', dec13),
+    'Ajustes de SEO (2026-12-13)'
+  );
+  assert.equal(
+    deriveBranchedSessionTitle('Ajustes de SEO na home', dec13),
+    'Ajustes de SEO na home (2026-12-13)'
+  );
+});
+
+test('resolveClaudeBranchedTitle inherits parent title across chained branches and preserves manual renames', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svs-branch-sessions-'));
+  try {
+    const dec13 = Date.parse('2026-12-13T15:00:00.000Z');
+    const rootId = '11111111-1111-4111-8111-111111111111';
+    const midId = '22222222-2222-4222-8222-222222222222';
+    const leafId = '33333333-3333-4333-8333-333333333333';
+
+    writeFileSync(
+      join(dir, `${rootId}.jsonl`),
+      [
+        JSON.stringify({ type: 'custom-title', customTitle: 'pubweb-backend_2026-10-01', sessionId: rootId }),
+        JSON.stringify({ type: 'user', message: { role: 'user', content: 'start' } }),
+      ].join('\n') + '\n'
+    );
+    writeFileSync(
+      join(dir, `${midId}.jsonl`),
+      [
+        JSON.stringify({
+          type: 'derived-from',
+          v: 1,
+          sessionId: midId,
+          sessions: [{ type: 'claude_code_session', id: rootId, via: 'branch' }],
+        }),
+        JSON.stringify({ type: 'custom-title', customTitle: 'Branched session (Branch)', sessionId: midId }),
+      ].join('\n') + '\n'
+    );
+    writeFileSync(
+      join(dir, `${leafId}.jsonl`),
+      [
+        JSON.stringify({
+          type: 'derived-from',
+          v: 1,
+          sessionId: leafId,
+          sessions: [{ type: 'claude_code_session', id: midId, via: 'branch' }],
+        }),
+        JSON.stringify({ type: 'custom-title', customTitle: 'Continue, internet caiu (Branch)', sessionId: leafId }),
+      ].join('\n') + '\n'
+    );
+
+    const parsed = parseClaudeSessionChunks(
+      JSON.stringify({
+        type: 'derived-from',
+        v: 1,
+        sessionId: leafId,
+        sessions: [{ type: 'claude_code_session', id: midId, via: 'branch' }],
+      }),
+      '',
+      dec13
+    );
+    assert.equal(parsed.derivedFromId, midId);
+
+    assert.equal(
+      resolveClaudeBranchedTitle(dir, leafId, 'Continue, internet caiu (Branch)', dec13, midId),
+      'pubweb-backend_2026-12-13'
+    );
+    // Manual /rename without (Branch) suffix is preserved untouched
+    assert.equal(
+      resolveClaudeBranchedTitle(dir, leafId, 'pubweb-link_sms-2026-12-13', dec13, midId),
+      'pubweb-link_sms-2026-12-13'
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
