@@ -289,6 +289,11 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
   const iosNoAxios = routePrompt('corrija o refresh token no URLSession do app iOS', 'ios')!;
   assert.ok(!renderRouteDirective(iosNoAxios, 'claude').includes('axios-http-client'));
 
+  const iosPhysical = routePrompt('teste e debugue o app em tempo real no iPhone conectado via devicectl com screenshot', 'ios')!;
+  const iosPhysicalOut = renderRouteDirective(iosPhysical, 'claude');
+  assert.ok(iosPhysicalOut.includes('.claude/skills/ios-app/SKILL.md'), iosPhysicalOut);
+  assert.ok(iosPhysicalOut.includes('.claude/skills/swift-ios/SKILL.md'), iosPhysicalOut);
+
   const androidUi = routePrompt('crie uma tela Jetpack Compose Material 3 com NavigationBar, edge-to-edge e ModalBottomSheet no Android Emulator', 'android')!;
   assert.equal(androidUi.visualUi, false);
   const androidUiOut = renderRouteDirective(androidUi, 'claude');

@@ -17,7 +17,7 @@ Native iOS app (SwiftUI + UIKit). Built and tested on iPhone Simulator with Keyc
 | Piece | Where it lives |
 |---|---|
 | Interface | SwiftUI 6+ (`TabView`, `NavigationStack`, `.sheet`, Liquid Glass) + UIKit via `UIViewRepresentable` (`ios-ui-hig`) |
-| Build & Simulator | `node scripts/ios-dev.mjs` (`build`, `test`, `run`, `simulators`) via `xcodebuild` + `xcrun simctl` (`swift-ios`) |
+| Build & Devices | `node scripts/ios-dev.mjs` (`build`, `test`, `run`, `simulators` on Simulator; `devices`, `device-build`, `device-run --console`, `device-test`, `device-screenshot` on connected physical iPhone via `xcrun devicectl`) (`swift-ios`) |
 | Device Auth & Security | Keychain + Secure Enclave (`SecureEnclave.P256`), App Attest (`DCAppAttestService`), ATS + PQ TLS 1.3 (`ios-security-attest`, `apple-security`) |
 | Push Notifications | APNs via `UIApplicationDelegateAdaptor` + `UNUserNotificationCenter` (`ios-app`) |
 | Store & Vectors | SwiftData / Core Data / GRDB + on-device hybrid search (`sqlite-vec` + FTS5) |

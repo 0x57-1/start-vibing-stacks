@@ -1,4 +1,4 @@
-// @sv-version: 2.7.0
+// @sv-version: 2.8.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -408,14 +408,22 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     });
   } else if (
     stackNorm === 'ios' &&
-    /\b(swiftui|uikit|liquid\s+glass|glasseffect|hig\b|tabview|navigationstack|navigationpath|sheet|presentationdetents|safe\s*area|dynamic\s+island|dynamic\s+type|haptics?|sensoryfeedback|dark\s*mode|light\s*mode|tema\s+(claro|escuro)|voiceover|xcuitest|simulator|simulador|testflight|apns|push\s+notification|notifica[cç][aã]o|tela|screen|iphone|ipad)\b/i.test(
+    /\b(swiftui|uikit|liquid\s+glass|glasseffect|hig\b|tabview|navigationstack|navigationpath|sheet|presentationdetents|safe\s*area|dynamic\s+island|dynamic\s+type|haptics?|sensoryfeedback|dark\s*mode|light\s*mode|tema\s+(claro|escuro)|voiceover|xcuitest|simulator|simulador|devicectl|iphone\s+conectado|connected\s+iphone|physical\s+(device|iphone)|dispositivo\s+f[ií]sico|real\s+device|tempo\s+real|lldb|screenshot|testflight|apns|push\s+notification|notifica[cç][aã]o|tela|screen|iphone|ipad)\b/i.test(
       clean
     )
   ) {
+    const iosSkills = ['ios-ui-hig', 'ios-app'];
+    if (
+      /\b(devicectl|iphone\s+conectado|connected\s+iphone|physical\s+(device|iphone)|dispositivo\s+f[ií]sico|real\s+device|tempo\s+real|lldb|screenshot|simulator|simulador|xcuitest)\b/i.test(
+        clean
+      )
+    ) {
+      iosSkills.push('swift-ios');
+    }
     addMatch({
       domain: 'ios-ui',
       memories: [],
-      skills: ['ios-ui-hig', 'ios-app'],
+      skills: iosSkills,
     });
   } else if (
     stackNorm === 'android' &&

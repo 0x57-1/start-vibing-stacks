@@ -1,11 +1,13 @@
 ---
 name: ios-app
-version: 1.2.0
+version: 1.3.0
 description: >-
-  Native iOS app lifecycle, Xcode MCP (xcrun mcpbridge), iPhone Simulator
-  workflows, APNs push notifications, PrivacyInfo.xcprivacy, capabilities &
-  entitlements, and TestFlight / App Store Connect archive & upload. Use when
-  creating, configuring, building, or shipping a native SwiftUI/UIKit iOS app.
+  Native iOS app lifecycle, Xcode MCP (xcrun mcpbridge), iPhone Simulator &
+  connected physical iPhone real-time testing/debugging (xcrun devicectl,
+  live console logs, screenshots, XCUITest, lldb), APNs push notifications,
+  PrivacyInfo.xcprivacy, capabilities & entitlements, and TestFlight / App Store
+  Connect archive & upload. Use when creating, configuring, building, debugging
+  on Simulator or physical iPhone, or shipping a native SwiftUI/UIKit iOS app.
   Not Expo / React Native.
 ---
 
@@ -111,11 +113,40 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 4. Test locally on iPhone Simulator with `.apns` payload files:
    `xcrun simctl push booted <bundle-id> payload.apns`
 
-## 4. Visual Verification & Debugging on iPhone Simulator (Xcode 27+ `DeviceInteraction*` & CLI Fallback)
+## 4. Visual Verification & Real-Time Debugging (iPhone Simulator & Connected Physical iPhone)
 
-Verify every UI change on a running iPhone Simulator before calling it done. Pick the path based on whether Xcode is open.
+Verify every UI change on a running iPhone Simulator **or directly on a connected physical iPhone** before calling it done. **You CAN build, install, launch with live logs, capture screenshots, run `XCUITest`, and debug via `lldb` on a connected physical iPhone in real time** — check `node scripts/ios-dev.mjs devices` whenever the user asks to test on their phone or when verifying hardware features (App Attest, Secure Enclave, APNs, camera, Face ID).
 
-### Xcode open (`xcrun mcpbridge` connected)
+### Connected Physical iPhone (`xcrun devicectl` + `xcrun mcpbridge` + `lldb`)
+
+Prerequisites (one-time on the iPhone): Developer Mode enabled (*Settings → Privacy & Security → Developer Mode*), trusted USB/Wi-Fi pairing with this Mac, valid dev signing Team, and screen unlocked during UI tests/screenshots. Scope is your signed app (iOS does not allow unlocking the phone or driving unrelated third-party apps).
+
+```bash
+# 1. Discover connected physical iPhone/iPad (shows UDID, iOS version, wired/Wi-Fi, DevMode)
+node scripts/ios-dev.mjs devices
+
+# 2. Build (with -allowProvisioningUpdates), install, launch & stream live stdout/errors
+node scripts/ios-dev.mjs device-run --console
+
+# 3. Capture a live PNG screenshot from the physical iPhone and Read it to verify UI
+node scripts/ios-dev.mjs device-screenshot /tmp/ios-device.png
+
+# 4. Run unit tests + XCUITest flows (taps, typing, assertions) directly on the iPhone
+node scripts/ios-dev.mjs device-test
+
+# 5. Live LLDB debugging on the physical iPhone (inspect stack traces, variables, crashes)
+# xcrun lldb  →  (lldb) device select <DeviceName>  →  (lldb) device process attach -p <PID>
+
+# 6. Simulate real-device conditions & inspect diagnostics
+xcrun devicectl device simulate location --device "$UDID" --latitude -23.5505 --longitude -46.6333
+xcrun devicectl device simulate biometrics --device "$UDID" --match
+xcrun devicectl device process sendMemoryWarning --device "$UDID" --pid "$PID"
+xcrun devicectl device process openURL --device "$UDID" "https://example.com/app/verify"
+```
+
+When Xcode is open with `xcrun mcpbridge` connected, `DeviceInteractionStartWorkspaceSession` → `DeviceInteractionInstallAndRun` → `DeviceEventSynthesize` → `DeviceInteractionEndSession` can also drive interactive sessions on the selected physical iPhone destination.
+
+### Xcode open on Simulator (`xcrun mcpbridge` connected)
 
 Follow Apple's bundled `device-interaction` skill lifecycle:
 

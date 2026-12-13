@@ -1,29 +1,49 @@
 #!/usr/bin/env node
-// @sv-version: 1.1.0
+// @sv-version: 1.2.0
 /**
- * iOS / SwiftUI dev automation runner (iPhone Simulator + SwiftPM).
- * Auto-detects .xcworkspace, .xcodeproj, or Package.swift and selects a booted
- * or newest available iPhone Simulator via `xcrun simctl`.
+ * iOS / SwiftUI dev automation runner (iPhone Simulator, Connected Physical iPhone & SwiftPM).
+ * Auto-detects .xcworkspace, .xcodeproj, or Package.swift, selects a booted/newest iPhone
+ * Simulator via `xcrun simctl`, and drives connected physical iPhones/iPads via `xcrun devicectl`.
  *
- * Usage:
- *   node scripts/ios-dev.mjs build
- *   node scripts/ios-dev.mjs test
- *   node scripts/ios-dev.mjs run
+ * Simulator usage:
+ *   node scripts/ios-dev.mjs simulators                  # list available iPhone simulators
+ *   node scripts/ios-dev.mjs build                       # Debug build for iPhone Simulator
+ *   node scripts/ios-dev.mjs test                        # Run unit + XCUITest on iPhone Simulator
+ *   node scripts/ios-dev.mjs run                         # Boot Simulator, build, install & launch
+ *
+ * Physical iPhone/iPad usage (USB or paired Wi-Fi, Developer Mode ON, device unlocked):
+ *   node scripts/ios-dev.mjs devices                     # list paired/connected physical iOS devices
+ *   node scripts/ios-dev.mjs device-build                # Signed Debug build for physical iPhone
+ *   node scripts/ios-dev.mjs device-run [--console]      # Build, install & launch on iPhone (live logs with --console)
+ *   node scripts/ios-dev.mjs device-test                 # Run unit + XCUITest directly on connected iPhone
+ *   node scripts/ios-dev.mjs device-screenshot [out.png] # Capture live screenshot from connected iPhone
+ *
+ * Utilities:
  *   node scripts/ios-dev.mjs lint
  *   node scripts/ios-dev.mjs format
- *   node scripts/ios-dev.mjs simulators
  *
  * Optional env overrides:
  *   XCODE_SCHEME     Override detected Xcode scheme
- *   IOS_SIMULATOR    Preferred simulator name or UDID (e.g. "iPhone 16 Pro")
+ *   IOS_SIMULATOR    Preferred simulator name or UDID (e.g. "iPhone 17 Pro")
+ *   IOS_DEVICE       Preferred physical device name, UDID, or CoreDevice UUID
  *   IOS_DESTINATION  Full xcodebuild -destination string
+ *   IOS_CONSOLE      Set to "1" to stream live stdout on device-run
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const cmd = (process.argv[2] || 'build').toLowerCase();
-const root = process.argv[3] ? resolve(process.cwd(), process.argv[3]) : process.cwd();
+const rawArgs = process.argv.slice(2);
+const cmd = (rawArgs[0] || 'build').toLowerCase();
+const flags = new Set(rawArgs.slice(1).filter((a) => a.startsWith('--')));
+const positionals = rawArgs.slice(1).filter((a) => !a.startsWith('--'));
+const root =
+  cmd === 'device-screenshot'
+    ? process.cwd()
+    : positionals[0]
+      ? resolve(process.cwd(), positionals[0])
+      : process.cwd();
 
 function hasBin(bin) {
   try {
@@ -135,6 +155,102 @@ function pickSimulator() {
   return sims[0];
 }
 
+function listPhysicalIosDevices() {
+  const tmpJson = join(tmpdir(), `svs-devicectl-${process.pid}-${Date.now()}.json`);
+  try {
+    execFileSync('xcrun', ['devicectl', 'list', 'devices', '--json-output', tmpJson], {
+      cwd: root,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    const parsed = JSON.parse(readFileSync(tmpJson, 'utf8'));
+    const rawDevices = parsed?.result?.devices || [];
+    const list = [];
+    const readOsVersion = (v, fallback) => {
+      if (typeof v === 'string' && v) return v;
+      if (v && typeof v === 'object' && typeof v.stringValue === 'string') return v.stringValue;
+      return typeof fallback === 'string' ? fallback : '';
+    };
+    const readDevMode = (v, fallback) => {
+      if (typeof v === 'string' && v) return v;
+      if (v && typeof v === 'object') {
+        const keys = Object.keys(v);
+        if (keys.length === 1) return keys[0];
+      }
+      return typeof fallback === 'string' && fallback ? fallback : 'unknown';
+    };
+    for (const d of rawDevices) {
+      const hw = d.properties?.hardware || d.hardwareProperties || {};
+      const conn = d.properties?.connection || d.connectionProperties || {};
+      const sw = d.properties?.software || d.deviceProperties || {};
+      const st = d.properties?.state || d.deviceProperties || {};
+      const reality = String(hw.reality || '').toLowerCase();
+      const platform = String(hw.platform || '').toLowerCase();
+      const deviceType = String(hw.deviceType || '');
+      if (reality !== 'physical') continue;
+      if (platform && platform !== 'ios' && !/iPhone|iPad/i.test(deviceType)) continue;
+      const state = String(conn.state || conn.tunnelState || 'unknown').toLowerCase();
+      const udid = String(hw.udid || d.identifier || '');
+      if (!udid) continue;
+      list.push({
+        name: String(st.name || d.deviceProperties?.name || deviceType || 'iOS Device'),
+        model: String(hw.marketingName || hw.productType || deviceType || 'iOS'),
+        deviceType,
+        udid,
+        identifier: String(d.identifier || udid),
+        osVersion: readOsVersion(sw.osVersionNumber, d.deviceProperties?.osVersionNumber),
+        state,
+        connected: state === 'connected' || state === 'available',
+        transport: String(conn.transportType || ''),
+        developerMode: readDevMode(st.developerModeStatus, d.deviceProperties?.developerModeStatus),
+      });
+    }
+    // Prefer connected wired iPhones first, then connected iPads, then paired offline devices.
+    list.sort((a, b) => {
+      const connDiff = (b.connected ? 1 : 0) - (a.connected ? 1 : 0);
+      if (connDiff !== 0) return connDiff;
+      const wiredDiff = (b.transport === 'wired' ? 1 : 0) - (a.transport === 'wired' ? 1 : 0);
+      if (wiredDiff !== 0) return wiredDiff;
+      const phoneDiff = (/iPhone/i.test(b.deviceType) ? 1 : 0) - (/iPhone/i.test(a.deviceType) ? 1 : 0);
+      if (phoneDiff !== 0) return phoneDiff;
+      return a.name.localeCompare(b.name);
+    });
+    return list;
+  } finally {
+    rmSync(tmpJson, { force: true });
+  }
+}
+
+function pickPhysicalDevice() {
+  const devices = listPhysicalIosDevices();
+  const wanted = (process.env.IOS_DEVICE || '').trim();
+  if (wanted) {
+    const q = wanted.toLowerCase();
+    const match =
+      devices.find(
+        (d) =>
+          d.udid.toLowerCase() === q ||
+          d.identifier.toLowerCase() === q ||
+          d.name.toLowerCase() === q
+      ) || devices.find((d) => d.name.toLowerCase().includes(q) || d.model.toLowerCase().includes(q));
+    if (!match) {
+      throw new Error(`Requested IOS_DEVICE "${wanted}" not found. Run: node scripts/ios-dev.mjs devices`);
+    }
+    if (!match.connected) {
+      throw new Error(
+        `Device "${match.name}" (${match.udid}) is currently ${match.state}. Connect via USB (or same Wi-Fi) and unlock it.`
+      );
+    }
+    return match;
+  }
+  const connected = devices.find((d) => d.connected);
+  if (!connected) {
+    throw new Error(
+      'No connected physical iPhone/iPad found. Connect via USB, unlock the device, trust this Mac, and enable Settings → Privacy & Security → Developer Mode.'
+    );
+  }
+  return connected;
+}
+
 function readBundleId(appPath) {
   const plist = join(appPath, 'Info.plist');
   const out = execFileSync(
@@ -154,6 +270,41 @@ if (cmd === 'simulators') {
   for (const s of sims) {
     console.log(`${s.state === 'Booted' ? '*' : ' '} ${s.name} (${s.udid}) — ${s.runtime}`);
   }
+  process.exit(0);
+}
+
+if (cmd === 'devices') {
+  const devices = listPhysicalIosDevices();
+  if (!devices.length) {
+    console.log(
+      'No physical iOS devices paired/connected. Connect an iPhone via USB, unlock it, and trust this Mac.'
+    );
+    process.exit(1);
+  }
+  for (const d of devices) {
+    const ver = d.osVersion ? `iOS ${d.osVersion}` : 'iOS';
+    const transport = d.transport ? `, ${d.transport}` : '';
+    console.log(
+      `${d.connected ? '*' : ' '} ${d.name} — ${d.model} (${ver}, ${d.state}${transport}, DevMode: ${d.developerMode}) [${d.udid}]`
+    );
+  }
+  process.exit(0);
+}
+
+if (cmd === 'device-screenshot') {
+  const dev = pickPhysicalDevice();
+  const outPath = resolve(process.cwd(), positionals[0] || '/tmp/ios-device-screen.png');
+  run('xcrun', [
+    'devicectl',
+    'device',
+    'capture',
+    'screenshot',
+    '--device',
+    dev.udid,
+    '--destination',
+    outPath,
+  ]);
+  console.log(`Saved screenshot from ${dev.name} (${dev.model}) -> ${outPath}`);
   process.exit(0);
 }
 
@@ -199,6 +350,72 @@ if (!xcodeEntry) {
 }
 
 const scheme = detectScheme(xcodeEntry);
+
+// Physical iPhone / iPad commands (signed Debug build + devicectl install/launch/test)
+if (cmd === 'device-build' || cmd === 'device-run' || cmd === 'device-test') {
+  const dev = pickPhysicalDevice();
+  if (dev.developerMode && dev.developerMode !== 'enabled' && dev.developerMode !== 'unknown') {
+    console.warn(
+      `ios-dev: Developer Mode on "${dev.name}" is "${dev.developerMode}" — enable it in Settings → Privacy & Security → Developer Mode.`
+    );
+  }
+  const deviceDest = process.env.IOS_DESTINATION || `platform=iOS,id=${dev.udid}`;
+  const derivedDevice = join(root, '.build-xcode-ios-device');
+  const deviceArgs = [
+    xcodeEntry.flag,
+    xcodeEntry.path,
+    '-scheme',
+    scheme,
+    '-destination',
+    deviceDest,
+    '-derivedDataPath',
+    derivedDevice,
+    '-allowProvisioningUpdates',
+  ];
+
+  console.log(`ios-dev: targeting physical device ${dev.name} (${dev.model}, ${dev.udid})`);
+
+  if (cmd === 'device-test') {
+    run('xcodebuild', [...deviceArgs, 'test']);
+    process.exit(0);
+  }
+
+  run('xcodebuild', [...deviceArgs, '-configuration', 'Debug', 'build']);
+  if (cmd === 'device-build') {
+    process.exit(0);
+  }
+
+  const debugDeviceDir = join(derivedDevice, 'Build', 'Products', 'Debug-iphoneos');
+  const appName = existsSync(debugDeviceDir)
+    ? readdirSync(debugDeviceDir).find((e) => e.endsWith('.app'))
+    : null;
+  if (!appName) {
+    throw new Error(`Built physical .app not found under ${debugDeviceDir}`);
+  }
+  const appPath = join(debugDeviceDir, appName);
+  const bundleId = readBundleId(appPath);
+  run('xcrun', ['devicectl', 'device', 'install', 'app', '--device', dev.udid, appPath]);
+
+  const streamConsole =
+    flags.has('--console') ||
+    (process.env.IOS_CONSOLE || '').trim() === '1' ||
+    (process.env.IOS_CONSOLE || '').trim().toLowerCase() === 'true';
+  const launchArgs = [
+    'devicectl',
+    'device',
+    'process',
+    'launch',
+    '--terminate-existing',
+    '--device',
+    dev.udid,
+  ];
+  if (streamConsole) launchArgs.push('--console');
+  launchArgs.push(bundleId);
+  run('xcrun', launchArgs);
+  process.exit(0);
+}
+
+// iPhone Simulator commands (default)
 const sim = process.env.IOS_DESTINATION ? null : pickSimulator();
 const destination = process.env.IOS_DESTINATION || `platform=iOS Simulator,id=${sim.udid}`;
 const derived = join(root, '.build-xcode-ios');

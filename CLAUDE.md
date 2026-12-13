@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-13 · main · v3.12.1
+Added first-class connected physical iPhone real-time testing & debugging to the `ios` stack so agents never hesitate to run on a real device: expanded `ios-dev.mjs` (v1.2.0) with `devices`, `device-build`, `device-run --console`, `device-test`, and `device-screenshot` (`xcrun devicectl` + `-allowProvisioningUpdates`, supporting both Xcode 27 `properties.*` and legacy JSON schemas); updated always-loaded `ios-native.md` (v1.1.0), `ios-app` (v1.3.0), `swift-ios` (v1.1.0), `CLAUDE-ios.md`, `prompt-router` (v2.8.0), `tester` (v1.8.1 / Grok v1.9.1), and `policy-pack` (v2.12.0).
+
 ### 2026-12-12 · main · v3.12.0
 Upgraded iOS Native Simulator/attestation skills and added dedicated 7th stack `android` (Android Native — Kotlin 2.1+ & Jetpack Compose M3) + flow SVGs/docs: expanded `ios-app` (v1.2.0, Xcode 27 `xcrun mcpbridge` `DeviceInteraction*`, `#Preview`, CLI/crash diagnostics) and `ios-security-attest` (v1.1.0, `Sendable` Simulator protocol seam + real-device checklist); shipped `stacks/android/` (`stack.json` with Room/SQLDelight/Proto DataStore, `android-native.md`, 6 skills, `android-dev.mjs`, `check-android-security.mjs`, `ci.yml`/`security.yml`) + `templates/CLAUDE-android.md`; wired Android across `detector`, `wizard`, `reopen`, `memories-canon`, `migrate`, `doctor`, 4-target Material 3 `design-system`, `grok-skills`, `prompt-router` (v2.7.0), `stop-validator` (v1.17.0), `security-auditor` (v2.10.0 / Grok v2.3.0), `tester`, `documenter`, `domain-mapping` (v1.3.0), `mcp-servers`, and `policy-pack` (v2.11.0); added `docs/assets/stack-ios.svg`, `docs/assets/stack-android.svg`, and updated `demo.svg` + `README.md`.
 
@@ -36,9 +39,6 @@ Added fail-closed npm disclosure and active recommendation gates, completed the 
 
 ### 2026-12-04 · main · v3.8.0
 Closed all remaining stack gaps & completed Dec 2026 security audit: added Vue 3.5/Nuxt 4 (`vue-nuxt-standards`) & Svelte 5/SvelteKit 2 (`svelte-kit-standards`) frontend tracks, Node `drizzle-prisma-orm` + `hono-api` skills, React Native CI workflow & hardened Axios templates, removed duplicate `stacks/php/skills/inertia-react/`; upgraded Python for fast local automations (`scripting-automation` v2.1.0, `python-automation.md`, `check-python-security.mjs`) + complex scale-up (`sqlalchemy-alembic`); added macOS command automation (`macos-dev.mjs` + wired `stack.json`), hardened `check-apple-entitlements.mjs` v1.1.0, and expanded `apple-ai` v1.2.0 (Foundation Models, MLX Swift, Core ML `MLTensor`, `SpeechAnalyzer`, Vision OCR, `TranslationSession`, `AppIntents`); updated `security-auditor` v2.5.0 / Grok v1.8.0, `cve-watchlist.md`, `prompt-router` v2.3.0, and synced `svs doctor` CVE floors (`PyJWT >= 2.14.0`, `@fastify/jwt >= 10.2.5`, `react-router >= 7.13.2`, `vite >= 6.3.4`, `starlette >= 1.3.1`, `pyproject.toml`).
-
-### 2026-12-04 · main · v3.7.0
-Full Frontend & Axios overhaul across Web (React 19 + Tailwind 4 + new Angular 19–21 track), React Native/Expo (`react-native-theme` v1.2.0, `react-native-http` v1.2.0), and macOS (`macos-ui-hig` v1.0.0 + moved `swift-macos` out of `_shared/`): added `axios-http-client` v1.0.0, hardened `axios-laravel-api` v2.3.0 & `react-api-standards` v2.3.0 (single-flight CSRF/refresh lock, `ERR_CANCELED`, `AbortSignal`), stack-aware 4-target `design-system` mirroring, multi-stack UI/Axios `prompt-router` v2.2.0, curated React/Angular/HIG export to `.agents/skills`/Grok/Kimi, and `svs doctor` Frontend checks.
 
 ---
 

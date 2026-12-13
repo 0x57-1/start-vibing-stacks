@@ -198,10 +198,20 @@ test('v3.10.1 exploration rules keep stacks, caches, and missing tools from beco
 });
 
 test('v3.12.0 iOS Simulator upgrades, Android Native stack, and stack flow SVGs ship cleanly', () => {
-  // Upgraded iOS skills
+  // Upgraded iOS skills & physical iPhone devicectl runner
   const iosApp = readFileSync(join(ROOT, 'stacks/ios/skills/ios-app/SKILL.md'), 'utf8');
   assert.ok(iosApp.includes('DeviceInteractionStartWorkspaceSession'));
   assert.ok(iosApp.includes('xcrun mcpbridge'));
+  assert.ok(iosApp.includes('device-run --console'));
+
+  const iosMem = readFileSync(join(ROOT, 'stacks/ios/memories/ios-native.md'), 'utf8');
+  assert.ok(iosMem.includes('connected physical iPhone'));
+  assert.ok(iosMem.includes('device-screenshot'));
+
+  const iosDevScript = readFileSync(join(ROOT, 'stacks/ios/scripts/ios-dev.mjs'), 'utf8');
+  assert.ok(iosDevScript.includes('device-run'));
+  assert.ok(iosDevScript.includes('device-screenshot'));
+  assert.ok(iosDevScript.includes('devicectl'));
 
   const iosAttest = readFileSync(join(ROOT, 'stacks/ios/skills/ios-security-attest/SKILL.md'), 'utf8');
   assert.ok(iosAttest.includes('targetEnvironment(simulator)'));
