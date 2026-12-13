@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-13 · main · v3.12.2
+Added turnkey macOS (Apple Silicon) Android bootstrap, environment preflight (`doctor`), live `screenshot`/`logcat`, and Dec-2026 AGP 9 / Jetpack guidance to `stacks/android/` so new Android repos never require external toolchain research: expanded `android-dev.mjs` (v1.1.0) with OS-default SDK auto-detection (`~/Library/Android/sdk`), `doctor` (JDK 21, Studio, SDK/adb/emulator/AVDs, cloud-sync folder warning), `screenshot`, and `logcat`; updated `android-native.md` (v1.1.0), `kotlin-android` (v1.1.0 — Homebrew do/don'ts, `~/.zshrc`, `arm64-v8a` `_ps16k` AVD, USB/wireless `adb` + `scrcpy`, cloud-sync warning, `.gitignore`), `android-app` (v1.1.0 — AGP 9 built-in Kotlin without `kotlin-android`, Navigation 3, 16 KB page compliance), `android-persistence` (v1.1.0 — Room 3 & `datastore-tink`), `android-security-integrity` (v1.1.0 — `EncryptedSharedPreferences` deprecation, Tink 1.24 X-Wing PQC, Play Integrity emulator verdict), `android-testing` (v1.1.0 — Roborazzi + Robolectric + MockWebServer3), `CLAUDE-android.md`, and `prompt-router` (v2.9.0).
+
 ### 2026-12-13 · main · v3.12.1
 Added first-class connected physical iPhone real-time testing & debugging to the `ios` stack so agents never hesitate to run on a real device: expanded `ios-dev.mjs` (v1.2.0) with `devices`, `device-build`, `device-run --console`, `device-test`, and `device-screenshot` (`xcrun devicectl` + `-allowProvisioningUpdates`, supporting both Xcode 27 `properties.*` and legacy JSON schemas); updated always-loaded `ios-native.md` (v1.1.0), `ios-app` (v1.3.0), `swift-ios` (v1.1.0), `CLAUDE-ios.md`, `prompt-router` (v2.8.0), `tester` (v1.8.1 / Grok v1.9.1), and `policy-pack` (v2.12.0).
 
@@ -36,9 +39,6 @@ Corrected the Dec-2026 security catalog from authoritative advisory research: ex
 
 ### 2026-12-05 · main · v3.9.0
 Added fail-closed npm disclosure and active recommendation gates, completed the deterministic offline Memory Optimization Pipeline, added PHP/Python Vue+Svelte parity, and made `svs doctor` source-aware with nested/multi-lockfile Dec-2026 CVE checks. Raised new-project floors to Python 3.15.2, PHP 8.3.37, Expo 58/RN 0.88.1/React 19.3.1; hardened installers, security agents, release actions, package scans, and adversarial memory/directive evaluation.
-
-### 2026-12-04 · main · v3.8.0
-Closed all remaining stack gaps & completed Dec 2026 security audit: added Vue 3.5/Nuxt 4 (`vue-nuxt-standards`) & Svelte 5/SvelteKit 2 (`svelte-kit-standards`) frontend tracks, Node `drizzle-prisma-orm` + `hono-api` skills, React Native CI workflow & hardened Axios templates, removed duplicate `stacks/php/skills/inertia-react/`; upgraded Python for fast local automations (`scripting-automation` v2.1.0, `python-automation.md`, `check-python-security.mjs`) + complex scale-up (`sqlalchemy-alembic`); added macOS command automation (`macos-dev.mjs` + wired `stack.json`), hardened `check-apple-entitlements.mjs` v1.1.0, and expanded `apple-ai` v1.2.0 (Foundation Models, MLX Swift, Core ML `MLTensor`, `SpeechAnalyzer`, Vision OCR, `TranslationSession`, `AppIntents`); updated `security-auditor` v2.5.0 / Grok v1.8.0, `cve-watchlist.md`, `prompt-router` v2.3.0, and synced `svs doctor` CVE floors (`PyJWT >= 2.14.0`, `@fastify/jwt >= 10.2.5`, `react-router >= 7.13.2`, `vite >= 6.3.4`, `starlette >= 1.3.1`, `pyproject.toml`).
 
 ---
 

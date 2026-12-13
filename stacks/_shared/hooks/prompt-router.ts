@@ -1,4 +1,4 @@
-// @sv-version: 2.8.0
+// @sv-version: 2.9.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -427,14 +427,22 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     });
   } else if (
     stackNorm === 'android' &&
-    /\b(jetpack\s+compose|compose|material\s*3|m3\b|navigationbar|modalbottomsheet|scaffold|edge[- ]to[- ]edge|windowinsets|dynamic\s+color|dark\s*mode|light\s*mode|tema\s+(claro|escuro)|talkback|emulator|emulador|adb\b|play\s+console|\baab\b|\bfcm\b|push\s+notification|notifica[cç][aã]o|tela|screen|android)\b/i.test(
+    /\b(jetpack\s+compose|compose|material\s*3|m3\b|navigationbar|modalbottomsheet|scaffold|edge[- ]to[- ]edge|windowinsets|dynamic\s+color|dark\s*mode|light\s*mode|tema\s+(claro|escuro)|talkback|emulator|emulador|adb\b|avd\b|avdmanager|sdkmanager|android\s+studio|android_home|temurin|jdk\s*21|scrcpy|gradle|agp\b|play\s+console|\baab\b|\bfcm\b|push\s+notification|notifica[cç][aã]o|tela|screen|android)\b/i.test(
       clean
     )
   ) {
+    const androidSkills = ['android-ui-compose', 'android-app'];
+    if (
+      /\b(emulator|emulador|adb\b|avd\b|avdmanager|sdkmanager|android\s+studio|android_home|temurin|jdk\s*21|scrcpy|gradle|agp\b|mac(os)?|instalar|setup|configurar|bootstrap|doctor|logcat|screenshot|gitignore|usb|wireless)\b/i.test(
+        clean
+      )
+    ) {
+      androidSkills.push('kotlin-android');
+    }
     addMatch({
       domain: 'android-ui',
       memories: [],
-      skills: ['android-ui-compose', 'android-app'],
+      skills: androidSkills,
     });
   }
 

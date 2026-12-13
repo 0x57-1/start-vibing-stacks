@@ -256,6 +256,17 @@ test('v3.12.0 iOS Simulator upgrades, Android Native stack, and stack flow SVGs 
   const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes('docs/assets/stack-ios.svg'));
   assert.ok(readme.includes('docs/assets/stack-android.svg'));
+
+  // Android macOS Apple Silicon bootstrap + doctor/screenshot/logcat + AGP 9 guidance
+  const androidDev = readFileSync(join(ROOT, 'stacks/android/scripts/android-dev.mjs'), 'utf8');
+  assert.ok(androidDev.includes("cmd === 'doctor'"), 'android-dev.mjs must expose doctor');
+  assert.ok(androidDev.includes("cmd === 'screenshot'"), 'android-dev.mjs must expose screenshot');
+  assert.ok(androidDev.includes("cmd === 'logcat'"), 'android-dev.mjs must expose logcat');
+  assert.ok(androidDev.includes('arm64-v8a'), 'android-dev.mjs must advise arm64-v8a on Apple Silicon');
+  const androidMem = readFileSync(join(ROOT, 'stacks/android/memories/android-native.md'), 'utf8');
+  assert.ok(androidMem.includes('android-dev.mjs doctor'));
+  assert.ok(androidMem.includes('kotlin-android'));
+  assert.ok(androidMem.includes('EncryptedSharedPreferences'));
 });
 
 if (failed > 0) {

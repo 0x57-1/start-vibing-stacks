@@ -1,15 +1,15 @@
 ---
 name: android-persistence
-version: 1.0.0
+version: 1.1.0
 description: >-
-  Choose and migrate native Android local storage with Room + KSP, reactive
-  SQLite queries, SQLCipher, SQLDelight .sq files, or Proto DataStore with
-  Tink AEAD-encrypted fields.
+  Choose and migrate native Android local storage with Room 3 (androidx.room3) +
+  KSP, reactive SQLite queries, SQLCipher, SQLDelight .sq files, or Proto /
+  Encrypted DataStore (datastore-tink AeadSerializer).
 ---
 
-# Room, SQLDelight & Proto DataStore
+# Room 3, SQLDelight & DataStore (with `datastore-tink`)
 
-Use Room by default for relational data. Keep SQLDelight when the project owns SQL directly. Use Proto DataStore for small structured preferences, not collections requiring joins or partial updates. API-only screens need no database.
+Use **Room 3** (`androidx.room3:room3-runtime:3.0.x`, KSP-only, Kotlin/coroutine-first, paired with `androidx.sqlite:sqlite-bundled`) by default for new relational databases (Room 2.8.x coexists under `androidx.room` only for legacy apps or transitive WorkManager deps). Keep SQLDelight when the project owns SQL directly. Use DataStore (`androidx.datastore:datastore:1.3.x`) for small structured preferences, and **`androidx.datastore:datastore-tink:1.3.x` (`AeadSerializer`)** for encrypted secrets/tokens (replaces deprecated `EncryptedSharedPreferences`). API-only screens need no database.
 
 ## 1. Room (SQLite / Jetpack)
 

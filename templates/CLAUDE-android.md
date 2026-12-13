@@ -16,17 +16,17 @@ Native Android app (Kotlin + Jetpack Compose). Gradle and Android Emulator workf
 
 | Piece | Where it lives |
 |---|---|
-| Interface | Jetpack Compose, Material 3, Navigation Compose, TalkBack (`android-ui-compose`) |
-| Build & Emulator | JDK 21+, Kotlin 2.1+, Android SDK, Gradle, `adb` (`kotlin-android`) |
-| Device Auth & Security | Play Integrity, Android Keystore + StrongBox, Tink AEAD (`android-security-integrity`) |
+| Interface | Jetpack Compose, Material 3, Navigation 3 / Compose, TalkBack (`android-ui-compose`) |
+| Build & Emulator | JDK 21 (Temurin), AGP 9 (built-in Kotlin — no `kotlin-android` plugin), Kotlin 2.5+, Android SDK, Gradle, `adb` (`kotlin-android`) |
+| Device Auth & Security | Play Integrity, Android Keystore + StrongBox, Tink AEAD + `datastore-tink` (`android-security-integrity`) |
 | Push Notifications | FCM via `FirebaseMessagingService` (`android-app`) |
-| Store | Room / SQLDelight / Proto DataStore (`android-persistence`) |
-| Tests | JUnit, Coroutines Test, Turbine, Robolectric, Compose UI tests (`android-testing`) |
-| Ship | Signed AAB, Google Play Internal Testing / Production (`android-app`) |
+| Store | Room 3 / SQLDelight / Proto & Encrypted DataStore (`android-persistence`) |
+| Tests | JUnit, Coroutines Test, Turbine, Robolectric + Roborazzi JVM screenshots, Compose UI tests (`android-testing`) |
+| Ship | Signed AAB (16 KB page-size compliant), Google Play Internal Testing / Production (`android-app`) |
 
 ## Checklist
 
-Run `node scripts/android-dev.mjs build` and `node scripts/android-dev.mjs test`. For screen changes, run `node scripts/android-dev.mjs instrumented` on Android Emulator and inspect screenshots. Run `node scripts/check-android-security.mjs` before commit.
+Run `node scripts/android-dev.mjs doctor` first on a new machine (on macOS Apple Silicon: `brew install --cask android-studio temurin@21`, SDK in `~/Library/Android/sdk`, `arm64-v8a` `_ps16k` AVD, avoid cloud-synced repo folders). Run `node scripts/android-dev.mjs build` and `node scripts/android-dev.mjs test`. For screen changes, run `node scripts/android-dev.mjs run`, `node scripts/android-dev.mjs screenshot`, or `node scripts/android-dev.mjs instrumented`. Run `node scripts/check-android-security.mjs` before commit.
 
 ## Forbidden
 

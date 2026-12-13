@@ -1,10 +1,11 @@
 ---
 name: android-testing
-version: 1.0.0
+version: 1.1.0
 description: >-
   Test native Android Kotlin code with JVM JUnit, Coroutines Test, Turbine,
-  Robolectric, Room in-memory databases, Compose UI semantics, and connected
-  instrumentation on Android Emulator.
+  Robolectric, Roborazzi JVM Compose screenshot tests, MockWebServer3, Room
+  in-memory databases, Compose UI semantics, and connected instrumentation on
+  Android Emulator.
 ---
 
 # Android JVM & Instrumented Tests
@@ -16,7 +17,7 @@ Keep fast logic tests in `src/test` and device-dependent behavior in `src/androi
 - Use JUnit 5 with `useJUnitPlatform()` where configured, or JUnit 4 for existing runners. If both share a JVM task, configure the Vintage engine so JUnit 4 tests are discovered.
 - Use Kotlin Coroutines Test `runTest` and inject test dispatchers sharing `testScheduler`. Replace `Dispatchers.Main` only for tests that require it and reset it in teardown.
 - Collect `Flow` with Turbine before triggering the event. Assert initial and subsequent emissions; finish finite streams with `awaitComplete()` and cancel ongoing collectors. Avoid sleeps and assumptions about intermediate conflated `StateFlow` values.
-- Use Robolectric for Android resources, lifecycle, and framework behavior on the JVM. Verify platform-dependent behavior on a device too.
+- Use **Robolectric (`4.18.x`)** + **Roborazzi (`1.82.x`)** for fast, deterministic JVM Compose UI and screenshot regression tests inside `testDebugUnitTest` (no emulator required in CI; prefer over stale Paparazzi `1.3.5`). Use **OkHttp `mockwebserver3` (`5.5.x`)** to test signed request headers, nonces, and TLS behavior. Verify platform-dependent behavior on an emulator/device too.
 
 ## 2. Room & Migrations
 

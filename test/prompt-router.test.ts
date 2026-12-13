@@ -299,6 +299,12 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
   const androidUiOut = renderRouteDirective(androidUi, 'claude');
   assert.ok(androidUiOut.includes('.claude/skills/android-ui-compose/SKILL.md'), androidUiOut);
   assert.ok(androidUiOut.includes('.claude/skills/android-app/SKILL.md'), androidUiOut);
+  assert.ok(androidUiOut.includes('.claude/skills/kotlin-android/SKILL.md'), androidUiOut);
+
+  const androidMacSetup = routePrompt('o que precisa instalar no mac para desenvolver android com android studio jdk 21 sdkmanager avdmanager e gitignore', 'android')!;
+  const androidMacSetupOut = renderRouteDirective(androidMacSetup, 'claude');
+  assert.ok(androidMacSetupOut.includes('.claude/skills/kotlin-android/SKILL.md'), androidMacSetupOut);
+  assert.ok(androidMacSetupOut.includes('.claude/skills/android-app/SKILL.md'), androidMacSetupOut);
 
   const androidSec = routePrompt('implemente Play Integrity API com Android Keystore StrongBox e Tink AEAD', 'android')!;
   const androidSecOut = renderRouteDirective(androidSec, 'codex');

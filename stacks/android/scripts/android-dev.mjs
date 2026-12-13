@@ -1,29 +1,39 @@
 #!/usr/bin/env node
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
- * Android / Kotlin dev automation runner (Gradle wrapper + adb + emulator).
+ * Android / Kotlin dev automation runner (Gradle wrapper + adb + emulator + env doctor).
  *
  * Usage:
- *   node scripts/android-dev.mjs build
- *   node scripts/android-dev.mjs test
- *   node scripts/android-dev.mjs instrumented
- *   node scripts/android-dev.mjs lint
- *   node scripts/android-dev.mjs format
- *   node scripts/android-dev.mjs emulators
- *   node scripts/android-dev.mjs run
+ *   node scripts/android-dev.mjs doctor               # check JDK 21, Android Studio, SDK, AVDs, adb & cloud-sync pitfalls
+ *   node scripts/android-dev.mjs build                # ./gradlew assembleDebug
+ *   node scripts/android-dev.mjs test                 # ./gradlew testDebugUnitTest
+ *   node scripts/android-dev.mjs instrumented         # ./gradlew connectedDebugAndroidTest
+ *   node scripts/android-dev.mjs lint                 # ktlintCheck / detekt / lintDebug
+ *   node scripts/android-dev.mjs format               # ktlintFormat (when declared)
+ *   node scripts/android-dev.mjs emulators            # list connected adb devices & available AVDs
+ *   node scripts/android-dev.mjs run                  # boot AVD if needed, installDebug & launch app
+ *   node scripts/android-dev.mjs screenshot [out.png] # capture live PNG from emulator/device via adb
+ *   node scripts/android-dev.mjs logcat               # dump recent app-scoped logcat output
  *   node scripts/android-dev.mjs <command> [project-root]
  *
  * Optional env overrides:
  *   ANDROID_SERIAL              adb device serial to install and launch on
  *   ANDROID_AVD                 AVD name to boot when that emulator is offline
- *   ANDROID_HOME / ANDROID_SDK_ROOT   SDK root used to locate adb and emulator
+ *   ANDROID_HOME / ANDROID_SDK_ROOT   SDK root used to locate adb, emulator, and cmdline-tools
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { accessSync, constants, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-const cmd = (process.argv[2] || 'build').toLowerCase();
-const root = process.argv[3] ? resolve(process.cwd(), process.argv[3]) : process.cwd();
+const rawArgs = process.argv.slice(2);
+const cmd = (rawArgs[0] || 'build').toLowerCase();
+const root =
+  cmd === 'screenshot'
+    ? process.cwd()
+    : rawArgs[1]
+      ? resolve(process.cwd(), rawArgs[1])
+      : process.cwd();
 
 const SKIP_DIRS = new Set(['.git', '.gradle', 'build', '.idea', 'node_modules', '.claude']);
 const BOOT_TIMEOUT_MS = 180000;
@@ -50,17 +60,41 @@ function runCapture(bin, args) {
   });
 }
 
+function defaultSdkCandidates() {
+  const home = process.env.HOME || process.env.USERPROFILE || homedir();
+  if (process.platform === 'darwin') {
+    return [join(home, 'Library', 'Android', 'sdk')];
+  }
+  if (process.platform === 'win32') {
+    const localApp = process.env.LOCALAPPDATA || join(home, 'AppData', 'Local');
+    return [join(localApp, 'Android', 'Sdk')];
+  }
+  return [join(home, 'Android', 'Sdk'), join(home, 'Android', 'sdk')];
+}
+
 function sdkHome() {
-  return process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || '';
+  const envHome = (process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || '').trim();
+  if (envHome && existsSync(envHome)) return envHome;
+  for (const candidate of defaultSdkCandidates()) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return envHome;
 }
 
 function findSdkTool(name) {
   const home = sdkHome();
   const exe = process.platform === 'win32' ? `${name}.exe` : name;
-  const subdir = name === 'adb' ? 'platform-tools' : 'emulator';
+  const subdirs =
+    name === 'adb'
+      ? ['platform-tools']
+      : name === 'emulator'
+        ? ['emulator']
+        : [join('cmdline-tools', 'latest', 'bin'), join('cmdline-tools', 'bin')];
   if (home) {
-    const full = join(home, subdir, exe);
-    if (existsSync(full)) return full;
+    for (const subdir of subdirs) {
+      const full = join(home, subdir, exe);
+      if (existsSync(full)) return full;
+    }
   }
   if (hasBin(exe)) return exe;
   if (hasBin(name)) return name;
@@ -71,7 +105,9 @@ function requireTool(name) {
   const found = findSdkTool(name);
   if (found) return found;
   const pkg = name === 'adb' ? 'platform-tools' : 'the Android emulator package';
-  throw new Error(`android-dev: ${name} not found. Install ${pkg} or set ANDROID_HOME.`);
+  throw new Error(
+    `android-dev: ${name} not found. Install ${pkg} or set ANDROID_HOME (run \`node scripts/android-dev.mjs doctor\`).`
+  );
 }
 
 function canExecute(file) {
@@ -84,7 +120,12 @@ function canExecute(file) {
 }
 
 function runGradle(tasks, extraEnv) {
-  const env = extraEnv ? { ...process.env, ...extraEnv } : process.env;
+  const home = sdkHome();
+  const env = {
+    ...process.env,
+    ...(home && !process.env.ANDROID_HOME ? { ANDROID_HOME: home } : {}),
+    ...(extraEnv || {}),
+  };
   const isWin = process.platform === 'win32';
   const wrapperName = isWin ? 'gradlew.bat' : 'gradlew';
   const wrapper = join(root, wrapperName);
@@ -261,7 +302,9 @@ function ensureDevice() {
   const avds = listAvds(emulator);
   const avd = wantedAvd || avds[0] || '';
   if (!avd) {
-    throw new Error('android-dev: no AVDs found. Create one in Android Studio Device Manager.');
+    throw new Error(
+      'android-dev: no AVDs found. Create one via Android Studio Device Manager or `avdmanager create avd` (see kotlin-android skill).'
+    );
   }
   if (!avds.includes(avd)) {
     throw new Error(
@@ -348,13 +391,134 @@ function detectApplicationId() {
   );
 }
 
+function runDoctor() {
+  let missing = 0;
+  const ok = (label, detail) => console.log(`  [OK]   ${label}: ${detail}`);
+  const warn = (label, detail) => console.log(`  [WARN] ${label}: ${detail}`);
+  const fail = (label, detail) => {
+    missing += 1;
+    console.log(`  [MISS] ${label}: ${detail}`);
+  };
+
+  console.log(`Android environment doctor (${process.platform} ${process.arch})`);
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
+    ok('Host', 'macOS Apple Silicon (use arm64-v8a emulator images only — never x86_64)');
+  } else {
+    ok('Host', `${process.platform} / ${process.arch}`);
+  }
+
+  // 1. JDK
+  let javaLine = '';
+  try {
+    const out = execFileSync('java', ['-version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    javaLine = out.trim().split(/\r?\n/)[0] || '';
+  } catch (err) {
+    const stderr = err && typeof err === 'object' && 'stderr' in err ? String(err.stderr || '') : '';
+    javaLine = stderr.trim().split(/\r?\n/)[0] || '';
+  }
+  if (javaLine && !/Unable to locate a Java Runtime/i.test(javaLine)) {
+    ok('JDK', `${javaLine}${process.env.JAVA_HOME ? ` (JAVA_HOME=${process.env.JAVA_HOME})` : ''}`);
+  } else {
+    fail(
+      'JDK 21',
+      process.platform === 'darwin'
+        ? 'not found — install Temurin 21: brew install --cask temurin@21'
+        : 'not found — install Eclipse Temurin JDK 21'
+    );
+  }
+
+  // 2. Android Studio (macOS)
+  if (process.platform === 'darwin') {
+    if (existsSync('/Applications/Android Studio.app')) {
+      ok('Android Studio', '/Applications/Android Studio.app');
+    } else {
+      warn(
+        'Android Studio',
+        'not in /Applications — recommended on macOS: brew install --cask android-studio'
+      );
+    }
+  }
+
+  // 3. SDK Root & Tools
+  const sdk = sdkHome();
+  if (sdk && existsSync(sdk)) {
+    ok(
+      'Android SDK',
+      `${sdk}${process.env.ANDROID_HOME ? '' : ' (auto-detected — export ANDROID_HOME in ~/.zshrc)'}`
+    );
+  } else {
+    fail(
+      'Android SDK',
+      process.platform === 'darwin'
+        ? 'not found at ~/Library/Android/sdk — open Android Studio Setup Wizard (avoid brew android-commandlinetools cask)'
+        : 'not found — install Android SDK and export ANDROID_HOME'
+    );
+  }
+
+  const adb = findSdkTool('adb');
+  const emulator = findSdkTool('emulator');
+  const sdkmanager = findSdkTool('sdkmanager');
+  if (adb) ok('adb', adb);
+  else fail('adb', 'platform-tools not found');
+  if (emulator) ok('emulator', emulator);
+  else fail('emulator', 'Android Emulator package not found');
+  if (sdkmanager) ok('sdkmanager', sdkmanager);
+  else warn('sdkmanager', 'tick "Android SDK Command-line Tools (latest)" in Android Studio SDK Tools');
+
+  // 4. Devices & AVDs
+  if (adb) {
+    try {
+      const devs = listAdbDevices(adb);
+      ok('adb devices', devs.length ? devs.join(', ') : '(none online right now)');
+    } catch {
+      warn('adb devices', 'could not query adb');
+    }
+  }
+  if (emulator) {
+    try {
+      const avds = listAvds(emulator);
+      if (avds.length) ok('AVDs', avds.join(', '));
+      else warn('AVDs', 'none created yet — create an arm64-v8a _ps16k AVD (API 37.2) via Device Manager or avdmanager');
+    } catch {
+      warn('AVDs', 'could not query emulator -list-avds');
+    }
+  }
+
+  // 5. Cloud-synced folder warning (Google Drive / iCloud / Dropbox / OneDrive)
+  if (/\/(GDrive|Google Drive|CloudStorage|Mobile Documents|Dropbox|OneDrive)(\/|$)/i.test(root)) {
+    warn(
+      'Cloud-synced path',
+      `${root} looks cloud-synced — .gradle/, build/, and .kotlin/ thrash sync daemons. Prefer moving the clone to ~/Developer/ or setting org.gradle.projectcachedir outside sync.`
+    );
+  } else {
+    ok('Workspace path', root);
+  }
+
+  if (missing > 0 && process.platform === 'darwin') {
+    console.log('\nQuick macOS (Apple Silicon) bootstrap:');
+    console.log('  1. brew install --cask android-studio temurin@21 && brew install scrcpy');
+    console.log('  2. Open Android Studio -> Standard Setup Wizard (SDK -> ~/Library/Android/sdk) -> tick "Android SDK Command-line Tools (latest)"');
+    console.log('  3. Add to ~/.zshrc:');
+    console.log('       export JAVA_HOME="$(/usr/libexec/java_home -v 21)"');
+    console.log('       export ANDROID_HOME="$HOME/Library/Android/sdk"');
+    console.log('       export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"');
+    console.log('  4. sdkmanager --licenses && sdkmanager --install "cmdline-tools;latest" "platform-tools" "emulator" "platforms;android-37.2" "build-tools;36.0.0" "system-images;android-37.2;google_apis_playstore_ps16k;arm64-v8a"');
+  }
+
+  process.exit(missing === 0 ? 0 : 1);
+}
+
 try {
+  if (cmd === 'doctor') {
+    runDoctor();
+  }
+
   if (cmd === 'emulators') {
     const adb = findSdkTool('adb');
     const emulator = findSdkTool('emulator');
     if (!adb && !emulator) {
       console.error(
-        'android-dev: adb and emulator not found. Set ANDROID_HOME (or ANDROID_SDK_ROOT) to the Android SDK.'
+        'android-dev: adb and emulator not found. Run `node scripts/android-dev.mjs doctor` for setup steps.'
       );
       process.exit(1);
     }
@@ -370,6 +534,32 @@ try {
     } else {
       console.log('android-dev: emulator not found — skipping AVD list');
     }
+    process.exit(0);
+  }
+
+  if (cmd === 'screenshot') {
+    const { adb, serial } = ensureDevice();
+    const outPath = resolve(process.cwd(), rawArgs[1] || '/tmp/android-screen.png');
+    const png = execFileSync(adb, ['-s', serial, 'exec-out', 'screencap', '-p'], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    writeFileSync(outPath, png);
+    console.log(`Saved screenshot from ${serial} -> ${outPath}`);
+    process.exit(0);
+  }
+
+  if (cmd === 'logcat') {
+    const { adb, serial } = ensureDevice();
+    const appId = detectApplicationId();
+    let pid = '';
+    try {
+      pid = runCapture(adb, ['-s', serial, 'shell', 'pidof', '-s', appId]).trim();
+    } catch {
+      pid = '';
+    }
+    const args = pid ? ['-s', serial, 'logcat', '-d', '-t', '200', `--pid=${pid}`] : ['-s', serial, 'logcat', '-d', '-t', '200'];
+    run(adb, args);
     process.exit(0);
   }
 
@@ -424,7 +614,7 @@ try {
   }
 
   console.error(
-    `android-dev: unknown command "${cmd}". Use build, test, instrumented, lint, format, emulators, or run.`
+    `android-dev: unknown command "${cmd}". Use doctor, build, test, instrumented, lint, format, emulators, run, screenshot, or logcat.`
   );
   process.exit(1);
 } catch (err) {
