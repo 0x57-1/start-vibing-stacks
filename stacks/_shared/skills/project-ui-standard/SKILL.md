@@ -1,6 +1,6 @@
 ---
 name: project-ui-standard
-version: 1.2.0
+version: 1.3.0
 description: >-
   Create and protect the project design-system skill for Claude, Grok, and
   Kimi. Use when the repo has frontend/layout, a first UI task, Preline vs
@@ -65,6 +65,8 @@ overwrite or delete those files. Kimi still loads other stack skills from
 ## See Also
 
 - `design-system` — the project file this protocol creates
+- `frontend-design-craft` — intentional, anti-AI-slop web design craft (web stacks)
 - `preline-moon` — pointer; global corpus when Preline is on
 - `react-theme-apply` + memory `react-theme-parity` + `project-design-system` (web)
 - `react-native-theme` + memory `react-native-theme.md` (Expo)
+- `ios-ui-hig`, `android-ui-compose`, `macos-ui-hig` (native Apple & Android apps)

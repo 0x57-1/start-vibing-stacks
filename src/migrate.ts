@@ -306,8 +306,15 @@ function listSkillSources(
   const seen = new Set<string>();
   const sharedDir = join(CLI_ROOT, 'stacks', '_shared', 'skills');
   const stackDir = join(CLI_ROOT, 'stacks', stack, 'skills');
-  // Match setup.ts: base frontend skills first, then specific frontend folder.
+  // Match setup.ts: shared web frontend skills, then base frontend skills, then specific frontend folder.
+  const isNativeStack =
+    stack === 'ios' || stack === 'android' || stack === 'macos' || stack === 'react-native';
+  const hasWebFrontend =
+    !isNativeStack &&
+    ((Boolean(frontendId) && frontendId !== 'none' && frontendId !== 'native') ||
+      (stack === 'nodejs' && frontendId !== 'none'));
   const feDirs = [
+    hasWebFrontend ? '_shared' : undefined,
     frontendBaseSkillsDir,
     frontendSkillsDir || frontendId,
   ]

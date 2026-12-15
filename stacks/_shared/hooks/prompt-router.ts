@@ -1,4 +1,4 @@
-// @sv-version: 2.9.0
+// @sv-version: 2.10.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -349,14 +349,14 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     !mentionsVue &&
     !mentionsSvelte &&
     !isCliScript &&
-    /\b(dark\s*mode|light\s*mode|tema\s+(claro|escuro)|design[- ]system|preline|tailwind|css\s+tokens?|button\s+variant|layout\s+da\s+p[aá]gina|estiliza[cç][aã]o|visual\s+ui|componentes?\s+ui|shadcn)\b/i.test(
+    /\b(dark\s*mode|light\s*mode|tema\s+(claro|escuro)|design[- ]system|design\.md|preline|tailwind|css\s+tokens?|button\s+variant|layout\s+da\s+p[aá]gina|landing\s+page|hero\b|redesign|tipografia|typography|paleta\s+de\s+cores|color\s+palette|est[eé]tica|aesthetic|ai\s+slop|estiliza[cç][aã]o|visual\s+ui|componentes?\s+ui|shadcn)\b/i.test(
       clean
     );
   if (visualUi) {
     addMatch({
       domain: 'visual-ui',
       memories: ['react-theme-parity.md'],
-      skills: ['react-theme-apply', 'tailwind-patterns', 'ui-ux-audit'],
+      skills: ['frontend-design-craft', 'react-theme-apply', 'tailwind-patterns', 'ui-ux-audit'],
     });
   }
 
@@ -365,21 +365,21 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     addMatch({
       domain: 'angular-ui',
       memories: [],
-      skills: ['angular-standards', 'angular-ui-patterns', 'tailwind-patterns'],
+      skills: ['frontend-design-craft', 'angular-standards', 'angular-ui-patterns', 'tailwind-patterns'],
     });
   }
   if (!isNativeStack && !isCliScript && mentionsVue) {
     addMatch({
       domain: 'vue-nuxt-ui',
       memories: [],
-      skills: ['vue-nuxt-standards', 'tailwind-patterns'],
+      skills: ['frontend-design-craft', 'vue-nuxt-standards', 'tailwind-patterns'],
     });
   }
   if (!isNativeStack && !isCliScript && mentionsSvelte) {
     addMatch({
       domain: 'svelte-kit-ui',
       memories: [],
-      skills: ['svelte-kit-standards', 'tailwind-patterns'],
+      skills: ['frontend-design-craft', 'svelte-kit-standards', 'tailwind-patterns'],
     });
   }
 

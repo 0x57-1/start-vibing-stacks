@@ -445,6 +445,7 @@ await testAsync('iOS native stack detects iOS Xcode projects, shares Apple skill
     const curated = resolveProjectCuratedSkills(iosDir);
     assert.ok(curated.includes('ios-security-attest'));
     assert.ok(curated.includes('apple-security'));
+    assert.ok(!curated.includes('frontend-design-craft'));
     assert.ok(!curated.includes('axios-http-client'));
     assert.ok(!curated.includes('playwright-automation'));
 
@@ -549,6 +550,7 @@ await testAsync('Android native stack detects Gradle Android projects (not Expo/
     assert.ok(curated.includes('android-persistence'));
     assert.ok(!curated.includes('axios-http-client'));
     assert.ok(!curated.includes('playwright-automation'));
+    assert.ok(!curated.includes('frontend-design-craft'));
 
     // 4. Android memory, scripts, workflows, CLAUDE.md, and 4-target Material 3 design-system seed
     const mems = memoryFilesForStack('android', 'none');
@@ -589,6 +591,38 @@ await testAsync('Android native stack detects Gradle Android projects (not Expo/
   } finally {
     rmSync(androidDir, { recursive: true, force: true });
     rmSync(rnDir, { recursive: true, force: true });
+  }
+});
+
+await testAsync('Web stacks receive frontend-design-craft across all targets while API-only projects skip it', async () => {
+  const webDir = mkdtempSync(join(tmpdir(), 'svs-web-craft-'));
+  const apiOnlyDir = mkdtempSync(join(tmpdir(), 'svs-api-only-'));
+  try {
+    writeFileSync(join(webDir, 'package.json'), JSON.stringify({ name: 'web-app', dependencies: { next: '16.0.0', react: '19.3.1' } }));
+    mkdirSync(join(webDir, '.cursor/skills/ui-ux-pro-max'), { recursive: true });
+    writeFileSync(join(webDir, '.cursor/skills/ui-ux-pro-max/SKILL.md'), '---\nname: ui-ux-pro-max\ndescription: stub\nversion: 1.0.0\n---\n');
+    const okWeb = await setupProject(
+      webDir,
+      { stack: 'nodejs', framework: 'nextjs', database: 'postgresql', frontend: 'react', deploy: 'vercel' },
+      { force: true, noClaude: true }
+    );
+    assert.equal(okWeb, true);
+    assert.equal(existsSync(join(webDir, '.claude/skills/frontend-design-craft/SKILL.md')), true);
+    assert.equal(existsSync(join(webDir, '.agents/skills/frontend-design-craft/SKILL.md')), true);
+    assert.ok(resolveProjectCuratedSkills(webDir).includes('frontend-design-craft'));
+
+    writeFileSync(join(apiOnlyDir, 'pyproject.toml'), '[project]\nname = "api-only"\n');
+    const okApi = await setupProject(
+      apiOnlyDir,
+      { stack: 'python', framework: 'fastapi', database: 'postgresql', frontend: 'none', deploy: 'docker' },
+      { force: true, noClaude: true }
+    );
+    assert.equal(okApi, true);
+    assert.equal(existsSync(join(apiOnlyDir, '.claude/skills/frontend-design-craft/SKILL.md')), false);
+    assert.ok(!resolveProjectCuratedSkills(apiOnlyDir).includes('frontend-design-craft'));
+  } finally {
+    rmSync(webDir, { recursive: true, force: true });
+    rmSync(apiOnlyDir, { recursive: true, force: true });
   }
 });
 

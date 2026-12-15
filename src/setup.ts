@@ -168,12 +168,34 @@ export async function setupProject(
     copyDirRecursive(stackConfigDir, join(claudeDir, 'config'), options.force);
 
     // 8. Copy frontend-specific skills if applicable
-    //    Order matters: base first, then specific (specific can override base).
-    if (config.frontend && config.frontend !== 'none') {
+    //    Order matters: shared web frontend first, then base, then specific (specific can override base).
+    const isNativeStack =
+      config.stack === 'ios' ||
+      config.stack === 'android' ||
+      config.stack === 'macos' ||
+      config.stack === 'react-native';
+    const hasWebFrontend =
+      !isNativeStack &&
+      ((Boolean(config.frontend) && config.frontend !== 'none' && config.frontend !== 'native') ||
+        (config.stack === 'nodejs' && config.frontend !== 'none'));
+
+    if ((config.frontend && config.frontend !== 'none') || hasWebFrontend) {
       let feSkillCount = 0;
       const skipPreline = wantsPrelineMoon(projectDir, config.prelineMoon, config.frontend)
         ? undefined
         : OPTIONAL_PRELINE_SKILLS;
+
+      if (hasWebFrontend) {
+        const webSharedDir = join(PACKAGE_ROOT, 'stacks', 'frontend', '_shared', 'skills');
+        if (existsSync(webSharedDir)) {
+          feSkillCount += copyDirRecursive(
+            webSharedDir,
+            join(claudeDir, 'skills'),
+            options.force,
+            skipPreline
+          );
+        }
+      }
 
       if (config.frontendBaseSkillsDir) {
         const baseDir = join(PACKAGE_ROOT, 'stacks', 'frontend', config.frontendBaseSkillsDir);
@@ -188,8 +210,8 @@ export async function setupProject(
       }
 
       const frontendId = config.frontendSkillsDir || config.frontend;
-      const frontendDir = join(PACKAGE_ROOT, 'stacks', 'frontend', frontendId);
-      if (existsSync(frontendDir)) {
+      const frontendDir = frontendId ? join(PACKAGE_ROOT, 'stacks', 'frontend', frontendId) : '';
+      if (frontendDir && existsSync(frontendDir)) {
         feSkillCount += copyDirRecursive(
           join(frontendDir, 'skills'),
           join(claudeDir, 'skills'),

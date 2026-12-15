@@ -1,13 +1,14 @@
 ---
 name: macos-ui-hig
-version: 1.0.0
+version: 1.1.0
 description: >-
-  Native macOS and Apple HIG UI patterns for SwiftUI 6+ and AppKit/UIKit:
-  Liquid Glass (.glassEffect), NavigationSplitView, Inspector, Settings scene,
-  MenuBarExtra, SwiftUI-AppKit bridging (NSViewRepresentable/NSHostingView
-  without retain cycles), standard macOS keyboard Commands, semantic system
-  colors, VoiceOver, @FocusState, and visual verification via Xcode Previews
-  (xcrun mcpbridge) and XCUITest. Use when designing or editing macOS/Apple UI.
+  Native macOS and Apple HIG UI craft for SwiftUI 6+ and AppKit/UIKit: zero-card
+  desktop composition, two-layer Liquid Glass (.glassEffect, GlassEffectContainer,
+  safeAreaBar, availability fallbacks), NavigationSplitView, Inspector, Settings
+  scene, MenuBarExtra, SwiftUI-AppKit bridging (without retain cycles), standard
+  macOS keyboard Commands, semantic system colors, VoiceOver, @FocusState, and
+  visual verification via Xcode Previews (xcrun mcpbridge) and XCUITest. Use
+  when designing or editing native macOS/Apple desktop UI.
 ---
 
 # macOS & Apple Native UI / HIG Patterns (SwiftUI + AppKit — 2026)
@@ -23,13 +24,20 @@ keyboard navigation, or SwiftUI ↔ AppKit bridges on the `macos` stack.**
 | Massive tables (>10k rows), custom text editors, `NSDocument`, complex drag/responder chain, custom `NSWindow` chrome | **AppKit** (`NSTableView`, `NSTextView`, `NSDocument`, `NSWindowController`) | Mature desktop performance and full responder-chain fidelity |
 | GPU canvas / shaders | **Metal** wrapped via `NSViewRepresentable` (`MTKView`) | See `apple-metal` |
 
-## macOS HIG & Liquid Glass (macOS 26+)
+## macOS HIG Craft & Two-Layer Liquid Glass (macOS 26/27+)
 
-- Prefer standard window chrome: `NavigationSplitView` (sidebar + detail + optional `.inspector(isPresented:)`), `.toolbar` with semantic placements (`.navigation`, `.primaryAction`, `.automatic`), and `.searchable`.
-- **Liquid Glass:** apply `.glassEffect()` and `GlassEffectContainer` selectively to floating controls, toolbars, and transient overlays — **never** stack glass layers over dense data tables or reading surfaces where contrast degrades.
+Make the app read like a native Mac app — **never a web dashboard trapped inside a Mac window**:
+
+- **Zero structural card budget by default:** the `NSWindow` is already the outer container — never wrap the app in a rounded shell inside the window, and never turn sidebars, content columns, inspectors, lists, tables, or forms into nested rounded cards. Let adjacent panes meet at shared native dividers, alignment, spacing, typography, and selection fills; add a framed container only when a self-contained object boundary carries semantic meaning.
+- **Two-layer Liquid Glass discipline (Functional Chrome vs Calm Content):**
+  - Keep the **primary content plane calm and readable** — **never** put Liquid Glass behind list rows, table cells, forms, or dense data blocks.
+  - Concentrate Liquid Glass in the **functional layer**: titlebar/toolbar controls, search, sidebar/inspector material, custom bars via `safeAreaBar(edge:)` (prefer over `.overlay`), compact floating controls, popovers, menus, and sheets.
+  - **Delete before adopting:** remove custom toolbar backgrounds, darkening scrims, or hand-rolled blurs behind standard sheets/sidebars/toolbars so system Liquid Glass and scroll-edge effects work automatically.
+  - **Mechanics:** apply layout, padding, and shape modifiers *before* `.glassEffect(...)`; wrap nearby custom glass controls in a single `GlassEffectContainer` so refraction stays coherent; pass `.interactive()` only on controls that actually accept input; gate macOS 26+ glass APIs with `#available(macOS 26, *)` and clean native material fallbacks.
+- Prefer standard window chrome: `NavigationSplitView` (sidebar + detail + optional `.inspector(isPresented:)`), `.toolbar` with semantic placements (`.navigation`, `.primaryAction`, `.automatic`), and `.searchable`. Never add a custom top banner duplicating the native titlebar or toolbar.
 - Always ship a proper **`Settings` scene** (`⌘,`) instead of stuffing preferences into a modal sheet.
 - Support **multi-window** cleanly unless the app is intentionally single-window (`Window("Main", id: "main")`).
-- Respect system window restoration, minimum window sizes (`.frame(minWidth:minHeight:)`), and split-view column limits (`.navigationSplitViewColumnWidth(min:ideal:max:)`).
+- Respect system window restoration, minimum window sizes (`.frame(minWidth:minHeight:)`), split-view column limits (`.navigationSplitViewColumnWidth(min:ideal:max:)`), and verify the layout stays crisp with **Reduce Transparency** enabled and during inactive-window state.
 
 ## Standard macOS Keyboard Commands & Focus
 

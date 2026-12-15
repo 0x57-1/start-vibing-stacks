@@ -122,6 +122,7 @@ export const GROK_CURATED_SKILL_NAMES = [
   'react-ui-patterns',
   'shadcn-ui',
   'tailwind-patterns',
+  'frontend-design-craft',
   'zod-validation',
   'angular-standards',
   'angular-ui-patterns',
@@ -214,7 +215,18 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
     }
     for (const s of STACK_BUNDLED_EXTRA[stack] || []) out.add(s);
 
-    // Include frontend skills matching the project (react-api / react-inertia inherit react base; angular inherits tailwind-patterns)
+    // Include frontend skills matching the project (shared web craft + react base + framework-specific)
+    const isNativeStack =
+      stack === 'macos' || stack === 'ios' || stack === 'android' || stack === 'react-native';
+    const hasWebFrontend =
+      !isNativeStack &&
+      ((Boolean(frontend) && frontend !== 'none' && frontend !== 'native') ||
+        (stack === 'nodejs' && frontend !== 'none'));
+    if (hasWebFrontend) {
+      for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', '_shared', 'skills'))) {
+        out.add(s);
+      }
+    }
     if (frontend && frontend !== 'none' && frontend !== 'native') {
       for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', frontend, 'skills'))) {
         out.add(s);
@@ -237,13 +249,8 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
     }
 
     // Drop web-only UI skills on native/API-only projects (keep design-system on native)
-    if (
-      stack === 'macos' ||
-      stack === 'ios' ||
-      stack === 'android' ||
-      stack === 'react-native' ||
-      frontend === 'none'
-    ) {
+    if (isNativeStack || frontend === 'none') {
+      out.delete('frontend-design-craft');
       out.delete('react-theme-apply');
       out.delete('preline-moon');
       out.delete('preline-ui');

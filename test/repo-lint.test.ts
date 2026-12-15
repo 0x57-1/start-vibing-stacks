@@ -267,6 +267,19 @@ test('v3.12.0 iOS Simulator upgrades, Android Native stack, and stack flow SVGs 
   assert.ok(androidMem.includes('android-dev.mjs doctor'));
   assert.ok(androidMem.includes('kotlin-android'));
   assert.ok(androidMem.includes('EncryptedSharedPreferences'));
+
+  // v3.13.0: Web frontend-design-craft + native iOS/macOS/Android/RN design craft upgrades
+  const webCraft = readFileSync(join(ROOT, 'stacks/frontend/_shared/skills/frontend-design-craft/SKILL.md'), 'utf8');
+  assert.ok(webCraft.includes('Brand / Editorial') && webCraft.includes('Product / Utility'));
+  assert.ok(webCraft.includes('50/50') && webCraft.includes('tabular-nums'));
+  const macHig = readFileSync(join(ROOT, 'stacks/macos/skills/macos-ui-hig/SKILL.md'), 'utf8');
+  assert.ok(macHig.includes('Zero structural card budget') && macHig.includes('GlassEffectContainer'));
+  const iosHig = readFileSync(join(ROOT, 'stacks/ios/skills/ios-ui-hig/SKILL.md'), 'utf8');
+  assert.ok(iosHig.includes('Concentric geometry') && iosHig.includes('Two-layer Liquid Glass'));
+  const androidUi = readFileSync(join(ROOT, 'stacks/android/skills/android-ui-compose/SKILL.md'), 'utf8');
+  assert.ok(androidUi.includes('Material 3 Expressive') && androidUi.includes('MotionScheme'));
+  const rnTheme = readFileSync(join(ROOT, 'stacks/react-native/skills/react-native-theme/SKILL.md'), 'utf8');
+  assert.ok(rnTheme.includes('Mobile Design Craft (Anti-AI-Slop)'));
 });
 
 if (failed > 0) {

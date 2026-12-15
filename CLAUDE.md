@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-15 · main · v3.13.0
+Added anti-AI-slop design craft across all web, mobile, and macOS stacks: shipped `stacks/frontend/_shared/skills/frontend-design-craft/SKILL.md` (v1.0.0 — synthesizing Google Gemini Frontend Design, Impeccable Brand-vs-Product mode, and Google Stitch `DESIGN.md` discipline; wired into `setup.ts`, `migrate.ts`, `grok-skills.ts`, and `prompt-router.ts` v2.10.0 for all web stacks with frontend while staying off native/API-only projects); upgraded `macos-ui-hig` (v1.1.0 — zero-card desktop craft, two-layer Liquid Glass, `safeAreaBar`, Reduce Transparency), `ios-ui-hig` (v1.1.0 — two-layer iOS 26 Liquid Glass, modifier order, concentric geometry), `android-ui-compose` (v1.1.0 — Material 3 Expressive tonal hierarchy, spring `MotionScheme`, shape morphing), `react-native-theme` (v1.3.0 — mobile anti-AI-slop ergonomics), `project-ui-standard` (v1.3.0), and `ui-ux-audit` (v2.1.0).
+
 ### 2026-12-13 · main · v3.12.3
 Auto-derive meaningful titles for Claude Code auto-branched (`... (Branch)`) sessions in `src/sessions.ts`: when Claude Code creates a `derived-from` (`via: "branch"`) session and overwrites its title with `<prompt snippet> (Branch)` or `Branched session (Branch)`, `resolveClaudeBranchedTitle()` walks the parent session chain and derives the parent's name updated with the branch date (`pubweb-backend_2026-10-01` → `pubweb-backend_2026-12-13` or `Topic (2026-12-13)`), while preserving manual `/rename` titles untouched; added unit & chained-branch tests in `test/sessions-ui.test.ts`.
 
@@ -36,9 +39,6 @@ Made all five targets exploration-first instead of stack-locked: SVS tools/stack
 
 ### 2026-12-05 · main · v3.10.0
 Calibrated multi-model BIAS & contextual security across all 5 targets and 7 model families: separated `SecurityLane` × `AuthorizationEvidence` × non-blocking `lexicalSignals` in `prompt-router.ts` (v2.4.0) & `user-prompt-submit.ts` (v1.35.0), added always-on `security-contextual-calibration.md` (`CRITICAL_MEMORY_FILES`), calibrated security memories/agents/policy/RN/`tool-resilience`/`grok-skills` with zero dangling refs, documented harness compatibility (`docs/security/multimodel-memory-compatibility.md`), shipped bilingual EN/PT eval harness + offline gate (`evals/`, `test/model-behavior-eval.test.ts`, 13 suites), and validated 7 model families (`docs/security/multimodel-bias-eval-v3.10.md`).
-
-### 2026-12-05 · main · v3.9.1
-Corrected the Dec-2026 security catalog from authoritative advisory research: expanded `svs doctor` and the active recommendation gate across current frontend, Node, PHP, Python, and React Native packages; removed unverified advisory claims; and refreshed policy, security-agent, API-security, frontend, and CVE-watchlist guidance.
 
 ---
 

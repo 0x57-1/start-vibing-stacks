@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-15 · main · v3.13.0
+Added anti-AI-slop design craft across all web, mobile, and macOS stacks: shipped `stacks/frontend/_shared/skills/frontend-design-craft/SKILL.md` (v1.0.0 — Brand vs Product mode, non-split heroes, strict typography/color discipline, `DESIGN.md` alignment, wired across `setup.ts`, `migrate.ts`, `grok-skills.ts`, and `prompt-router.ts` v2.10.0 for web stacks only); upgraded `macos-ui-hig` (v1.1.0), `ios-ui-hig` (v1.1.0), `android-ui-compose` (v1.1.0), `react-native-theme` (v1.3.0), `project-ui-standard` (v1.3.0), and `ui-ux-audit` (v2.1.0).
+
 ### 2026-12-13 · main · v3.12.3
 Auto-derive meaningful titles for Claude Code auto-branched (`... (Branch)`) sessions in `src/sessions.ts`: walks `derived-from` (`via: "branch"`) parent chains and derives the parent's name with the branch date (`YYYY-MM-DD`), while preserving manual `/rename` titles; added unit tests in `test/sessions-ui.test.ts`.
 
@@ -56,9 +59,6 @@ Made all five targets exploration-first instead of stack-locked: SVS tools/stack
 
 ### 2026-12-05 · main · v3.10.0
 Calibrated multi-model BIAS & contextual security across all 5 targets and 7 model families: separated `SecurityLane` × `AuthorizationEvidence` × non-blocking `lexicalSignals` in `prompt-router.ts` (v2.4.0) & `user-prompt-submit.ts` (v1.35.0), added always-on `security-contextual-calibration.md` (`CRITICAL_MEMORY_FILES`), calibrated security memories/agents/policy/RN/`tool-resilience`/`grok-skills` with zero dangling refs, documented harness compatibility (`docs/security/multimodel-memory-compatibility.md`), shipped bilingual EN/PT eval harness + offline gate (`evals/`, `test/model-behavior-eval.test.ts`, 13 suites), and validated 7 model families (`docs/security/multimodel-bias-eval-v3.10.md`).
-
-### 2026-12-05 · main · v3.9.1
-Corrected the Dec-2026 security catalog from authoritative advisory research: expanded `svs doctor` and the active recommendation gate across current frontend, Node, PHP, Python, and React Native packages; removed unverified advisory claims; and refreshed policy, security-agent, API-security, frontend, and CVE-watchlist guidance.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

@@ -1,10 +1,12 @@
 ---
 name: android-ui-compose
-version: 1.0.0
+version: 1.1.0
 description: >-
-  Build and verify native Jetpack Compose + Material 3 screens, type-safe
-  Navigation Compose routes, adaptive bars and rails, edge-to-edge insets,
-  accessible themes, TalkBack semantics, previews, and emulator screenshots.
+  Build and verify native Jetpack Compose + Material 3 Expressive screens:
+  tonal surface hierarchy, spring MotionScheme (spatial vs effects), shape
+  morphing, type-safe Navigation 3 / Compose routes, adaptive bars and rails,
+  edge-to-edge insets, accessible themes, TalkBack semantics, previews, and
+  emulator screenshots.
 ---
 
 # Jetpack Compose & Material 3
@@ -36,11 +38,13 @@ fun MailHost(nav: NavHostController) {
 - Use `ModalBottomSheet` for contextual actions. Handle Back and dismiss consistently; remove the sheet from composition once hidden.
 - Call `enableEdgeToEdge()` before `setContent`. Apply `Scaffold`'s `innerPadding` once and consume it with `consumeWindowInsets(innerPadding)`. Use `WindowInsets` for cutouts and `imePadding()` for keyboard overlap; avoid double system-bar padding.
 
-## 2. Theme & Accessibility
+## 2. Material 3 Expressive Craft, Theme & Accessibility
 
-- Define Light, Dark, and High Contrast tokens in `MaterialTheme`. Use Dynamic Color on API 31+ when enabled, with explicit fallback schemes. Check foreground/background pairs in every scheme.
-- Use `sp`, flexible text containers, and at least 48 dp touch targets. Supply localized labels for actionable icons and `null` descriptions for decorative images.
-- Expose roles, selection, state, and headings through Compose Semantics. Check TalkBack focus order, announcements, and return focus after dismissal. Never rely on color alone.
+- **Tonal surface hierarchy (zero nested card cages):** separate visual planes using Material 3 surface container roles (`surfaceContainerLowest` → `surfaceContainerHigh`) and spacing instead of stacking heavy drop shadows or bordered cards inside cards.
+- **Expressive typography, shapes & color:** define Light, Dark, and High Contrast tokens in `MaterialTheme` (supporting Dynamic Color on API 31+ with an explicit domain-grounded fallback — avoid generic purple/neon gradients). Pair bold Display/Headline scale with calm Body text, set `fontFeatureSettings = "tnum"` on numeric values/counters, and use purposeful M3 shape hierarchy (including shape morphing on selected toggles/FAB menus) rather than one uniform radius everywhere.
+- **Spring-based motion (`MotionScheme`) & predictive back:** separate **spatial** springs (position/size transitions, subtle organic overshoot) from **effects** springs (color/opacity, zero overshoot); support Android predictive back gestures cleanly and honor reduced motion.
+- **Native Android anti-AI-slop:** never import iOS UI conventions (no iOS-style top-left back chevrons or fake iOS segmented tab bars), skip `ALL CAPS` eyebrow kickers and decorative non-interactive chips over cards/images, and keep one clear primary action (`ButtonGroup` / `FloatingToolbar` / `FAB`) per screen.
+- **Accessibility:** use `sp`, flexible text containers, and at least 48 dp touch targets. Supply localized labels for actionable icons and `null` descriptions for decorative images. Expose roles, selection, state, and headings through Compose Semantics; check TalkBack focus order, announcements, and focus return after dismissal. Never rely on color alone.
 
 ## 3. Visual Verification
 

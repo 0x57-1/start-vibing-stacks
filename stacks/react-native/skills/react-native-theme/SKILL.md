@@ -1,13 +1,13 @@
 ---
 name: react-native-theme
-version: 1.2.0
+version: 1.3.0
 description: >-
-  Native styling, theme tokens, layout, animation, and visual verification for
-  Expo / React Native: StyleSheet or existing NativeWind v4 / Uniwind tokens,
-  useColorScheme() dark/light parity, Android Edge-to-Edge + SafeArea, Dynamic
-  Type (maxFontSizeMultiplier), Reanimated 4 + Gesture Handler worklets,
-  FlashList v2, @expo/ui native controls, and Maestro + RNTL visual verification.
-  Not web HTML/Preline.
+  Native styling, mobile design craft (anti-AI-slop), theme tokens, layout,
+  animation, and visual verification for Expo / React Native: StyleSheet or
+  existing NativeWind v4 / Uniwind tokens, useColorScheme() dark/light parity,
+  Android Edge-to-Edge + SafeArea, Dynamic Type (maxFontSizeMultiplier),
+  Reanimated 4 + Gesture Handler worklets, FlashList v2, @expo/ui native
+  controls, and Maestro + RNTL visual verification. Not web HTML/Preline.
 ---
 
 # React Native Theme, Motion & Visual Verification (2026)
@@ -70,6 +70,12 @@ export function useTheme() {
 | Long feeds / grids | **`@shopify/flash-list`** (FlashList v2) or tuned `FlatList` with stable `keyExtractor` |
 | Smooth 60/120fps animations & gestures | **`react-native-reanimated`** (Reanimated 4 worklets on UI thread) + **`react-native-gesture-handler`** |
 | Platform-native iOS/Android controls | **`@expo/ui`** (SwiftUI / Jetpack Compose primitives — see `expo-official` → `upstream/expo-ui`) |
+
+## Mobile Design Craft (Anti-AI-Slop)
+
+- **Native phone ergonomics, not a shrunk web page:** avoid stacking bordered cards inside cards for every section — prefer clean full-width list rows with `StyleSheet.hairlineWidth` dividers, tonal surface hierarchy, and generous touch breathing room (`>= 44×44 pt`).
+- **Focused color & typography budget:** derive the palette from the real brand/domain (avoid generic dark-slate + purple/cyan neon glow), keep `<= 2` font families, use `fontVariant: ['tabular-nums']` on prices/timers/counts, and avoid `ALL CAPS` eyebrow kickers or decorative non-interactive pills over list rows and images.
+- **Clear screen hierarchy & platform feel:** keep one unmistakable primary CTA per screen or bottom sheet, respect iOS vs Android native navigation/header conventions (or use `@expo/ui`), and trigger `expo-haptics` only on meaningful confirmations rather than every scroll or minor tap.
 
 ## Mobile Visual & Functional Verification Routine
 

@@ -1,9 +1,10 @@
 ---
 name: ios-ui-hig
-version: 1.0.0
+version: 1.1.0
 description: >-
-  Native iOS (iPhone & iPad) HIG patterns for SwiftUI 6+ and UIKit: iOS 26
-  Liquid Glass (.glassEffect), TabView, NavigationStack with typed
+  Native iOS (iPhone & iPad) HIG design craft for SwiftUI 6+ and UIKit:
+  two-layer iOS 26 Liquid Glass (.glassEffect, GlassEffectContainer, modifier
+  order, fallbacks), concentric geometry, TabView, NavigationStack with typed
   NavigationPath, sheets and presentationDetents, Safe Area & Dynamic Island,
   semantic system colors, Dynamic Type, haptics (.sensoryFeedback), safe
   UIViewRepresentable bridging, VoiceOver, and verification on iPhone Simulator,
@@ -56,13 +57,20 @@ struct RootTabView: View {
 }
 ```
 
-## 2. iOS 26 Liquid Glass, Safe Area & Semantic Theme Tokens
+## 2. Two-Layer iOS 26 Liquid Glass, Craft & Semantic Theme Tokens
 
-- **Liquid Glass:** apply `.glassEffect()` and `GlassEffectContainer` selectively to floating toolbars, pills, and transient overlays — **never** stack glass on top of dense lists or primary reading content where legibility drops.
+- **Two-layer Liquid Glass hierarchy (Content vs Functional Chrome):**
+  - Keep primary content (lists, feeds, reading surfaces, forms) on calm native system backgrounds — **never** apply Liquid Glass to every row or stack translucent glass on top of glass.
+  - Let system `TabView`, navigation bars, toolbars, search, sheets, and popovers adopt Liquid Glass automatically (remove custom backgrounds/scrims that break scroll-edge effects).
+  - For genuinely custom floating controls: apply layout, padding, and shape modifiers **before** `.glassEffect(...)`; group adjacent glass elements inside one `GlassEffectContainer` (so refraction and `glassEffectID` morphs stay coherent); mark `.interactive()` only when the control accepts touch; gate with `#available(iOS 26, *)` and provide a clean `.regularMaterial` fallback for earlier OS versions.
+- **iOS craft & anti-AI-slop:**
+  - **Concentric geometry:** nest inner corner radii cleanly (`innerRadius = max(0, outerRadius - padding)`) and keep one deliberate shape rhythm instead of arbitrary mixed radii.
+  - **Zero "card soup" or decorative clutter:** prefer grouped inset lists, clean dividers, and whitespace over nested bordered cards; avoid `ALL CAPS` eyebrow kickers, non-interactive decorative pills over photos/rows, and button walls (1 clear primary CTA per screen/sheet).
+  - **Numbers & SF Symbols:** apply `.monospacedDigit()` (`tabular-nums`) to live counters, prices, and timers; match SF Symbol weight/scale to adjacent text.
 - **Safe Area & Dynamic Island:** let scrollable content extend edge-to-edge while keeping interactive controls and headers inside safe areas (`.safeAreaInset(edge: .bottom)` for sticky primary CTAs above the Home Indicator). Never hardcode status-bar or notch pixel heights.
-- **Colors & Dark Mode:** define brand tokens in Asset Catalog color sets (Light, Dark, High Contrast) and pair with semantic UIKit/SwiftUI backgrounds (`Color(.systemBackground)`, `Color(.secondarySystemBackground)`, `Color.primary`, `Color.secondary`). Never hardcode light-only hex backgrounds.
-- **Typography & Dynamic Type:** prefer built-in text styles (`.title2`, `.headline`, `.body`, `.subheadline`, `.footnote`) or custom font families registered with `Font.custom("Inter", size: 16, relativeTo: .body)` + `@ScaledMetric` so text scales smoothly at Accessibility sizes without clipping.
-- **Touch targets & Haptics:** keep every tappable control at least **44×44 pt** (`.contentShape(Rectangle())` when icon-only) and attach subtle tactile feedback via `.sensoryFeedback(.impact(flexibility: .soft), trigger: ...)` or `.sensoryFeedback(.success, trigger: ...)`.
+- **Colors & Dark Mode:** define brand tokens in Asset Catalog color sets (Light, Dark, High Contrast) and pair with semantic UIKit/SwiftUI backgrounds (`Color(.systemBackground)`, `Color(.secondarySystemBackground)`, `Color.primary`, `Color.secondary`). Never hardcode light-only hex backgrounds or default to generic purple/neon gradients.
+- **Typography & Dynamic Type:** prefer built-in text styles (`.title2`, `.headline`, `.body`, `.subheadline`, `.footnote`) or custom font families registered with `Font.custom(..., size:, relativeTo:)` + `@ScaledMetric` so text scales smoothly at Accessibility sizes without clipping.
+- **Touch targets & Haptics:** keep every tappable control at least **44×44 pt** (`.contentShape(Rectangle())` when icon-only) and attach purposeful tactile feedback via `.sensoryFeedback(.impact(flexibility: .soft), trigger: ...)` or `.sensoryFeedback(.success, trigger: ...)` (only on meaningful confirmations/state changes).
 - Read `.claude/skills/design-system/SKILL.md` first (mirrored to `.agents/skills/`, `.grok/skills/`, `.kimi-code/skills/`) for project-specific brand tokens and layout decisions.
 
 ## 3. Safe SwiftUI ↔ UIKit Bridging

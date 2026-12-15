@@ -316,6 +316,17 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
 
   const androidNoAxios = routePrompt('corrija o refresh token interceptor no OkHttp do app Android', 'android')!;
   assert.ok(!renderRouteDirective(androidNoAxios, 'claude').includes('axios-http-client'));
+
+  // v3.13.0: Web design craft routes on web stacks (React, Vue, Svelte, Angular) and NEVER on native stacks
+  const webLanding = routePrompt('faça um redesign da landing page com hero monumental e paleta de cores sem AI slop', 'nodejs')!;
+  const webLandingOut = renderRouteDirective(webLanding, 'claude');
+  assert.ok(webLandingOut.includes('.claude/skills/frontend-design-craft/SKILL.md'), webLandingOut);
+
+  const vueLanding = routePrompt('crie uma landing page em Vue 3 com Nuxt 4 e tipografia limpa', 'php')!;
+  assert.ok(renderRouteDirective(vueLanding, 'codex').includes('.agents/skills/frontend-design-craft/SKILL.md'));
+
+  const iosNoWebCraft = routePrompt('redesign da tela principal com Liquid Glass e hero no iPhone', 'ios')!;
+  assert.ok(!renderRouteDirective(iosNoWebCraft, 'claude').includes('frontend-design-craft'));
 });
 
 if (failed > 0) {

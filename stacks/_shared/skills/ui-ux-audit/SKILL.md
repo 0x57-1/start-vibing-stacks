@@ -1,7 +1,7 @@
 ---
 name: ui-ux-audit
-version: 2.0.2
-description: "UI/UX audit workflow targeting WCAG 2.2 AA (current W3C Recommendation since Dec 2024 — WCAG 3.0 is still a Working Draft as of 2026, do NOT plan against it). Competitor research, multi-viewport responsiveness (375 / 768 / 1280 + 1440), touch-target ≥ 24×24 CSS px (WCAG 2.2 SC 2.5.8), focus-not-obscured (2.4.11/2.4.12), redundant entry / accessible auth (3.3.7/3.3.8), design-system consistency. Pairs with accessibility-wcag22 for the per-criterion checklist. Invoke before implementing any UI feature."
+version: 2.1.0
+description: "UI/UX audit workflow targeting WCAG 2.2 AA (current W3C Recommendation since Dec 2024 — WCAG 3.0 is still a Working Draft as of 2026, do NOT plan against it). Competitor research, multi-viewport responsiveness (375 / 768 / 1280 + 1440), touch-target ≥ 24×24 CSS px (WCAG 2.2 SC 2.5.8), focus-not-obscured (2.4.11/2.4.12), redundant entry / accessible auth (3.3.7/3.3.8), design-system consistency. Pairs with frontend-design-craft and accessibility-wcag22. Invoke before implementing any UI feature."
 ---
 
 # UI / UX Audit (WCAG 2.2 AA, 2026)
@@ -112,6 +112,7 @@ test('home is WCAG 2.2 AA clean', async ({ page }) => {
 
 ## See Also
 
+- `frontend-design-craft` — visual direction, typography discipline, Brand vs Product mode, anti-AI-slop rules (web stacks)
 - `accessibility-wcag22` — per-criterion code patterns and axe-core integration
 - `playwright-automation` **2.2** — local walk before deploy, then multi-viewport tests (375 / 768 / 1280)
 - `tailwind-patterns` / `shadcn-ui` — when those are the design system
