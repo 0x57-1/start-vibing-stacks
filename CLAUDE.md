@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-16 · main · v3.13.1
+Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx tsx` cold-start overhead under load: shipped zero-dep `stacks/_shared/hooks/svs-run.mjs` (v1.0.0 — filesystem-only lookup preferring `bun` → direct `tsx` → `npx tsx`, ~10× faster than `npx tsx` with automatic fallback and fail-open behavior); wired `svs-bridge.mjs` (v2.1.0), `src/setup.ts`, and `src/migrate.ts` (`patchSettings()` idempotently upgrades legacy `npx tsx` hook entries and raises Claude timeouts to 25s / 15s / 60s while preserving user custom hooks); added e2e & idempotency tests in `test/setup-migrate.test.ts`.
+
 ### 2026-12-15 · main · v3.13.0
 Added anti-AI-slop design craft across all web, mobile, and macOS stacks: shipped `stacks/frontend/_shared/skills/frontend-design-craft/SKILL.md` (v1.0.0 — synthesizing Google Gemini Frontend Design, Impeccable Brand-vs-Product mode, and Google Stitch `DESIGN.md` discipline; wired into `setup.ts`, `migrate.ts`, `grok-skills.ts`, and `prompt-router.ts` v2.10.0 for all web stacks with frontend while staying off native/API-only projects); upgraded `macos-ui-hig` (v1.1.0 — zero-card desktop craft, two-layer Liquid Glass, `safeAreaBar`, Reduce Transparency), `ios-ui-hig` (v1.1.0 — two-layer iOS 26 Liquid Glass, modifier order, concentric geometry), `android-ui-compose` (v1.1.0 — Material 3 Expressive tonal hierarchy, spring `MotionScheme`, shape morphing), `react-native-theme` (v1.3.0 — mobile anti-AI-slop ergonomics), `project-ui-standard` (v1.3.0), and `ui-ux-audit` (v2.1.0).
 
@@ -36,9 +39,6 @@ Fixed Kimi Code `mysql` MCP startup crash (`connected · 1 tool (stdio)` → `cl
 
 ### 2026-12-05 · main · v3.10.1
 Made all five targets exploration-first instead of stack-locked: SVS tools/stacks are defaults rather than allowlists, research and local reversible prototypes need no approval, and missing tools/sources/caches trigger alternative methods instead of premature blockers. Relaxed spec/research/design ceremonies and limited unresolved remote security scope to the active action only, preserving concrete abuse limits, destructive-action confirmation, and CRITICAL/HIGH vetoes. Updated `autonomous-planning` v1.1.0, contextual security v1.1.0, policy pack v2.9.0, router v2.5.0, UPS v1.36.0, and research/resilience/cache/UI routines.
-
-### 2026-12-05 · main · v3.10.0
-Calibrated multi-model BIAS & contextual security across all 5 targets and 7 model families: separated `SecurityLane` × `AuthorizationEvidence` × non-blocking `lexicalSignals` in `prompt-router.ts` (v2.4.0) & `user-prompt-submit.ts` (v1.35.0), added always-on `security-contextual-calibration.md` (`CRITICAL_MEMORY_FILES`), calibrated security memories/agents/policy/RN/`tool-resilience`/`grok-skills` with zero dangling refs, documented harness compatibility (`docs/security/multimodel-memory-compatibility.md`), shipped bilingual EN/PT eval harness + offline gate (`evals/`, `test/model-behavior-eval.test.ts`, 13 suites), and validated 7 model families (`docs/security/multimodel-bias-eval-v3.10.md`).
 
 ---
 

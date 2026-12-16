@@ -19,6 +19,7 @@ import { exportKimiSkills } from '../src/targets/kimi-skills.ts';
 import { detectFrontend, detectNodeFramework, detectProject } from '../src/detector.ts';
 import { filterServersForExport } from '../src/targets/mcp-export.ts';
 import { setupProject } from '../src/setup.ts';
+import { patchSettings } from '../src/migrate.ts';
 import {
   AGENTS_DESIGN_SYSTEM_REL,
   DESIGN_SYSTEM_SKILL_REL,
@@ -623,6 +624,118 @@ await testAsync('Web stacks receive frontend-design-craft across all targets whi
   } finally {
     rmSync(webDir, { recursive: true, force: true });
     rmSync(apiOnlyDir, { recursive: true, force: true });
+  }
+});
+
+await testAsync('svs-run.mjs executes hooks cleanly and patchSettings upgrades legacy npx tsx hooks + timeouts idempotently', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svs-fast-hooks-'));
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'hook-test' }));
+    mkdirSync(join(dir, '.cursor/skills/ui-ux-pro-max'), { recursive: true });
+    writeFileSync(join(dir, '.cursor/skills/ui-ux-pro-max/SKILL.md'), '---\nname: ui-ux-pro-max\ndescription: stub\nversion: 1.0.0\n---\n');
+    const ok = await setupProject(
+      dir,
+      { stack: 'nodejs', framework: 'hono', database: 'sqlite', frontend: 'none', deploy: 'docker' },
+      { force: true, noClaude: true }
+    );
+    assert.equal(ok, true);
+    assert.equal(existsSync(join(dir, '.claude/hooks/svs-run.mjs')), true);
+
+    const freshSettings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
+    const upsHook = freshSettings.hooks.UserPromptSubmit[0].hooks[0];
+    assert.equal(upsHook.command, 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" user-prompt-submit');
+    assert.equal(upsHook.timeout, 25);
+
+    // Run svs-run.mjs end-to-end against user-prompt-submit.ts
+    const runOut = execFileSync(
+      process.execPath,
+      [join(dir, '.claude/hooks/svs-run.mjs'), 'user-prompt-submit'],
+      {
+        cwd: dir,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+        input: JSON.stringify({ prompt: 'hello world', session_id: 'svs-run-test', cwd: dir }),
+        encoding: 'utf8',
+        timeout: 30000,
+      }
+    );
+    const parsedOut = JSON.parse(runOut.trim());
+    assert.equal(parsedOut.continue, true);
+    assert.ok(typeof parsedOut.systemMessage === 'string' && parsedOut.systemMessage.length > 0);
+
+    // Missing hook fails open with exit 0
+    execFileSync(process.execPath, [join(dir, '.claude/hooks/svs-run.mjs'), 'does-not-exist'], {
+      cwd: dir,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+      stdio: 'pipe',
+      timeout: 15000,
+    });
+
+    // Legacy settings.json with npx tsx + timeout: 10 / 5 + custom hook
+    const legacySettings = {
+      model: 'claude-opus-5-5',
+      ultracode: true,
+      effortLevel: 'xhigh',
+      permissions: { defaultMode: 'bypassPermissions', allow: ['Read'] },
+      hooks: {
+        UserPromptSubmit: [
+          {
+            matcher: '',
+            hooks: [
+              {
+                type: 'command',
+                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/user-prompt-submit.ts"',
+                timeout: 10,
+              },
+              {
+                type: 'command',
+                command: 'node ./scripts/my-custom-hook.mjs',
+                timeout: 8,
+              },
+            ],
+          },
+        ],
+        PreToolUse: [
+          {
+            matcher: 'Edit|Write|MultiEdit|NotebookEdit',
+            hooks: [
+              {
+                type: 'command',
+                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.ts"',
+                timeout: 5,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    writeFileSync(join(dir, '.claude/settings.json'), JSON.stringify(legacySettings, null, 2));
+
+    const first = patchSettings(dir, false);
+    assert.ok(first.added.some((s) => s.includes('UserPromptSubmit:user-prompt-submit')));
+    assert.ok(first.added.some((s) => s.includes('PreToolUse:pre-tool-use')));
+    assert.ok(first.added.some((s) => s.includes('PreToolUse:plan-gate')));
+
+    const upgraded = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
+    const upgradedUps = upgraded.hooks.UserPromptSubmit[0].hooks;
+    assert.equal(
+      upgradedUps[0].command,
+      'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" user-prompt-submit'
+    );
+    assert.equal(upgradedUps[0].timeout, 25);
+    // Custom user hook preserved untouched
+    assert.equal(upgradedUps[1].command, 'node ./scripts/my-custom-hook.mjs');
+    assert.equal(upgradedUps[1].timeout, 8);
+    assert.equal(upgraded.hooks.PreToolUse[0].hooks[0].timeout, 15);
+
+    // Second run is 100% idempotent (zero hook re-adds/upgrades)
+    const second = patchSettings(dir, false);
+    assert.equal(
+      second.added.filter((s) => s.includes(':')).length,
+      0,
+      `Expected idempotent patchSettings, got: ${second.added.join(', ')}`
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

@@ -604,7 +604,7 @@ const REQUIRED_HOOK_BLOCKS: Record<string, HookBlock[]> = {
   SessionStart: [
     {
       hooks: [
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.ts"', timeout: 10 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" session-start', timeout: 25 },
       ],
     },
   ],
@@ -612,7 +612,7 @@ const REQUIRED_HOOK_BLOCKS: Record<string, HookBlock[]> = {
     {
       matcher: '',
       hooks: [
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/user-prompt-submit.ts"', timeout: 10 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" user-prompt-submit', timeout: 25 },
       ],
     },
   ],
@@ -620,8 +620,8 @@ const REQUIRED_HOOK_BLOCKS: Record<string, HookBlock[]> = {
     {
       matcher: 'Edit|Write|MultiEdit|NotebookEdit',
       hooks: [
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.ts"', timeout: 5 },
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/plan-gate.ts"', timeout: 5 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" pre-tool-use', timeout: 15 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" plan-gate', timeout: 15 },
       ],
     },
   ],
@@ -629,42 +629,44 @@ const REQUIRED_HOOK_BLOCKS: Record<string, HookBlock[]> = {
     {
       matcher: 'Edit|Write|MultiEdit|NotebookEdit',
       hooks: [
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/post-tool-use.ts"', timeout: 5 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" post-tool-use', timeout: 15 },
       ],
     },
   ],
   Stop: [
     {
       hooks: [
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-validator.ts"', timeout: 30 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" stop-validator', timeout: 60 },
       ],
     },
   ],
   SessionEnd: [
     {
       hooks: [
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-validator.ts"', timeout: 10 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" stop-validator', timeout: 25 },
       ],
     },
   ],
   PreCompact: [
     {
       hooks: [
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-compact.ts"', timeout: 10 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" pre-compact', timeout: 25 },
       ],
     },
   ],
   PostCompact: [
     {
       hooks: [
-        { type: 'command', command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/post-compact.ts"', timeout: 10 },
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" post-compact', timeout: 25 },
       ],
     },
   ],
 };
 
 function commandSubstring(cmd: string): string {
-  const m = cmd.match(/\.claude\/hooks\/([A-Za-z0-9._-]+\.(?:ts|sh|js|mjs))/);
+  const runMatch = cmd.match(/\.claude\/hooks\/svs-run\.mjs["']?\s+([A-Za-z0-9._-]+)/);
+  if (runMatch?.[1]) return runMatch[1].replace(/\.ts$/, '');
+  const m = cmd.match(/\.claude\/hooks\/([A-Za-z0-9._-]+)\.(?:ts|sh|js|mjs)/);
   return m?.[1] ?? cmd;
 }
 
@@ -707,12 +709,35 @@ export function patchSettings(projectDir: string, dryRun: boolean): SettingsPatc
     for (const requiredBlock of requiredBlocks) {
       for (const requiredHook of requiredBlock.hooks) {
         const requiredScript = commandSubstring(requiredHook.command);
-        const alreadyHas = existingBlocks.some(b =>
-          (b.hooks || []).some(h => commandSubstring(h.command).includes(requiredScript))
-        );
+        let matchedHook: HookEntry | undefined;
+        for (const b of existingBlocks) {
+          const hit = (b.hooks || []).find(
+            h => commandSubstring(h.command) === requiredScript
+          );
+          if (hit) {
+            matchedHook = hit;
+            break;
+          }
+        }
         const label = `${event}:${requiredScript}`;
-        if (alreadyHas) {
-          report.alreadyPresent.push(label);
+        if (matchedHook) {
+          const isLegacyNpx =
+            /\bnpx\s+tsx\b/.test(matchedHook.command) &&
+            /\.claude\/hooks\//.test(matchedHook.command);
+          const needsHigherTimeout =
+            typeof requiredHook.timeout === 'number' &&
+            (typeof matchedHook.timeout !== 'number' ||
+              matchedHook.timeout < requiredHook.timeout);
+          if (isLegacyNpx || needsHigherTimeout) {
+            if (!dryRun) {
+              if (isLegacyNpx) matchedHook.command = requiredHook.command;
+              if (needsHigherTimeout) matchedHook.timeout = requiredHook.timeout;
+              mutated = true;
+            }
+            report.added.push(`${label} (svs-run)`);
+          } else {
+            report.alreadyPresent.push(label);
+          }
           continue;
         }
         if (!dryRun) {

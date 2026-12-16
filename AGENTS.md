@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-16 · main · v3.13.1
+Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx tsx` cold-start overhead under load: shipped zero-dep `stacks/_shared/hooks/svs-run.mjs` (v1.0.0 — prefers `bun` → direct `tsx` → `npx tsx`, ~10× faster); updated `svs-bridge.mjs` (v2.1.0), `src/setup.ts`, and `src/migrate.ts` (`patchSettings()` upgrades legacy `npx tsx` hooks and raises timeouts to 25s / 15s / 60s idempotently).
+
 ### 2026-12-15 · main · v3.13.0
 Added anti-AI-slop design craft across all web, mobile, and macOS stacks: shipped `stacks/frontend/_shared/skills/frontend-design-craft/SKILL.md` (v1.0.0 — Brand vs Product mode, non-split heroes, strict typography/color discipline, `DESIGN.md` alignment, wired across `setup.ts`, `migrate.ts`, `grok-skills.ts`, and `prompt-router.ts` v2.10.0 for web stacks only); upgraded `macos-ui-hig` (v1.1.0), `ios-ui-hig` (v1.1.0), `android-ui-compose` (v1.1.0), `react-native-theme` (v1.3.0), `project-ui-standard` (v1.3.0), and `ui-ux-audit` (v2.1.0).
 
@@ -56,9 +59,6 @@ Fixed Kimi Code `mysql` MCP startup crash (`connected · 1 tool (stdio)` → `cl
 
 ### 2026-12-05 · main · v3.10.1
 Made all five targets exploration-first instead of stack-locked: SVS tools/stacks are defaults rather than allowlists, research and local reversible prototypes need no approval, and missing tools/sources/caches trigger alternative methods instead of premature blockers. Relaxed spec/research/design ceremonies and limited unresolved remote security scope to the active action only, preserving concrete abuse limits, destructive-action confirmation, and CRITICAL/HIGH vetoes. Updated `autonomous-planning` v1.1.0, contextual security v1.1.0, policy pack v2.9.0, router v2.5.0, UPS v1.36.0, and research/resilience/cache/UI routines.
-
-### 2026-12-05 · main · v3.10.0
-Calibrated multi-model BIAS & contextual security across all 5 targets and 7 model families: separated `SecurityLane` × `AuthorizationEvidence` × non-blocking `lexicalSignals` in `prompt-router.ts` (v2.4.0) & `user-prompt-submit.ts` (v1.35.0), added always-on `security-contextual-calibration.md` (`CRITICAL_MEMORY_FILES`), calibrated security memories/agents/policy/RN/`tool-resilience`/`grok-skills` with zero dangling refs, documented harness compatibility (`docs/security/multimodel-memory-compatibility.md`), shipped bilingual EN/PT eval harness + offline gate (`evals/`, `test/model-behavior-eval.test.ts`, 13 suites), and validated 7 model families (`docs/security/multimodel-bias-eval-v3.10.md`).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

@@ -444,8 +444,8 @@ export async function setupProject(
             hooks: [
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.ts"',
-                timeout: 10,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" session-start',
+                timeout: 25,
               },
             ],
           },
@@ -456,8 +456,8 @@ export async function setupProject(
             hooks: [
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/user-prompt-submit.ts"',
-                timeout: 10,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" user-prompt-submit',
+                timeout: 25,
               },
             ],
           },
@@ -468,13 +468,13 @@ export async function setupProject(
             hooks: [
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.ts"',
-                timeout: 5,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" pre-tool-use',
+                timeout: 15,
               },
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/plan-gate.ts"',
-                timeout: 5,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" plan-gate',
+                timeout: 15,
               },
             ],
           },
@@ -485,8 +485,8 @@ export async function setupProject(
             hooks: [
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/post-tool-use.ts"',
-                timeout: 5,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" post-tool-use',
+                timeout: 15,
               },
             ],
           },
@@ -496,8 +496,8 @@ export async function setupProject(
             hooks: [
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-validator.ts"',
-                timeout: 30,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" stop-validator',
+                timeout: 60,
               },
             ],
           },
@@ -507,8 +507,8 @@ export async function setupProject(
             hooks: [
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-validator.ts"',
-                timeout: 10,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" stop-validator',
+                timeout: 25,
               },
             ],
           },
@@ -518,8 +518,8 @@ export async function setupProject(
             hooks: [
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-compact.ts"',
-                timeout: 10,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" pre-compact',
+                timeout: 25,
               },
             ],
           },
@@ -529,8 +529,8 @@ export async function setupProject(
             hooks: [
               {
                 type: 'command',
-                command: 'npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/post-compact.ts"',
-                timeout: 10,
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" post-compact',
+                timeout: 25,
               },
             ],
           },

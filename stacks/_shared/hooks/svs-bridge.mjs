@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 2.0.1
+// @sv-version: 2.1.0
 /**
  * SVS hook bridge — normalize Kimi / Grok / Codex CLI / Cursor stdin → Claude hook shape,
  * and translate stdout/exit-code back into each harness's native protocol.
@@ -15,16 +15,18 @@
  * (same coordination bus as Claude).
  * Fail-open: any bridge/hook crash exits 0 (allow).
  *
+ * v2.1.0 — Use fast TS runner (`svs-run.mjs`: bun → direct tsx → npx tsx) to eliminate
+ *          `npx` cold-start timeouts under load across all targets.
  * v2.0.0 — Add native Codex CLI (`.codex/hooks.json`) and Cursor (`.cursor/hooks.json`)
  *          protocol translation (camelCase events, conversation_id, afterFileEdit,
  *          apply_patch, permission: allow|deny, additional_context, Codex Stop rules).
  * v1.5.0 — PreToolUse: pass hookSpecificOutput.updatedInput (grok-spawn-pin).
  */
 
-import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runTsHookSync } from './svs-run.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -574,10 +576,7 @@ async function main() {
     timeout: spawnTimeout,
     maxBuffer: 4 * 1024 * 1024,
   };
-  const result =
-    process.platform === 'win32'
-      ? spawnSync(`npx tsx "${hookPath}"`, { ...spawnOpts, shell: true })
-      : spawnSync('npx', ['tsx', hookPath], spawnOpts);
+  const result = runTsHookSync(hookPath, [], spawnOpts);
 
   if (result.error || (result.status !== 0 && result.status !== null && !result.stdout)) {
     // Fail-open
