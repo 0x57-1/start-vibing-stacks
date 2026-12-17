@@ -432,6 +432,8 @@ test('plan-gate emits one-shot non-blocking systemMessage in Claude (never ask) 
     const pg1 = JSON.parse(planGate1.stdout);
     assert.equal(pg1.hookSpecificOutput, undefined, 'plan-gate v1.5.0 must never emit permissionDecision: ask');
     assert.ok(pg1.systemMessage?.includes('plan-gate'));
+    assert.ok(pg1.systemMessage?.includes('claude-sonnet-5-5'));
+    assert.ok(pg1.systemMessage?.includes('advisor'));
 
     const planGate2 = runClaudeHook(
       dir,

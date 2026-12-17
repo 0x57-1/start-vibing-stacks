@@ -17,8 +17,9 @@
  *    SessionEnd) is wired, plus `effortLevel: "xhigh"` and
  *    `permissions.defaultMode: "plan"` when missing. `model` is pinned to
  *    `claude-opus-5-5` only when it is missing or still the old alias
- *    `sonnet` / `opus`. `advisorModel` is removed when present so the advisor
- *    stays off. `ultracode: true` is written only
+ *    `sonnet` / `opus`. `advisorModel` is backfilled to `claude-opus-5-5` when
+ *    missing (so Sonnet 5.5 ultracode subagents inherit Opus 5.5 as advisor)
+ *    without clobbering an explicit user value. `ultracode: true` is written only
  *    when the key is absent. A pinned id or an explicit `ultracode: false`
  *    is left alone. Atomic write (.tmp + rename).
  *  - .claude/state/ — runtime layout for multi-instance coordination is
@@ -772,9 +773,11 @@ export function patchSettings(projectDir: string, dryRun: boolean): SettingsPatc
   } else {
     report.alreadyPresent.push('model');
   }
-  if (settings.advisorModel !== undefined) {
-    if (!dryRun) delete settings.advisorModel;
-    report.added.push('advisorModel:removed');
+  if (settings.advisorModel === undefined) {
+    if (!dryRun) settings.advisorModel = 'claude-opus-5-5';
+    report.added.push('advisorModel:claude-opus-5-5');
+  } else {
+    report.alreadyPresent.push('advisorModel');
   }
   // Boolean, persisted by Claude Code 2.1.329. Absent means the old install
   // never set it. An explicit false stays false.

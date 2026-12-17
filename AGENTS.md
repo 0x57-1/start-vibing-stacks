@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-17 · main · v3.14.0
+Upgraded Claude Code `ultracode` workflow to Sonnet-5.5-first execution backed by Opus 5.5 advisor: set `advisorModel: "claude-opus-5-5"` in `setup.ts` and idempotent backfill in `migrate.ts` (inherited automatically by Sonnet 5.5 subagents); rewrote `model-split.md` (v2.0.0 — Sonnet `low` for reads, Sonnet `medium`/`high` + Opus advisor for simple-to-complex coding, Opus `high` without advisor reserved for frontier/security VETO); updated `plan-gate.ts` (v1.6.0), `user-prompt-submit.ts` (v1.37.0), `session-speed.md` (v1.4.0), and `tester.md` (v1.9.0 → `claude-sonnet-5-5`).
+
 ### 2026-12-16 · main · v3.13.1
 Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx tsx` cold-start overhead under load: shipped zero-dep `stacks/_shared/hooks/svs-run.mjs` (v1.0.0 — prefers `bun` → direct `tsx` → `npx tsx`, ~10× faster); updated `svs-bridge.mjs` (v2.1.0), `src/setup.ts`, and `src/migrate.ts` (`patchSettings()` upgrades legacy `npx tsx` hooks and raises timeouts to 25s / 15s / 60s idempotently).
 
@@ -56,9 +59,6 @@ Added dedicated 6th stack `ios` (iOS Native — SwiftUI + UIKit): ships `stacks/
 
 ### 2026-12-10 · main · v3.10.2
 Fixed Kimi Code `mysql` MCP startup crash (`connected · 1 tool (stdio)` → `closed unexpectedly`): bumped `MCP_EXPORT_VERSION` to `2.1.0` so `migrate --apply` strips `mysql` (including stale `.kimi-code/mcp.json` entries) and disabled entries, enforces `npx -y` for Kimi, detects unexpanded `${DB_*}` placeholders in `isMysqlMissingEnv()`, and warns via `svs doctor` (`mcp.kimi`).
-
-### 2026-12-05 · main · v3.10.1
-Made all five targets exploration-first instead of stack-locked: SVS tools/stacks are defaults rather than allowlists, research and local reversible prototypes need no approval, and missing tools/sources/caches trigger alternative methods instead of premature blockers. Relaxed spec/research/design ceremonies and limited unresolved remote security scope to the active action only, preserving concrete abuse limits, destructive-action confirmation, and CRITICAL/HIGH vetoes. Updated `autonomous-planning` v1.1.0, contextual security v1.1.0, policy pack v2.9.0, router v2.5.0, UPS v1.36.0, and research/resilience/cache/UI routines.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

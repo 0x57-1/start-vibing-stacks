@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-17 · main · v3.14.0
+Upgraded Claude Code `ultracode` workflow to Sonnet-5.5-first execution backed by Opus 5.5 server-side advisor: enabled `advisorModel: "claude-opus-5-5"` in `src/setup.ts` and backfilled it idempotently in `src/migrate.ts` (preserving explicit user overrides) so Sonnet 5.5 subagents inherit Opus 5.5 automatically; rewrote always-loaded `model-split.md` (v2.0.0 — 3-tier routing: Sonnet `low` for reads/ops, Sonnet `medium`/`high` + Opus advisor for simple-to-complex coding, Opus `high` without self-advising reserved for frontier architecture/security VETO/high-risk edits); updated `plan-gate.ts` (v1.6.0), `user-prompt-submit.ts` (v1.37.0), `session-speed.md` (v1.4.0), and moved `tester.md` (v1.9.0) to `claude-sonnet-5-5` with Opus advisor escalation.
+
 ### 2026-12-16 · main · v3.13.1
 Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx tsx` cold-start overhead under load: shipped zero-dep `stacks/_shared/hooks/svs-run.mjs` (v1.0.0 — filesystem-only lookup preferring `bun` → direct `tsx` → `npx tsx`, ~10× faster than `npx tsx` with automatic fallback and fail-open behavior); wired `svs-bridge.mjs` (v2.1.0), `src/setup.ts`, and `src/migrate.ts` (`patchSettings()` idempotently upgrades legacy `npx tsx` hook entries and raises Claude timeouts to 25s / 15s / 60s while preserving user custom hooks); added e2e & idempotency tests in `test/setup-migrate.test.ts`.
 
@@ -36,9 +39,6 @@ Added dedicated 6th stack `ios` (iOS Native — SwiftUI + UIKit): ships `stacks/
 
 ### 2026-12-10 · main · v3.10.2
 Fixed Kimi Code `mysql` MCP startup crash (`connected · 1 tool (stdio)` → `closed unexpectedly`): `@benborla29/mcp-server-mysql` calls `process.exit(1)` asynchronously after stdio connect whenever MySQL isn't reachable on boot, and `toKimiMcpJson()` previously exported it without filtering. Bumped `MCP_EXPORT_VERSION` to `2.1.0` so `migrate --apply` strips `mysql` (including stale entries in `.kimi-code/mcp.json`) and disabled entries, ensures `npx -y` for Kimi, detects unexpanded `${DB_*}` placeholders in `isMysqlMissingEnv()`, and warns via `svs doctor` (`mcp.kimi`).
-
-### 2026-12-05 · main · v3.10.1
-Made all five targets exploration-first instead of stack-locked: SVS tools/stacks are defaults rather than allowlists, research and local reversible prototypes need no approval, and missing tools/sources/caches trigger alternative methods instead of premature blockers. Relaxed spec/research/design ceremonies and limited unresolved remote security scope to the active action only, preserving concrete abuse limits, destructive-action confirmation, and CRITICAL/HIGH vetoes. Updated `autonomous-planning` v1.1.0, contextual security v1.1.0, policy pack v2.9.0, router v2.5.0, UPS v1.36.0, and research/resilience/cache/UI routines.
 
 ---
 

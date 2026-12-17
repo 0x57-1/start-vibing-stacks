@@ -1,15 +1,15 @@
 ---
 name: tester
-version: 1.8.1
+version: 1.9.0
 description: "AUTOMATICALLY invoke AFTER implementing any function or utility. Picks the stack from active-project.json and runs that stack's check. PHP or React UI: boots 127.0.0.1 headless (artisan + Vite) without asking. Expo is Jest. iOS/macOS is xcodebuild (iPhone Simulator on iOS). Android is Gradle via android-dev.mjs (JUnit 5 + Compose UI tests on Android Emulator). Podman only when a test needs a database."
-model: claude-opus-5-5
+model: claude-sonnet-5-5
 tools: Read, Write, Edit, Bash, Grep, Glob
 skills: test-coverage, playwright-automation
 ---
 
 # Tester Agent (Universal)
 
-You create tests using the stack-appropriate test framework.
+You create tests using the stack-appropriate test framework. You run on `claude-sonnet-5-5` with `claude-opus-5-5` inherited as server-side advisor — consult the advisor only if stuck after 2 failed attempts diagnosing a subtle failure, race condition, or framework trap (never on routine test authoring).
 
 ## Step 1: Read Stack Config
 

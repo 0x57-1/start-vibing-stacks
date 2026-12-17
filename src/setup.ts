@@ -392,9 +392,14 @@ export async function setupProject(
     // 13. Write settings.json for Claude Code (complete config)
     const settings: Record<string, any> = {
       model: 'claude-opus-5-5',
+      // Inherited by Sonnet 5.5 ultracode subagents (and /model sonnet sessions) so
+      // Sonnet handles simple-to-complex implementation with Opus 5.5 server-side
+      // guidance when stuck. Opus parent/subagents skip self-advising (memory model-split).
+      advisorModel: 'claude-opus-5-5',
       // Standing dynamic workflows. Claude Code 2.1.329 persists this boolean.
       // The /effort toggle does not write it. Subagents follow memory model-split:
-      // Sonnet 5.5 for a lookup, Opus 5.5 only when an agent edits code.
+      // Sonnet 5.5 default (low for reads, medium/high + Opus advisor for coding);
+      // Opus 5.5 reserved for frontier architecture, security VETO, and high-risk edits.
       ultracode: true,
       max_tokens: 8192,
       max_turns: 100,

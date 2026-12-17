@@ -642,6 +642,9 @@ await testAsync('svs-run.mjs executes hooks cleanly and patchSettings upgrades l
     assert.equal(existsSync(join(dir, '.claude/hooks/svs-run.mjs')), true);
 
     const freshSettings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
+    assert.equal(freshSettings.model, 'claude-opus-5-5');
+    assert.equal(freshSettings.advisorModel, 'claude-opus-5-5');
+    assert.equal(freshSettings.ultracode, true);
     const upsHook = freshSettings.hooks.UserPromptSubmit[0].hooks[0];
     assert.equal(upsHook.command, 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" user-prompt-submit');
     assert.equal(upsHook.timeout, 25);
@@ -714,8 +717,10 @@ await testAsync('svs-run.mjs executes hooks cleanly and patchSettings upgrades l
     assert.ok(first.added.some((s) => s.includes('UserPromptSubmit:user-prompt-submit')));
     assert.ok(first.added.some((s) => s.includes('PreToolUse:pre-tool-use')));
     assert.ok(first.added.some((s) => s.includes('PreToolUse:plan-gate')));
+    assert.ok(first.added.includes('advisorModel:claude-opus-5-5'));
 
     const upgraded = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
+    assert.equal(upgraded.advisorModel, 'claude-opus-5-5');
     const upgradedUps = upgraded.hooks.UserPromptSubmit[0].hooks;
     assert.equal(
       upgradedUps[0].command,
@@ -734,6 +739,14 @@ await testAsync('svs-run.mjs executes hooks cleanly and patchSettings upgrades l
       0,
       `Expected idempotent patchSettings, got: ${second.added.join(', ')}`
     );
+
+    // Explicit user advisorModel override is preserved untouched
+    const customSettings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
+    customSettings.advisorModel = 'fable';
+    writeFileSync(join(dir, '.claude/settings.json'), JSON.stringify(customSettings, null, 2));
+    const third = patchSettings(dir, false);
+    assert.ok(!third.added.some((s) => s.startsWith('advisorModel')));
+    assert.equal(JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8')).advisorModel, 'fable');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

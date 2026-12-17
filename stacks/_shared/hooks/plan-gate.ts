@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// @sv-version: 1.5.0
+// @sv-version: 1.6.0
 /**
  * PreToolUse Hook — Plan Gate (Claude Code only)
  *
  * Wired with matcher `Edit|Write|MultiEdit|NotebookEdit`, alongside pre-tool-use.ts.
  * When a SINGLE Claude session is about to touch MORE THAN the threshold (default 4)
  * DISTINCT **in-project** files, it emits a ONE-SHOT non-blocking `systemMessage`
- * reminding the model about the Opus/Sonnet split.
+ * reminding the model about the ultracode Sonnet-first + Opus-advisor split.
  *
+ * v1.6.0: Sonnet 5.5 is now default for straightforward-to-complex coding agents
+ *         (effort medium/high, backed by inherited Opus 5.5 advisor); reserve
+ *         Opus 5.5 (effort high, no advisor) for frontier/security/architecture edits.
  * v1.5.0: NEVER return `permissionDecision: "ask"`. Returning `ask` from PreToolUse
  *         overrides `--dangerously-skip-permissions` in Claude Code 2.1.x AND hangs
  *         background Workflow/Agent subagents indefinitely waiting for UI confirmation.
@@ -129,7 +132,9 @@ async function main(): Promise<void> {
       continue: true,
       systemMessage:
         `[SVS plan-gate] ${distinct.size} distinct files touched (> ${threshold}). ` +
-        `Model split reminder: read-only agent() → claude-sonnet-5-5 (effort low); Opus 5.5 only for code-editing agents.`,
+        `Model split reminder (ultracode): read-only agent() → claude-sonnet-5-5 (effort low); ` +
+        `routine-to-complex coding agent() → claude-sonnet-5-5 (effort medium/high, backed by inherited claude-opus-5-5 advisor); ` +
+        `reserve claude-opus-5-5 (effort high, no advisor) for frontier architecture, security VETO, or high-risk edits.`,
     })
   );
 }

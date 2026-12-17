@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.36.0
+// @sv-version: 1.37.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -660,6 +660,7 @@ async function main(): Promise<void> {
    - Missing tools/sources/agents, stale caches, and tactical errors trigger a method change or local fallback, not abandonment. Replan and continue autonomously while contract and risk stay unchanged.
 
 2. WORK through each item sequentially; include "Update CLAUDE.md" as final task.
+   - Ultracode model split (memory: model-split v2.0): ALWAYS pass model + effort on agent(). Default coding & read workers to \`claude-sonnet-5-5\` (low for reads/ops; medium/high + inherited \`claude-opus-5-5\` advisor for simple-to-complex implementation); reserve \`claude-opus-5-5\` (high, no advisor) for frontier architecture, security VETO, or high-risk edits.
 
 3. DEAD-CODE HYGIENE — after replacements/refactors, delete unused legacy/inert paths
    in the same change (skill: dead-code-hygiene). Evidence via grep + typecheck/tests;

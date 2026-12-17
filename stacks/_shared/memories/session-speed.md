@@ -1,5 +1,5 @@
 ---
-version: 1.3.0
+version: 1.4.0
 ---
 
 # Memory: Session speed
@@ -15,7 +15,7 @@ version: 1.3.0
 
 ## What stays out of this turn
 
-- A large file or a noisy command goes to one Sonnet 5.5 agent (`model-split`). This session keeps the summary.
+- Large files, noisy commands, and routine-to-complex coding slices go to Sonnet 5.5 agents (`model-split`: `low` for reads, `medium`/`high` + inherited Opus 5.5 advisor for implementation). The Opus parent keeps synthesis and frontier edits.
 - Do not re-read a file already in the turn.
 - Do not switch model or effort mid-session. The prompt cache drops.
 - Unrelated next task: the user runs `/clear`. The same task, earlier turns finished: `/compact` with a focus. Do not run either unless asked.
