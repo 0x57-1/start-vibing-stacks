@@ -1,10 +1,12 @@
-// @sv-version: 2.3.0
+// @sv-version: 2.4.0
 /**
  * Multi-Instance Coordination — Shared State Library
  *
  * Used by session-start.ts, user-prompt-submit.ts, pre-tool-use.ts,
  * post-tool-use.ts, stop-validator.ts, plan-gate.ts, workflow-guard.ts, scope.ts, and peers.ts.
  *
+ * v2.4.0: Add `lastPromptWorkflowMode` ('opt_in' | 'eligible_complex' | 'blocked_simple')
+ * on SessionRecord to support hybrid intelligent Workflow gating.
  * v2.3.0: Add `lastPromptAllowsWorkflow` and `workflowCountThisTurn` on SessionRecord
  * so `workflow-guard.ts` enforces opt-in-only Workflow and caps chained workflows per turn.
  * v2.2.0: Add `codex` and `cursor` targets, Codex `apply_patch` file extraction,
@@ -141,8 +143,10 @@ export interface SessionRecord {
   lastCompactedAt?: string;
   /** Total compaction cycles observed in this session. */
   compactCount?: number;
-  /** True only when the latest real user prompt explicitly opted into ultracode / multi-agent Workflow. */
+  /** True when the latest real user prompt explicitly opted into ultracode / multi-agent Workflow. */
   lastPromptAllowsWorkflow?: boolean;
+  /** Hybrid workflow eligibility derived from the latest real user prompt. */
+  lastPromptWorkflowMode?: 'opt_in' | 'eligible_complex' | 'blocked_simple' | 'negated';
   /** Number of Workflow invocations allowed so far on the current user turn (reset on UserPromptSubmit). */
   workflowCountThisTurn?: number;
 }
@@ -527,6 +531,7 @@ export function heartbeat(
         lastCompactedAt: patch.lastCompactedAt,
         compactCount: patch.compactCount,
         lastPromptAllowsWorkflow: patch.lastPromptAllowsWorkflow,
+        lastPromptWorkflowMode: patch.lastPromptWorkflowMode,
         workflowCountThisTurn: patch.workflowCountThisTurn,
       };
   writeSession(stateDir, merged);

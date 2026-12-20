@@ -1,5 +1,5 @@
 ---
-version: 1.5.0
+version: 1.6.0
 ---
 
 # Memory: Session speed
@@ -15,7 +15,7 @@ version: 1.5.0
 
 ## What stays out of this turn
 
-- Answer general knowledge and edit 1–5 files / docs / plans **directly** (0 `Workflow`s, 0 subagents). `ultracode` stays `false` by default — never burn tokens spinning up multi-phase `Workflow` loops when a direct answer or edit finishes in seconds.
+- Answer general knowledge/guides and edit 1–5 files / docs / plans **directly** (0 `Workflow`s, 0 subagents). `ultracode` stays `false` by default — use a lean ≤2-phase Sonnet 5.5 `Workflow` only on genuinely large multi-module coding/post-plan tasks or when the user opts in.
 - When delegation is genuinely warranted (noisy command output, broad search, parallel implementation slices), delegate to Sonnet 5.5 agents (`model-split`: `low` for reads, `medium`/`high` + inherited Opus 5.5 advisor for implementation). The Opus parent keeps synthesis and frontier edits.
 - Do not re-read a file already in the turn.
 - Do not switch model or effort mid-session. The prompt cache drops.

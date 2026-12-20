@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-20 · main · v3.15.1
+Upgraded `workflow-guard.ts` (v1.1.0) to hybrid intelligent mode: keeps `ultracode: false` and blocks `Workflow` on Q&A, guides, short acks, `.md`/plan-only updates, and explicit negations, while automatically allowing 1 lean ≤ 2-phase `Workflow` with explicit `model: 'claude-sonnet-5-5'` (+ inherited Opus 5.5 advisor) on complex multi-module coding, post-plan approvals (`ExitPlanMode`), explicit opt-in, or `/effort ultracode` / `.claude/settings.local.json`; updated `_state.ts` (v2.4.0), `user-prompt-submit.ts` (v1.39.0), `plan-gate.ts` (v1.8.0), `model-split.md` (v2.2.0), and `session-speed.md` (v1.6.0).
+
 ### 2026-12-20 · main · v3.15.0
 Fixed runaway multi-phase Claude Code `ultracode` Workflow loops (1M+ tokens burned on simple Q&A, guides, and doc edits): flipped default `ultracode` from `true` → `false` in `setup.ts` and migrated legacy `ultracode: true` → `false` in `migrate.ts` (per-session `/effort ultracode` and `.claude/settings.local.json` stay supported); shipped `PreToolUse` `stacks/_shared/hooks/workflow-guard.ts` (v1.0.0, matcher `Workflow` — enforces opt-in-only Workflow, explicit `model:` on every `agent()`, ≤ 2 phases, and max 1 Workflow/turn); updated `_state.ts` (v2.3.0), `user-prompt-submit.ts` (v1.38.0), `plan-gate.ts` (v1.7.0), `model-split.md` (v2.1.0), and `session-speed.md` (v1.5.0).
 
@@ -56,9 +59,6 @@ Upgraded iOS Native Simulator/attestation skills and added dedicated 7th stack `
 
 ### 2026-12-12 · main · v3.11.1
 Polished the native `ios` workflow end-to-end: ranked standard iOS Simulator runtimes ahead of device-specific runtimes in `ios-dev.mjs` (v1.1.0), added XcodeGen (`project.yml`) guidance to `ios-app` (v1.1.0) and `detector.ts`, added Swift patterns to `domain-mapping.json` (v1.2.0), and generalized stack script version sync in `migrate.ts` across `ios`, `macos`, `php`, `python`, and `react-native`.
-
-### 2026-12-12 · main · v3.11.0
-Added dedicated 6th stack `ios` (iOS Native — SwiftUI + UIKit): ships `stacks/ios/` (`stack.json`, `ios-native.md`, `ios-app`, `ios-ui-hig`, `ios-security-attest`, `swift-ios`, `ios-dev.mjs` iPhone Simulator runner, `check-apple-entitlements.mjs` v1.2.0, `ci.yml`/`security.yml`) + `templates/CLAUDE-ios.md`, shares cross-Apple skills without duplication, differentiates iOS vs macOS `.xcodeproj` in `detector.ts`, exports `xcrun mcpbridge` + iOS `design-system` across all 5 targets, and updates `prompt-router` (v2.6.0), `security-auditor` (v2.9.0 / Grok v2.2.0), `tester`, `documenter`, `stop-validator` (v1.16.0), `policy-pack` (v2.10.0), and `svs doctor`.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

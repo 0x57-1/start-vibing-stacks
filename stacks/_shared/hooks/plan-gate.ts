@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// @sv-version: 1.7.0
+// @sv-version: 1.8.0
 /**
  * PreToolUse Hook — Plan Gate (Claude Code only)
  *
  * Wired with matcher `Edit|Write|MultiEdit|NotebookEdit`, alongside pre-tool-use.ts.
  * When a SINGLE Claude session is about to touch MORE THAN the threshold (default 4)
  * DISTINCT **in-project** files, it emits a ONE-SHOT non-blocking `systemMessage`
- * reminding the model about direct-first execution + the Sonnet-first + Opus-advisor split.
+ * reminding the model about direct-first execution + hybrid Workflow & Sonnet-first split.
  *
+ * v1.8.0: Align with hybrid workflow-guard v1.1 (direct-first for simple/docs; lean
+ *         ≤2-phase Sonnet 5.5 Workflow allowed automatically on genuinely large code tasks).
  * v1.7.0: Direct-first reminder — keep editing directly unless genuinely parallel;
  *         never start an unrequested Workflow (ultracode is false by default).
  * v1.6.0: Sonnet 5.5 is now default for straightforward-to-complex coding agents
@@ -134,10 +136,10 @@ async function main(): Promise<void> {
       continue: true,
       systemMessage:
         `[SVS plan-gate] ${distinct.size} distinct files touched (> ${threshold}). ` +
-        `Direct-first + model split reminder: keep editing directly unless genuinely parallel; do NOT launch an unrequested Workflow. ` +
-        `For any delegated worker: read-only → claude-sonnet-5-5 (effort low); ` +
-        `routine-to-complex coding → claude-sonnet-5-5 (effort medium/high, backed by inherited claude-opus-5-5 advisor); ` +
-        `reserve claude-opus-5-5 (effort high, no advisor) for frontier architecture, security VETO, or high-risk edits.`,
+        `Hybrid model split reminder: keep editing directly unless parallel delegation genuinely speeds this up; ` +
+        `if using Agent or a lean ≤2-phase Workflow on this multi-file coding task, pass model explicitly: ` +
+        `read-only → claude-sonnet-5-5 (effort low); routine-to-complex coding → claude-sonnet-5-5 (effort medium/high, ` +
+        `backed by inherited claude-opus-5-5 advisor); reserve claude-opus-5-5 (effort high, no advisor) for frontier architecture, security VETO, or high-risk edits.`,
     })
   );
 }

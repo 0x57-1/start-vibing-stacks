@@ -767,57 +767,75 @@ await testAsync('svs-run.mjs executes hooks cleanly and patchSettings upgrades l
   }
 });
 
-await testAsync('workflow-guard enforces opt-in-only Workflow, explicit model:, phase cap, and 1/turn cap', async () => {
+await testAsync('workflow-guard hybrid mode blocks Q&A/docs/simple, allows complex/post-plan/ultracode with strict caps', async () => {
   const {
+    classifyWorkflowEligibility,
     promptExplicitlyRequestsWorkflow,
     inspectWorkflowScript,
   } = await import('../stacks/_shared/hooks/workflow-guard.js');
 
-  // Prompt opt-in classifier (EN + PT + negations + GitHub workflow non-match)
+  // Prompt classifier (EN + PT + negations + complex coding + plan approval + GitHub workflow non-match)
   assert.equal(
-    promptExplicitlyRequestsWorkflow('Faça um passo a passo de como migrar a conta para business na Apple, já tenho o DUNS'),
-    false
+    classifyWorkflowEligibility('Faça um passo a passo de como migrar a conta para business na Apple, já tenho o DUNS'),
+    'blocked_simple'
   );
-  assert.equal(promptExplicitlyRequestsWorkflow('Ok, já criei dentro do servidor.'), false);
-  assert.equal(promptExplicitlyRequestsWorkflow('Fix the GitHub Actions workflow in .github/workflows/ci.yml'), false);
-  assert.equal(promptExplicitlyRequestsWorkflow('Precisa de um ultracode para isso? Serio que n sabe como funciona'), false);
-  assert.equal(promptExplicitlyRequestsWorkflow('Faça sem ultracode e sem workflow'), false);
-  assert.equal(promptExplicitlyRequestsWorkflow('rode um ultracode para auditar todos os 40 módulos'), true);
+  assert.equal(classifyWorkflowEligibility('Ok, já criei dentro do servidor.'), 'blocked_simple');
+  assert.equal(classifyWorkflowEligibility('Atualize o plano em docs/plans/push.md'), 'blocked_simple');
+  assert.equal(classifyWorkflowEligibility('Fix the GitHub Actions workflow in .github/workflows/ci.yml'), 'blocked_simple');
+  assert.equal(classifyWorkflowEligibility('Precisa de um ultracode para isso? Serio que n sabe como funciona'), 'negated');
+  assert.equal(classifyWorkflowEligibility('Faça sem ultracode e sem workflow'), 'negated');
+  assert.equal(
+    classifyWorkflowEligibility('Implemente o sistema de push nativo no backend, app iOS e testes completos'),
+    'eligible_complex'
+  );
+  assert.equal(classifyWorkflowEligibility('Aprovado, pode implementar o plano'), 'eligible_complex');
+  assert.equal(classifyWorkflowEligibility('rode um ultracode para auditar todos os 40 módulos'), 'opt_in');
   assert.equal(promptExplicitlyRequestsWorkflow('/effort ultracode'), true);
   assert.equal(promptExplicitlyRequestsWorkflow('Please run a multi-agent workflow across services'), true);
 
-  // Script inspector: multiline templates, comments, missing model, phase count
-  const runawayScript = `
+  // Script inspector: multiline templates, comments, missing model, phase count, doc/guide-only detection
+  const runawayDocScript = `
     ui.phase('Write');
     // agent('commented out')
-    const res = await agent(\`Edit docs/plan.md (phase 1, phase 2, phase 3)\`, {
+    const res = await agent(\`Edit ONLY docs/plans/native-app-push.md (phase 1, phase 2, phase 3)\`, {
       name: 'write',
       tools: ['Read', 'Edit'],
     });
     ui.phase('Adversarial Verify');
-    await agent('Verify everything', { model: 'claude-sonnet-5-5', effort: 'low' });
+    await agent('Verify docs/plans/native-app-push.md', { model: 'claude-sonnet-5-5', effort: 'low' });
     ui.phase('Fix');
-    await agent('Fix it');
+    await agent('Fix docs/plans/native-app-push.md');
   `;
-  const inspectedBad = inspectWorkflowScript(runawayScript);
+  const inspectedBad = inspectWorkflowScript(runawayDocScript);
   assert.equal(inspectedBad.agentCount, 3);
   assert.equal(inspectedBad.agentCallsMissingModel, 2);
   assert.equal(inspectedBad.phaseCount, 3);
+  assert.equal(inspectedBad.isDocOrGuideOnly, true);
 
-  const cleanScript = `
+  const cleanCodeScript = `
     ui.phase('Research');
-    await agent(\`Check files — note: do not call phase() in prose\`, {
+    await agent(\`Inspect src/api/push.ts and src/ios/PushManager.swift — do not call phase() in prose\`, {
       model: 'claude-sonnet-5-5',
       effort: 'low',
     });
     ui.phase('Implement');
     const model = 'claude-sonnet-5-5';
-    await agent('Apply patch', { model, effort: 'medium' });
+    await agent('Update src/api/push.ts and test/push.test.ts', { model, effort: 'medium' });
   `;
-  const inspectedGood = inspectWorkflowScript(cleanScript);
+  const inspectedGood = inspectWorkflowScript(cleanCodeScript);
   assert.equal(inspectedGood.agentCount, 2);
   assert.equal(inspectedGood.agentCallsMissingModel, 0);
   assert.equal(inspectedGood.phaseCount, 2);
+  assert.equal(inspectedGood.isDocOrGuideOnly, false);
+
+  const guideOnlyCleanScript = `
+    ui.phase('Write');
+    await agent('Write apple-org-migration-guide passo a passo in docs/apple.md', {
+      model: 'claude-sonnet-5-5',
+      effort: 'medium',
+    });
+  `;
+  assert.equal(inspectWorkflowScript(guideOnlyCleanScript).isDocOrGuideOnly, true);
 
   // End-to-end hook flow via svs-run.mjs
   const dir = mkdtempSync(join(tmpdir(), 'svs-wf-guard-'));
@@ -842,34 +860,44 @@ await testAsync('workflow-guard enforces opt-in-only Workflow, explicit model:, 
         }).trim()
       );
 
-    // 1. Normal question -> Workflow is DENIED (opt-in only)
+    // 1. Q&A / guide prompt -> Workflow DENIED
     runHook('user-prompt-submit', {
       session_id: 'wf-sess-1',
       cwd: dir,
       prompt: 'Faça um passo a passo de como migrar a conta para business na Apple, já tenho o DUNS',
     });
-    const unrequested = runHook('workflow-guard', {
+    const qaDenied = runHook('workflow-guard', {
       session_id: 'wf-sess-1',
       cwd: dir,
       tool_name: 'Workflow',
-      tool_input: { script: cleanScript },
+      tool_input: { script: cleanCodeScript },
     });
-    assert.equal(unrequested.continue, true);
-    assert.equal(unrequested.hookSpecificOutput?.permissionDecision, 'deny');
-    assert.ok(unrequested.hookSpecificOutput?.permissionDecisionReason.includes('unrequested Workflow'));
+    assert.equal(qaDenied.continue, true);
+    assert.equal(qaDenied.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(qaDenied.hookSpecificOutput?.permissionDecisionReason.includes('simple/Q&A/routine'));
 
-    // 2. Explicit ultracode request -> still enforces model: + phase cap + 1/turn cap
+    // 2. Large multi-module coding task -> clean ≤2-phase Sonnet 5.5 Workflow ALLOWED automatically!
     runHook('user-prompt-submit', {
       session_id: 'wf-sess-1',
       cwd: dir,
-      prompt: 'Rode um ultracode para auditar os serviços em paralelo',
+      prompt: 'Implemente o sistema de push nativo no backend, frontend e testes integrados',
     });
+    // Still blocks doc/guide-only script on complex prompt
+    const docDenied = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: { script: guideOnlyCleanScript },
+    });
+    assert.equal(docDenied.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(docDenied.hookSpecificOutput?.permissionDecisionReason.includes('doc/markdown/guide-only'));
 
+    // Still blocks missing model: and >2 phases
     const missingModel = runHook('workflow-guard', {
       session_id: 'wf-sess-1',
       cwd: dir,
       tool_name: 'Workflow',
-      tool_input: { script: `ui.phase('Run'); await agent('do work', { name: 'w' });` },
+      tool_input: { script: `ui.phase('Run'); await agent('edit src/app.ts', { name: 'w' });` },
     });
     assert.equal(missingModel.hookSpecificOutput?.permissionDecision, 'deny');
     assert.ok(missingModel.hookSpecificOutput?.permissionDecisionReason.includes('omit `model:`'));
@@ -880,33 +908,77 @@ await testAsync('workflow-guard enforces opt-in-only Workflow, explicit model:, 
       tool_name: 'Workflow',
       tool_input: {
         script: `
-          ui.phase('P1'); await agent('a', { model: 'claude-sonnet-5-5' });
-          ui.phase('P2'); await agent('b', { model: 'claude-sonnet-5-5' });
-          ui.phase('P3'); await agent('c', { model: 'claude-sonnet-5-5' });
+          ui.phase('P1'); await agent('edit src/a.ts', { model: 'claude-sonnet-5-5' });
+          ui.phase('P2'); await agent('edit src/b.ts', { model: 'claude-sonnet-5-5' });
+          ui.phase('P3'); await agent('edit src/c.ts', { model: 'claude-sonnet-5-5' });
         `,
       },
     });
     assert.equal(tooManyPhases.hookSpecificOutput?.permissionDecision, 'deny');
     assert.ok(tooManyPhases.hookSpecificOutput?.permissionDecisionReason.includes('3 phases'));
 
-    const allowed = runHook('workflow-guard', {
+    // Clean 2-phase Sonnet 5.5 code Workflow -> ALLOWED automatically
+    const allowedComplex = runHook('workflow-guard', {
       session_id: 'wf-sess-1',
       cwd: dir,
       tool_name: 'Workflow',
-      tool_input: { script: cleanScript },
+      tool_input: { script: cleanCodeScript },
     });
-    assert.equal(allowed.continue, true);
-    assert.equal(allowed.hookSpecificOutput, undefined);
+    assert.equal(allowedComplex.continue, true);
+    assert.equal(allowedComplex.hookSpecificOutput, undefined);
 
     // Chained 2nd Workflow in the same turn -> DENIED
     const chained = runHook('workflow-guard', {
       session_id: 'wf-sess-1',
       cwd: dir,
       tool_name: 'Workflow',
-      tool_input: { script: cleanScript },
+      tool_input: { script: cleanCodeScript },
     });
     assert.equal(chained.hookSpecificOutput?.permissionDecision, 'deny');
     assert.ok(chained.hookSpecificOutput?.permissionDecisionReason.includes('chained Workflow'));
+
+    // 3. Plan approval turn -> ALLOWED automatically
+    runHook('user-prompt-submit', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      prompt: 'Aprovado, pode implementar o plano',
+    });
+    const allowedPlan = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: { script: cleanCodeScript },
+    });
+    assert.equal(allowedPlan.hookSpecificOutput, undefined);
+
+    // 4. Local settings.local.json `ultracode: true` allows coding Workflow on short prompt,
+    //    but explicit user negation ("sem ultracode") STILL blocks!
+    writeFileSync(join(dir, '.claude/settings.local.json'), JSON.stringify({ ultracode: true }));
+    runHook('user-prompt-submit', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      prompt: 'Corrija o handler em src/api/push.ts',
+    });
+    const allowedLocalOverride = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: { script: cleanCodeScript },
+    });
+    assert.equal(allowedLocalOverride.hookSpecificOutput, undefined);
+
+    runHook('user-prompt-submit', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      prompt: 'Corrija src/api/push.ts sem ultracode',
+    });
+    const negatedOverride = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: { script: cleanCodeScript },
+    });
+    assert.equal(negatedOverride.hookSpecificOutput?.permissionDecision, 'deny');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

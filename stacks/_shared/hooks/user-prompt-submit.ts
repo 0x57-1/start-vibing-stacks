@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.38.0
+// @sv-version: 1.39.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -101,7 +101,10 @@ import {
   type RouteDecision,
 } from './prompt-router.js';
 import { buildPostCompactRestore } from './_brain.js';
-import { promptExplicitlyRequestsWorkflow } from './workflow-guard.js';
+import {
+  classifyWorkflowEligibility,
+  promptExplicitlyRequestsWorkflow,
+} from './workflow-guard.js';
 
 const CLAUDE_MD_SOFT = 36000;
 
@@ -184,6 +187,7 @@ function buildPeersBlock(
     transcriptPath: existing?.transcriptPath || native.transcriptPath,
     lastPromptKind: promptKind,
     lastPromptAllowsWorkflow: promptExplicitlyRequestsWorkflow(prompt),
+    lastPromptWorkflowMode: classifyWorkflowEligibility(prompt),
     workflowCountThisTurn: 0,
     ...(needsCompactRestore ? { needsPostCompactReinject: false } : {}),
   });
@@ -662,8 +666,8 @@ async function main(): Promise<void> {
    - Ask ONE upfront confirmation only before high-impact/destructive execution or a genuine decision-changing ambiguity; then execute end-to-end.
    - Missing tools/sources/agents, stale caches, and tactical errors trigger a method change or local fallback, not abandonment. Replan and continue autonomously while contract and risk stay unchanged.
 
-2. WORK DIRECTLY BY DEFAULT — answer questions you know directly (0 subagents, 0 Workflow) and edit 1–5 files / docs / plans inline with Read/Edit/Bash. Include "Update CLAUDE.md" as final task on source edits.
-   - Workflow / ultracode is OPT-IN ONLY (\`ultracode: false\`, enforced by workflow-guard): do NOT launch \`Workflow\` unless the user explicitly requested it. When requested: max 1 Workflow/turn, ≤ 2 phases, and ALWAYS pass explicit \`model\` + \`effort\` on every \`agent()\` (memory: model-split v2.1 — default \`claude-sonnet-5-5\`: \`low\` for reads/ops; \`medium\`/\`high\` + inherited \`claude-opus-5-5\` advisor for simple-to-complex implementation; reserve \`claude-opus-5-5\` \`high\` without advisor for frontier architecture, security VETO, or high-risk edits).
+2. WORK DIRECTLY BY DEFAULT — answer questions/guides directly (0 subagents, 0 Workflow) and edit 1–5 files / docs / plans inline with Read/Edit/Bash. Include "Update CLAUDE.md" as final task on source edits.
+   - Hybrid Workflow (\`ultracode: false\`, enforced by workflow-guard v1.1): NEVER launch \`Workflow\` for Q&A, guides, short replies, or \`.md\`/plan-only updates. For genuinely large multi-module coding, post-plan execution, explicit user opt-in, or \`/effort ultracode\`, you MAY use 1 lean \`Workflow\`/turn with ≤ 2 phases and explicit \`model\` + \`effort\` on every \`agent()\` (memory: model-split v2.2 — default \`claude-sonnet-5-5\`: \`low\` for reads/ops; \`medium\`/\`high\` + inherited \`claude-opus-5-5\` advisor for simple-to-complex implementation; reserve \`claude-opus-5-5\` \`high\` without advisor for frontier architecture, security VETO, or high-risk edits).
 
 3. DEAD-CODE HYGIENE — after replacements/refactors, delete unused legacy/inert paths
    in the same change (skill: dead-code-hygiene). Evidence via grep + typecheck/tests;
