@@ -1,5 +1,5 @@
 ---
-version: 1.4.0
+version: 1.5.0
 ---
 
 # Memory: Session speed
@@ -15,7 +15,8 @@ version: 1.4.0
 
 ## What stays out of this turn
 
-- Large files, noisy commands, and routine-to-complex coding slices go to Sonnet 5.5 agents (`model-split`: `low` for reads, `medium`/`high` + inherited Opus 5.5 advisor for implementation). The Opus parent keeps synthesis and frontier edits.
+- Answer general knowledge and edit 1–5 files / docs / plans **directly** (0 `Workflow`s, 0 subagents). `ultracode` stays `false` by default — never burn tokens spinning up multi-phase `Workflow` loops when a direct answer or edit finishes in seconds.
+- When delegation is genuinely warranted (noisy command output, broad search, parallel implementation slices), delegate to Sonnet 5.5 agents (`model-split`: `low` for reads, `medium`/`high` + inherited Opus 5.5 advisor for implementation). The Opus parent keeps synthesis and frontier edits.
 - Do not re-read a file already in the turn.
 - Do not switch model or effort mid-session. The prompt cache drops.
 - Unrelated next task: the user runs `/clear`. The same task, earlier turns finished: `/compact` with a focus. Do not run either unless asked.

@@ -1,10 +1,12 @@
-// @sv-version: 2.2.0
+// @sv-version: 2.3.0
 /**
  * Multi-Instance Coordination — Shared State Library
  *
  * Used by session-start.ts, user-prompt-submit.ts, pre-tool-use.ts,
- * post-tool-use.ts, stop-validator.ts, plan-gate.ts, scope.ts, and peers.ts.
+ * post-tool-use.ts, stop-validator.ts, plan-gate.ts, workflow-guard.ts, scope.ts, and peers.ts.
  *
+ * v2.3.0: Add `lastPromptAllowsWorkflow` and `workflowCountThisTurn` on SessionRecord
+ * so `workflow-guard.ts` enforces opt-in-only Workflow and caps chained workflows per turn.
  * v2.2.0: Add `codex` and `cursor` targets, Codex `apply_patch` file extraction,
  * safeSessionFileId on inbox paths, and cross-model handoff surfacing.
  * v2.0.0: Explicit per-file leases (`.claude/state/locks/`), cross-model
@@ -139,6 +141,10 @@ export interface SessionRecord {
   lastCompactedAt?: string;
   /** Total compaction cycles observed in this session. */
   compactCount?: number;
+  /** True only when the latest real user prompt explicitly opted into ultracode / multi-agent Workflow. */
+  lastPromptAllowsWorkflow?: boolean;
+  /** Number of Workflow invocations allowed so far on the current user turn (reset on UserPromptSubmit). */
+  workflowCountThisTurn?: number;
 }
 
 export interface FileLease {
@@ -516,9 +522,12 @@ export function heartbeat(
         lastSeenAt: now,
         lastActivity: activity,
         filesTouched: patch.filesTouched || [],
+        lastPromptKind: patch.lastPromptKind,
         needsPostCompactReinject: patch.needsPostCompactReinject,
         lastCompactedAt: patch.lastCompactedAt,
         compactCount: patch.compactCount,
+        lastPromptAllowsWorkflow: patch.lastPromptAllowsWorkflow,
+        workflowCountThisTurn: patch.workflowCountThisTurn,
       };
   writeSession(stateDir, merged);
   return merged;

@@ -392,15 +392,15 @@ export async function setupProject(
     // 13. Write settings.json for Claude Code (complete config)
     const settings: Record<string, any> = {
       model: 'claude-opus-5-5',
-      // Inherited by Sonnet 5.5 ultracode subagents (and /model sonnet sessions) so
+      // Inherited by Sonnet 5.5 subagents (and /model sonnet sessions) so
       // Sonnet handles simple-to-complex implementation with Opus 5.5 server-side
       // guidance when stuck. Opus parent/subagents skip self-advising (memory model-split).
       advisorModel: 'claude-opus-5-5',
-      // Standing dynamic workflows. Claude Code 2.1.329 persists this boolean.
-      // The /effort toggle does not write it. Subagents follow memory model-split:
-      // Sonnet 5.5 default (low for reads, medium/high + Opus advisor for coding);
-      // Opus 5.5 reserved for frontier architecture, security VETO, and high-risk edits.
-      ultracode: true,
+      // Keep standing ultracode OFF by default. When true, Claude Code 2.1.x injects
+      // "token cost is not a constraint — author and run multi-phase adversarial Workflows
+      // by default", causing 1M+ token loops on simple Q&A and doc edits. Users can still
+      // opt in per session (/effort ultracode) or per repo via .claude/settings.local.json.
+      ultracode: false,
       max_tokens: 8192,
       max_turns: 100,
 
@@ -479,6 +479,16 @@ export async function setupProject(
               {
                 type: 'command',
                 command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" plan-gate',
+                timeout: 15,
+              },
+            ],
+          },
+          {
+            matcher: 'Workflow',
+            hooks: [
+              {
+                type: 'command',
+                command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" workflow-guard',
                 timeout: 15,
               },
             ],

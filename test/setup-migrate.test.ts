@@ -644,7 +644,13 @@ await testAsync('svs-run.mjs executes hooks cleanly and patchSettings upgrades l
     const freshSettings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
     assert.equal(freshSettings.model, 'claude-opus-5-5');
     assert.equal(freshSettings.advisorModel, 'claude-opus-5-5');
-    assert.equal(freshSettings.ultracode, true);
+    assert.equal(freshSettings.ultracode, false);
+    const workflowPreBlock = freshSettings.hooks.PreToolUse.find((b: any) => b.matcher === 'Workflow');
+    assert.ok(workflowPreBlock, 'setup must wire PreToolUse Workflow matcher');
+    assert.equal(
+      workflowPreBlock.hooks[0].command,
+      'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" workflow-guard'
+    );
     const upsHook = freshSettings.hooks.UserPromptSubmit[0].hooks[0];
     assert.equal(upsHook.command, 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" user-prompt-submit');
     assert.equal(upsHook.timeout, 25);
@@ -717,10 +723,19 @@ await testAsync('svs-run.mjs executes hooks cleanly and patchSettings upgrades l
     assert.ok(first.added.some((s) => s.includes('UserPromptSubmit:user-prompt-submit')));
     assert.ok(first.added.some((s) => s.includes('PreToolUse:pre-tool-use')));
     assert.ok(first.added.some((s) => s.includes('PreToolUse:plan-gate')));
+    assert.ok(first.added.some((s) => s.includes('PreToolUse:workflow-guard')));
     assert.ok(first.added.includes('advisorModel:claude-opus-5-5'));
+    assert.ok(first.added.some((s) => s.startsWith('ultracode:false')));
 
     const upgraded = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
     assert.equal(upgraded.advisorModel, 'claude-opus-5-5');
+    assert.equal(upgraded.ultracode, false);
+    const upgradedWorkflowBlock = upgraded.hooks.PreToolUse.find((b: any) => b.matcher === 'Workflow');
+    assert.ok(upgradedWorkflowBlock, 'patchSettings must add PreToolUse Workflow matcher');
+    assert.equal(
+      upgradedWorkflowBlock.hooks[0].command,
+      'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" workflow-guard'
+    );
     const upgradedUps = upgraded.hooks.UserPromptSubmit[0].hooks;
     assert.equal(
       upgradedUps[0].command,
@@ -747,6 +762,151 @@ await testAsync('svs-run.mjs executes hooks cleanly and patchSettings upgrades l
     const third = patchSettings(dir, false);
     assert.ok(!third.added.some((s) => s.startsWith('advisorModel')));
     assert.equal(JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8')).advisorModel, 'fable');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await testAsync('workflow-guard enforces opt-in-only Workflow, explicit model:, phase cap, and 1/turn cap', async () => {
+  const {
+    promptExplicitlyRequestsWorkflow,
+    inspectWorkflowScript,
+  } = await import('../stacks/_shared/hooks/workflow-guard.js');
+
+  // Prompt opt-in classifier (EN + PT + negations + GitHub workflow non-match)
+  assert.equal(
+    promptExplicitlyRequestsWorkflow('Faça um passo a passo de como migrar a conta para business na Apple, já tenho o DUNS'),
+    false
+  );
+  assert.equal(promptExplicitlyRequestsWorkflow('Ok, já criei dentro do servidor.'), false);
+  assert.equal(promptExplicitlyRequestsWorkflow('Fix the GitHub Actions workflow in .github/workflows/ci.yml'), false);
+  assert.equal(promptExplicitlyRequestsWorkflow('Precisa de um ultracode para isso? Serio que n sabe como funciona'), false);
+  assert.equal(promptExplicitlyRequestsWorkflow('Faça sem ultracode e sem workflow'), false);
+  assert.equal(promptExplicitlyRequestsWorkflow('rode um ultracode para auditar todos os 40 módulos'), true);
+  assert.equal(promptExplicitlyRequestsWorkflow('/effort ultracode'), true);
+  assert.equal(promptExplicitlyRequestsWorkflow('Please run a multi-agent workflow across services'), true);
+
+  // Script inspector: multiline templates, comments, missing model, phase count
+  const runawayScript = `
+    ui.phase('Write');
+    // agent('commented out')
+    const res = await agent(\`Edit docs/plan.md (phase 1, phase 2, phase 3)\`, {
+      name: 'write',
+      tools: ['Read', 'Edit'],
+    });
+    ui.phase('Adversarial Verify');
+    await agent('Verify everything', { model: 'claude-sonnet-5-5', effort: 'low' });
+    ui.phase('Fix');
+    await agent('Fix it');
+  `;
+  const inspectedBad = inspectWorkflowScript(runawayScript);
+  assert.equal(inspectedBad.agentCount, 3);
+  assert.equal(inspectedBad.agentCallsMissingModel, 2);
+  assert.equal(inspectedBad.phaseCount, 3);
+
+  const cleanScript = `
+    ui.phase('Research');
+    await agent(\`Check files — note: do not call phase() in prose\`, {
+      model: 'claude-sonnet-5-5',
+      effort: 'low',
+    });
+    ui.phase('Implement');
+    const model = 'claude-sonnet-5-5';
+    await agent('Apply patch', { model, effort: 'medium' });
+  `;
+  const inspectedGood = inspectWorkflowScript(cleanScript);
+  assert.equal(inspectedGood.agentCount, 2);
+  assert.equal(inspectedGood.agentCallsMissingModel, 0);
+  assert.equal(inspectedGood.phaseCount, 2);
+
+  // End-to-end hook flow via svs-run.mjs
+  const dir = mkdtempSync(join(tmpdir(), 'svs-wf-guard-'));
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'wf-guard-test' }));
+    mkdirSync(join(dir, '.cursor/skills/ui-ux-pro-max'), { recursive: true });
+    writeFileSync(join(dir, '.cursor/skills/ui-ux-pro-max/SKILL.md'), '---\nname: ui-ux-pro-max\ndescription: stub\nversion: 1.0.0\n---\n');
+    await setupProject(
+      dir,
+      { stack: 'nodejs', framework: 'hono', database: 'sqlite', frontend: 'none', deploy: 'docker' },
+      { force: true, noClaude: true }
+    );
+
+    const runHook = (hook: string, payload: Record<string, unknown>) =>
+      JSON.parse(
+        execFileSync(process.execPath, [join(dir, '.claude/hooks/svs-run.mjs'), hook], {
+          cwd: dir,
+          env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+          input: JSON.stringify(payload),
+          encoding: 'utf8',
+          timeout: 30000,
+        }).trim()
+      );
+
+    // 1. Normal question -> Workflow is DENIED (opt-in only)
+    runHook('user-prompt-submit', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      prompt: 'Faça um passo a passo de como migrar a conta para business na Apple, já tenho o DUNS',
+    });
+    const unrequested = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: { script: cleanScript },
+    });
+    assert.equal(unrequested.continue, true);
+    assert.equal(unrequested.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(unrequested.hookSpecificOutput?.permissionDecisionReason.includes('unrequested Workflow'));
+
+    // 2. Explicit ultracode request -> still enforces model: + phase cap + 1/turn cap
+    runHook('user-prompt-submit', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      prompt: 'Rode um ultracode para auditar os serviços em paralelo',
+    });
+
+    const missingModel = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: { script: `ui.phase('Run'); await agent('do work', { name: 'w' });` },
+    });
+    assert.equal(missingModel.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(missingModel.hookSpecificOutput?.permissionDecisionReason.includes('omit `model:`'));
+
+    const tooManyPhases = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: {
+        script: `
+          ui.phase('P1'); await agent('a', { model: 'claude-sonnet-5-5' });
+          ui.phase('P2'); await agent('b', { model: 'claude-sonnet-5-5' });
+          ui.phase('P3'); await agent('c', { model: 'claude-sonnet-5-5' });
+        `,
+      },
+    });
+    assert.equal(tooManyPhases.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(tooManyPhases.hookSpecificOutput?.permissionDecisionReason.includes('3 phases'));
+
+    const allowed = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: { script: cleanScript },
+    });
+    assert.equal(allowed.continue, true);
+    assert.equal(allowed.hookSpecificOutput, undefined);
+
+    // Chained 2nd Workflow in the same turn -> DENIED
+    const chained = runHook('workflow-guard', {
+      session_id: 'wf-sess-1',
+      cwd: dir,
+      tool_name: 'Workflow',
+      tool_input: { script: cleanScript },
+    });
+    assert.equal(chained.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(chained.hookSpecificOutput?.permissionDecisionReason.includes('chained Workflow'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

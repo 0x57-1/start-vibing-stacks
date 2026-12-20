@@ -18,10 +18,12 @@
  *    `permissions.defaultMode: "plan"` when missing. `model` is pinned to
  *    `claude-opus-5-5` only when it is missing or still the old alias
  *    `sonnet` / `opus`. `advisorModel` is backfilled to `claude-opus-5-5` when
- *    missing (so Sonnet 5.5 ultracode subagents inherit Opus 5.5 as advisor)
- *    without clobbering an explicit user value. `ultracode: true` is written only
- *    when the key is absent. A pinned id or an explicit `ultracode: false`
- *    is left alone. Atomic write (.tmp + rename).
+ *    missing (so Sonnet 5.5 subagents inherit Opus 5.5 as advisor) without
+ *    clobbering an explicit user value. `ultracode` is set to `false` (and
+ *    legacy SVS `ultracode: true` is migrated to `false`) so Claude works
+ *    directly instead of auto-launching runaway Workflows; users who want
+ *    standing ultracode on one repo can set it in `.claude/settings.local.json`
+ *    or toggle `/effort ultracode` per session. Atomic write (.tmp + rename).
  *  - .claude/state/ — runtime layout for multi-instance coordination is
  *    auto-created and the `_state.README.md` is staged as `.claude/state/README.md`.
  *  - .gitignore — `.claude/state/` is appended if not already covered.
@@ -625,6 +627,12 @@ const REQUIRED_HOOK_BLOCKS: Record<string, HookBlock[]> = {
         { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" plan-gate', timeout: 15 },
       ],
     },
+    {
+      matcher: 'Workflow',
+      hooks: [
+        { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/svs-run.mjs" workflow-guard', timeout: 15 },
+      ],
+    },
   ],
   PostToolUse: [
     {
@@ -779,11 +787,18 @@ export function patchSettings(projectDir: string, dryRun: boolean): SettingsPatc
   } else {
     report.alreadyPresent.push('advisorModel');
   }
-  // Boolean, persisted by Claude Code 2.1.329. Absent means the old install
-  // never set it. An explicit false stays false.
+  // Keep standing ultracode OFF by default. Legacy SVS wrote `ultracode: true`,
+  // which tells Claude Code 2.1.x "token cost is not a constraint — run multi-phase
+  // adversarial Workflows by default". Migrate `true` → `false` so existing projects
+  // stop burning millions of tokens on simple Q&A and doc edits. Users who explicitly
+  // want standing ultracode on one repo can set it in `.claude/settings.local.json`
+  // or toggle `/effort ultracode` per session.
   if (settings.ultracode === undefined) {
-    if (!dryRun) settings.ultracode = true;
-    report.added.push('ultracode:true');
+    if (!dryRun) settings.ultracode = false;
+    report.added.push('ultracode:false');
+  } else if (settings.ultracode === true) {
+    if (!dryRun) settings.ultracode = false;
+    report.added.push('ultracode:false (migrated from true)');
   } else {
     report.alreadyPresent.push('ultracode');
   }

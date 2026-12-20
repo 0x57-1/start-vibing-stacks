@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-20 · main · v3.15.0
+Fixed runaway multi-phase Claude Code `ultracode` Workflow loops (1M+ tokens burned on simple Q&A, guides, and single-file doc edits): flipped default `ultracode` from `true` → `false` in `src/setup.ts` and migrated legacy SVS `ultracode: true` → `false` in `src/migrate.ts` (so Claude Code stops injecting *"token cost is not a constraint — run Workflows by default"*, while still allowing per-session `/effort ultracode` or `.claude/settings.local.json`); shipped `PreToolUse` `stacks/_shared/hooks/workflow-guard.ts` (v1.0.0, matcher `Workflow` — enforces opt-in-only Workflow, explicit `model:` on every `agent()`, ≤ 2 phases, and max 1 Workflow/turn); updated `_state.ts` (v2.3.0), `user-prompt-submit.ts` (v1.38.0), `plan-gate.ts` (v1.7.0), `model-split.md` (v2.1.0), `session-speed.md` (v1.5.0), and added unit/e2e tests in `test/setup-migrate.test.ts`.
+
 ### 2026-12-17 · main · v3.14.0
 Upgraded Claude Code `ultracode` workflow to Sonnet-5.5-first execution backed by Opus 5.5 server-side advisor: enabled `advisorModel: "claude-opus-5-5"` in `src/setup.ts` and backfilled it idempotently in `src/migrate.ts` (preserving explicit user overrides) so Sonnet 5.5 subagents inherit Opus 5.5 automatically; rewrote always-loaded `model-split.md` (v2.0.0 — 3-tier routing: Sonnet `low` for reads/ops, Sonnet `medium`/`high` + Opus advisor for simple-to-complex coding, Opus `high` without self-advising reserved for frontier architecture/security VETO/high-risk edits); updated `plan-gate.ts` (v1.6.0), `user-prompt-submit.ts` (v1.37.0), `session-speed.md` (v1.4.0), and moved `tester.md` (v1.9.0) to `claude-sonnet-5-5` with Opus advisor escalation.
 
@@ -36,9 +39,6 @@ Polished the native `ios` workflow end-to-end: ranked standard iOS Simulator run
 
 ### 2026-12-12 · main · v3.11.0
 Added dedicated 6th stack `ios` (iOS Native — SwiftUI + UIKit): ships `stacks/ios/` (`stack.json`, `ios-native.md`, `ios-app`, `ios-ui-hig`, `ios-security-attest`, `swift-ios`, `ios-dev.mjs` iPhone Simulator runner, `check-apple-entitlements.mjs` v1.2.0, `ci.yml`/`security.yml`) + `templates/CLAUDE-ios.md`, shares cross-Apple skills (`apple-security`, `apple-persistence`, `grdb-sqlite`, `sqlite-vec`, `apple-metal`, `apple-ai`, `apple-testing`, `apple-distribution`) without duplication, differentiates iOS vs macOS `.xcodeproj` (`SDKROOT = iphoneos`) in `detector.ts`, exports `xcrun mcpbridge` + iOS `design-system` across all 5 targets, and updates `prompt-router` (v2.6.0), `security-auditor` (v2.9.0 / Grok v2.2.0), `tester`, `documenter`, `stop-validator` (v1.16.0), `policy-pack` (v2.10.0), and `svs doctor`.
-
-### 2026-12-10 · main · v3.10.2
-Fixed Kimi Code `mysql` MCP startup crash (`connected · 1 tool (stdio)` → `closed unexpectedly`): `@benborla29/mcp-server-mysql` calls `process.exit(1)` asynchronously after stdio connect whenever MySQL isn't reachable on boot, and `toKimiMcpJson()` previously exported it without filtering. Bumped `MCP_EXPORT_VERSION` to `2.1.0` so `migrate --apply` strips `mysql` (including stale entries in `.kimi-code/mcp.json`) and disabled entries, ensures `npx -y` for Kimi, detects unexpanded `${DB_*}` placeholders in `isMysqlMissingEnv()`, and warns via `svs doctor` (`mcp.kimi`).
 
 ---
 
