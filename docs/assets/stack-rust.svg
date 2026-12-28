@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 248" width="840" height="248" role="img" aria-label="Rust Native stack architecture diagram: Auto-detect Cargo.toml Workspace Cargo.lock rust-toolchain.toml and xtask, Cargo Workspace Tokio Axum Tower rusqlite bundled sqlite-vec SQLx and blake3, forbid unsafe_code deny.toml cargo-audit rustls aws-lc-rs AEAD Argon2id zeroize cap-std and check-rust-security, rust-dev.mjs doctor fmt clippy -D warnings nextest insta proptest xtask check-deps and CI gates">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 248" width="840" height="248" role="img" aria-label="Rust Native stack architecture diagram: Auto-detect Cargo.toml Workspace src-tauri xtask and deny.toml, Pure modular core with rust-code-organization Tokio Axum 0.8 rusqlite sqlite-vec Ratatui and Tauri v2, forbid unsafe_code secrecy cap-std rustls aws-lc-rs cargo-audit deny.toml and svs doctor Cargo CVEs, rust-dev.mjs init verify gate fmt clippy -D warnings nextest insta proptest xtask check-deps and live snippet CI">
   <title>start-vibing-stacks &#x2014; Rust Native Stack Architecture</title>
   <defs>
     <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="0">
@@ -27,18 +27,18 @@
   <rect x="1" y="1" width="838" height="3" rx="1.5" fill="#F97316"/>
 
   <circle cx="24" cy="23" r="5" fill="#F97316"/>
-  <text x="38" y="27.5" class="title">Rust Native &#x00B7; Cargo Workspace, Tokio &amp; Axum</text>
-  <text x="818" y="27" text-anchor="end" class="sub">Cargo.toml &#x00B7; deny.toml &#x00B7; xtask</text>
+  <text x="38" y="27.5" class="title">Rust Native &#x00B7; Pure Modular Workspace, Tokio, Ratatui &amp; Tauri v2</text>
+  <text x="818" y="27" text-anchor="end" class="sub">Cargo.toml &#x00B7; src-tauri/ &#x00B7; xtask</text>
 
   <!-- Card 1: Detect -->
   <rect x="20" y="60" width="184" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
   <text x="32" y="79" class="step-num">01 &#x00B7; DETECT</text>
   <text x="32" y="96" class="card-hdr">Auto-Discovery</text>
   <line x1="32" y1="104" x2="192" y2="104" stroke="#21262D" stroke-width="1"/>
-  <text x="32" y="123" class="item"><tspan class="accent">&#x2022; </tspan>Cargo.toml Workspace</text>
-  <text x="32" y="143" class="item"><tspan class="accent">&#x2022; </tspan>crates/* &amp; apps/*</text>
-  <text x="32" y="163" class="item"><tspan class="accent">&#x2022; </tspan>xtask / deny.toml</text>
-  <text x="32" y="183" class="item"><tspan class="accent">&#x2022; </tspan>Axum / Actix / Tonic</text>
+  <text x="32" y="123" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>Cargo.toml / src-tauri</text>
+  <text x="32" y="143" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>crates/* &amp; apps/*</text>
+  <text x="32" y="163" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>Axum / Actix / Tonic</text>
+  <text x="32" y="183" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>Ratatui TUI / Tauri v2</text>
   <text x="32" y="210" class="muted">Zero-bloat native Rust</text>
 
   <!-- Arrow 1 -->
@@ -48,13 +48,13 @@
   <!-- Card 2: Architecture -->
   <rect x="225" y="60" width="184" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
   <text x="237" y="79" class="step-num">02 &#x00B7; ARCHITECTURE</text>
-  <text x="237" y="96" class="card-hdr">Layered Workspace</text>
+  <text x="237" y="96" class="card-hdr">Pure Modular Core</text>
   <line x1="237" y1="104" x2="397" y2="104" stroke="#21262D" stroke-width="1"/>
-  <text x="237" y="123" class="item"><tspan class="accent">&#x2022; </tspan>Pure *-proto (no IO)</text>
-  <text x="237" y="143" class="item"><tspan class="accent">&#x2022; </tspan>Tokio + Axum + Tower</text>
-  <text x="237" y="163" class="item"><tspan class="accent">&#x2022; </tspan>rusqlite + sqlite-vec</text>
-  <text x="237" y="183" class="item"><tspan class="accent">&#x2022; </tspan>SQLx Postgres / WAL</text>
-  <text x="237" y="203" class="item"><tspan class="accent">&#x2022; </tspan>blake3 + tracing + v7</text>
+  <text x="237" y="123" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>Pure *-proto (no IO)</text>
+  <text x="237" y="143" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>rust-code-organization</text>
+  <text x="237" y="163" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>Tokio / Axum 0.8 / rmcp</text>
+  <text x="237" y="183" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>rusqlite + sqlite-vec</text>
+  <text x="237" y="203" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>Ratatui / Tauri v2 IPC</text>
 
   <!-- Arrow 2 -->
   <line x1="411" y1="144" x2="425" y2="144" class="flow"/>
@@ -65,24 +65,24 @@
   <text x="442" y="79" class="step-num">03 &#x00B7; SECURITY</text>
   <text x="442" y="96" class="card-hdr">Hardened &amp; Audited</text>
   <line x1="442" y1="104" x2="602" y2="104" stroke="#21262D" stroke-width="1"/>
-  <text x="442" y="123" class="item"><tspan class="accent">&#x2022; </tspan>forbid(unsafe_code)</text>
-  <text x="442" y="143" class="item"><tspan class="accent">&#x2022; </tspan>cargo-audit + deny</text>
-  <text x="442" y="163" class="item"><tspan class="accent">&#x2022; </tspan>rustls + aws-lc-rs</text>
-  <text x="442" y="183" class="item"><tspan class="accent">&#x2022; </tspan>AEAD + Argon2 + cap</text>
-  <text x="442" y="203" class="item"><tspan class="accent">&#x2022; </tspan>check-rust-security</text>
+  <text x="442" y="123" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>forbid(unsafe_code)</text>
+  <text x="442" y="143" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>secrecy + cap-std</text>
+  <text x="442" y="163" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>rustls + aws-lc-rs</text>
+  <text x="442" y="183" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>cargo-audit + deny</text>
+  <text x="442" y="203" class="item"><tspan class="accent">&#x2022;&#x00A0;</tspan>svs doctor Cargo CVEs</text>
 
   <!-- Arrow 3 -->
   <line x1="616" y1="144" x2="630" y2="144" class="flow"/>
   <polygon points="628,140 635,144 628,148" fill="#F97316"/>
 
-  <!-- Card 4: Gates & Ship -->
-  <rect x="635" y="60" width="185" height="168" rx="8" fill="#131922" stroke="#2D333B" stroke-width="1"/>
-  <text x="647" y="79" class="step-num">04 &#x00B7; GATES &amp; SHIP</text>
-  <text x="647" y="96" class="card-hdr">CI &amp; Verification</text>
-  <line x1="647" y1="104" x2="808" y2="104" stroke="#21262D" stroke-width="1"/>
-  <text x="647" y="123" class="item"><tspan class="green">&#x2713; </tspan>rust-dev.mjs doctor</text>
-  <text x="647" y="143" class="item"><tspan class="green">&#x2713; </tspan>fmt + clippy -D warn</text>
-  <text x="647" y="163" class="item"><tspan class="green">&#x2713; </tspan>nextest/insta/prop</text>
-  <text x="647" y="183" class="item"><tspan class="green">&#x2713; </tspan>xtask check-deps</text>
-  <text x="647" y="203" class="item"><tspan class="green">&#x2713; </tspan>CI + security.yml</text>
+  <!-- Card 4: Quality Gates -->
+  <rect x="635" y="60" width="185" height="168" rx="8" fill="#131F1A" stroke="#238636" stroke-width="1"/>
+  <text x="647" y="79" class="step-num" style="fill:#48BB78;">04 &#x00B7; VERIFY &amp; SHIP</text>
+  <text x="647" y="96" class="card-hdr">Turnkey CI &amp; Gates</text>
+  <line x1="647" y1="104" x2="808" y2="104" stroke="#1E3A2A" stroke-width="1"/>
+  <text x="647" y="123" class="item"><tspan class="green">&#x2713;&#x00A0;</tspan>rust-dev init/verify</text>
+  <text x="647" y="143" class="item"><tspan class="green">&#x2713;&#x00A0;</tspan>fmt + clippy -D warn</text>
+  <text x="647" y="163" class="item"><tspan class="green">&#x2713;&#x00A0;</tspan>nextest / insta / prop</text>
+  <text x="647" y="183" class="item"><tspan class="green">&#x2713;&#x00A0;</tspan>xtask check-deps</text>
+  <text x="647" y="203" class="item"><tspan class="green">&#x2713;&#x00A0;</tspan>check-rust-security</text>
 </svg>

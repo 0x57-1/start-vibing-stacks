@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 342" width="840" height="342" role="img" aria-label="Cross-Model Multi-Instance Coordination and Active Peer Wake-Up architecture: peers.ts notify routes through the SVS state bus and zero-dep _wake.ts to wake idle Claude Code, Codex CLI, Grok Build, Kimi Code, and Cursor Cloud Agents natively, while Cursor local IDE and --queue-only fall back cleanly to the lossless SVS inbox delivered on postToolUse and sessionStart">
+  <title>start-vibing-stacks &#x2014; Multi-Instance Coordination &amp; Active Peer Wake-Up</title>
+  <defs>
+    <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1E1833"/>
+      <stop offset="55%" stop-color="#132230"/>
+      <stop offset="100%" stop-color="#161B22"/>
+    </linearGradient>
+    <linearGradient id="topbar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9F7AEA"/>
+      <stop offset="55%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#48BB78"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #F0F6FC; }
+    .sub { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: #8B949E; }
+    .sec { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; }
+    .hdr-sm { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #F0F6FC; }
+    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 10.6px; fill: #C9D1D9; }
+    .mono-xs { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 9.8px; fill: #8B949E; }
+    .badge { font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace; font-size: 9.8px; font-weight: 700; }
+    .violet { fill: #9F7AEA; }
+    .cyan { fill: #38BDF8; }
+    .green { fill: #48BB78; }
+    .orange { fill: #F97316; }
+    .amber { fill: #F6AD55; }
+    .white { fill: #F0F6FC; }
+    .flow-active { stroke: #38BDF8; stroke-width: 1.7; fill: none; stroke-dasharray: 4 3; animation: dash 1.5s linear infinite; }
+    .flow-fallback { stroke: #F6AD55; stroke-width: 1.5; fill: none; stroke-dasharray: 3 3; animation: dash 2.1s linear infinite; }
+    .pulse { animation: pulseDot 2s ease-in-out infinite; }
+    @keyframes dash { to { stroke-dashoffset: -14; } }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-active, .flow-fallback { animation: none; stroke-dasharray: none; }
+      .pulse { animation: none; }
+    }
+  </style>
+
+  <!-- Outer Card -->
+  <rect x="1" y="1" width="838" height="340" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+  <path d="M1 13 A12 12 0 0 1 13 1 H827 A12 12 0 0 1 839 13 V44 H1 Z" fill="url(#hdr)"/>
+  <rect x="1" y="1" width="838" height="3" rx="1.5" fill="url(#topbar)"/>
+  <line x1="1" y1="44" x2="839" y2="44" stroke="#30363D" stroke-width="1"/>
+
+  <circle cx="24" cy="23" r="5" fill="#9F7AEA" class="pulse"/>
+  <text x="38" y="27.5" class="title">Cross-Model Multi-Instance Bus &amp; Active Peer Wake-Up</text>
+  <text x="818" y="27" text-anchor="end" class="sub">v3.20.0 &#x00B7; zero-dep _wake.ts &#x00B7; lossless fallback</text>
+
+  <!-- Left Top: Caller -->
+  <rect x="20" y="60" width="230" height="122" rx="8" fill="#131922" stroke="#30363D" stroke-width="1"/>
+  <text x="32" y="79" class="sec violet">01 &#x00B7; ANY PEER SESSION</text>
+  <text x="32" y="96" class="hdr-sm">Notify, Lease &amp; Scope</text>
+  <line x1="32" y1="104" x2="238" y2="104" stroke="#21262D" stroke-width="1"/>
+  <text x="32" y="122" class="mono"><tspan class="cyan">&#x276F;&#x00A0;</tspan>peers.ts notify &lt;id&gt; "msg"</text>
+  <text x="32" y="140" class="mono"><tspan class="violet">&#x2022;&#x00A0;</tspan>PreToolUse per-file locks</text>
+  <text x="32" y="158" class="mono"><tspan class="green">&#x2022;&#x00A0;</tspan>scope.ts atomic commit</text>
+  <text x="32" y="174" class="mono-xs">Active-first &#x00B7; --queue-only opt-out</text>
+
+  <!-- Connector Caller -> Bus -->
+  <path d="M135 182 V204" class="flow-active"/>
+  <polygon points="131,201 135,208 139,201" fill="#38BDF8"/>
+
+  <!-- Left Bottom: Shared Bus -->
+  <rect x="20" y="209" width="230" height="113" rx="8" fill="#131922" stroke="#38BDF8" stroke-width="1"/>
+  <text x="32" y="228" class="sec cyan">02 &#x00B7; SVS STATE BUS</text>
+  <text x="32" y="245" class="hdr-sm">.claude/state/ + _wake.ts</text>
+  <line x1="32" y1="253" x2="238" y2="253" stroke="#21262D" stroke-width="1"/>
+  <text x="32" y="271" class="mono"><tspan class="cyan">&#x2022;&#x00A0;</tspan>sessions/*.json (0o600)</text>
+  <text x="32" y="289" class="mono"><tspan class="cyan">&#x2022;&#x00A0;</tspan>locks/ &amp; handoffs.jsonl</text>
+  <text x="32" y="307" class="mono"><tspan class="amber">&#x2022;&#x00A0;</tspan>inbox/*.jsonl (lossless)</text>
+
+  <!-- Flow Arrows: BOTH originate from Card 02 (SVS State Bus + _wake.ts) -->
+  <path d="M250 236 H274 Q282 236 282 228 V160 Q282 152 290 152 H302" class="flow-active"/>
+  <polygon points="299,148 306,152 299,156" fill="#38BDF8"/>
+
+  <path d="M250 289 H302" class="flow-fallback"/>
+  <polygon points="299,285 306,289 299,293" fill="#F6AD55"/>
+
+  <!-- Right Top: Active Native Wake Matrix (5 Transports) -->
+  <rect x="307" y="60" width="513" height="186" rx="8" fill="#111A24" stroke="#1F6FEB" stroke-width="1"/>
+  <text x="321" y="79" class="sec green">03 &#x00B7; ACTIVE NATIVE WAKE-UP (WAKES IDLE PEERS IMMEDIATELY)</text>
+  <line x1="321" y1="88" x2="806" y2="88" stroke="#1D2D3E" stroke-width="1"/>
+
+  <!-- Row 1: Claude -->
+  <text x="321" y="109" class="mono white" style="font-weight:700;">Claude Code</text>
+  <rect x="424" y="97" width="84" height="17" rx="4" fill="#132A1E" stroke="#238636" stroke-width="0.8"/>
+  <text x="466" y="109" text-anchor="middle" class="badge green">wake:socket</text>
+  <text x="518" y="109" class="mono">Unix socket / named pipe NDJSON (0o600)</text>
+
+  <!-- Row 2: Codex -->
+  <text x="321" y="138" class="mono white" style="font-weight:700;">Codex CLI</text>
+  <rect x="424" y="126" width="84" height="17" rx="4" fill="#122638" stroke="#1F6FEB" stroke-width="0.8"/>
+  <text x="466" y="138" text-anchor="middle" class="badge cyan">wake:cli</text>
+  <text x="518" y="138" class="mono">codex queue --thread (+ --resume retry)</text>
+
+  <!-- Row 3: Grok -->
+  <text x="321" y="167" class="mono white" style="font-weight:700;">Grok Build</text>
+  <rect x="424" y="155" width="84" height="17" rx="4" fill="#211834" stroke="#8957E5" stroke-width="0.8"/>
+  <text x="466" y="167" text-anchor="middle" class="badge violet">wake:leader</text>
+  <text x="518" y="167" class="mono">~/.grok/leader.sock ACP interjection</text>
+
+  <!-- Row 4: Kimi -->
+  <text x="321" y="196" class="mono white" style="font-weight:700;">Kimi Code</text>
+  <rect x="424" y="184" width="84" height="17" rx="4" fill="#2A1A10" stroke="#F97316" stroke-width="0.8"/>
+  <text x="466" y="196" text-anchor="middle" class="badge orange">wake:kap</text>
+  <text x="518" y="196" class="mono">Local KAP REST /api/v1/sessions/{id}</text>
+
+  <!-- Row 5: Cursor Cloud -->
+  <text x="321" y="225" class="mono white" style="font-weight:700;">Cursor Cloud</text>
+  <rect x="424" y="213" width="84" height="17" rx="4" fill="#122638" stroke="#38BDF8" stroke-width="0.8"/>
+  <text x="466" y="225" text-anchor="middle" class="badge cyan">wake:cloud</text>
+  <text x="518" y="225" class="mono">POST /v1/agents/{id}/runs (+ 409 steer)</text>
+
+  <!-- Right Bottom: Automatic Lossless Inbox Fallback -->
+  <rect x="307" y="256" width="513" height="66" rx="8" fill="#1D1912" stroke="#9E6A03" stroke-width="1"/>
+  <text x="321" y="275" class="sec amber">04 &#x00B7; AUTOMATIC LOSSLESS FALLBACK (CURSOR LOCAL IDE &amp; --queue-only)</text>
+  <rect x="321" y="287" width="84" height="17" rx="4" fill="#2A2212" stroke="#D29922" stroke-width="0.8"/>
+  <text x="363" y="299" text-anchor="middle" class="badge amber">inbox-only</text>
+  <text x="415" y="299" class="mono">inbox/*.jsonl &#x2192; delivered on postToolUse / sessionStart</text>
+</svg>

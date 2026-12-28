@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 468" width="840" height="468" role="img" aria-label="start-vibing-stacks CLI demo: auto-detects project stack, configures Claude Code, Codex CLI, Cursor, Grok, and Kimi, opens the live session picker, and verifies health with svs doctor">
-  <title>start-vibing-stacks &#x2014; 10-second CLI walkthrough</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 486" width="840" height="486" role="img" aria-label="start-vibing-stacks v3.20.0 CLI demo: auto-detects project stack across 8 stacks including Rust, configures Claude Code, Codex CLI, Cursor, Grok, and Kimi, shows active cross-session wake badges, and verifies health with svs doctor">
+  <title>start-vibing-stacks v3.20.0 &#x2014; 10-second CLI walkthrough</title>
   <defs>
     <linearGradient id="titlebar" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#1E2430"/>
       <stop offset="100%" stop-color="#161B22"/>
+    </linearGradient>
+    <linearGradient id="accentbar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9F7AEA"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#48BB78"/>
     </linearGradient>
   </defs>
 
@@ -12,6 +17,10 @@
     .mono {
       font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Monaco, Consolas, monospace;
       font-size: 13px;
+    }
+    .mono-sm {
+      font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
     }
     .title-text {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
@@ -29,6 +38,7 @@
     .green { fill: #48BB78; }
     .cyan { fill: #38BDF8; }
     .orange { fill: #FF8E53; }
+    .rust { fill: #F97316; }
     .blue { fill: #4299E1; }
     .slate { fill: #A0AEC0; }
     .amber { fill: #F6AD55; }
@@ -117,7 +127,7 @@
     .pulse-dot { animation: pulseDot 2s ease-in-out infinite; }
     @keyframes pulseDot {
       0%, 100% { opacity: 1; }
-      50%      { opacity: 0.45; }
+      50%      { opacity: 0.4; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -131,8 +141,9 @@
   </style>
 
   <!-- Terminal window chrome -->
-  <rect x="1" y="1" width="838" height="466" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+  <rect x="1" y="1" width="838" height="484" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
   <path d="M1 13 A12 12 0 0 1 13 1 H827 A12 12 0 0 1 839 13 V38 H1 Z" fill="url(#titlebar)"/>
+  <rect x="1" y="1" width="838" height="2.5" rx="1.25" fill="url(#accentbar)"/>
   <line x1="1" y1="38" x2="839" y2="38" stroke="#30363D" stroke-width="1"/>
 
   <!-- macOS window traffic lights -->
@@ -150,8 +161,8 @@
   <!-- Step 2: Authentic SVS open-right banner -->
   <g class="step-banner">
     <rect x="28" y="88" width="3" height="58" rx="1.5" fill="#9F7AEA"/>
-    <text x="42" y="102" class="mono" xml:space="preserve"><tspan class="coral bold">&#x26A1; </tspan><tspan class="white bold">START VIBING STACKS</tspan><tspan class="dim">  v3.12.0</tspan></text>
-    <text x="42" y="122" class="mono" xml:space="preserve"><tspan class="orange">PHP</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="green bold">Node</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="blue">Python</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="slate">Expo</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="cyan">iOS</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="android">Android</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="amber">macOS</tspan></text>
+    <text x="42" y="102" class="mono" xml:space="preserve"><tspan class="coral bold">&#x26A1; </tspan><tspan class="white bold">START VIBING STACKS</tspan><tspan class="dim">  v3.20.0</tspan></text>
+    <text x="42" y="122" class="mono" xml:space="preserve"><tspan class="orange">PHP</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="green bold">Node</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="blue">Python</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="rust bold">Rust</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="slate">Expo</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="cyan">iOS</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="android">Android</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="amber">macOS</tspan></text>
     <text x="42" y="142" class="mono dim">One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok</text>
   </g>
 
@@ -166,30 +177,45 @@
     <text x="28" y="218" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713;</tspan><tspan class="dim"> Targets   </tspan><tspan class="soft">AGENTS.md &#x00B7; .agents/skills/ &#x00B7; .cursor/ &#x00B7; .codex/ &#x00B7; .grok/ &#x00B7; .kimi-code/</tspan></text>
   </g>
   <g class="step-d4">
-    <text x="28" y="240" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713;</tspan><tspan class="dim"> Safety    </tspan><tspan class="soft">PQC security &#x00B7; cross-model file leases &#x00B7; </tspan><tspan class="green">0 edits to app code</tspan></text>
+    <text x="28" y="240" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713;</tspan><tspan class="dim"> Safety    </tspan><tspan class="soft">PQC security &#x00B7; file leases &#x00B7; </tspan><tspan class="cyan">active peer wake-up</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="green">0 app edits</tspan></text>
   </g>
 
-  <!-- Step 4: Live multi-agent project card & session picker -->
+  <!-- Step 4: Live multi-agent project card & session picker with wake badges -->
   <g class="step-picker">
-    <path d="M40 267 H30 Q28 267 28 269 V367 Q28 369 30 369 H810" fill="none" stroke="#9F7AEA" stroke-width="1.5" stroke-linecap="round"/>
-    <text x="48" y="271" class="mono" xml:space="preserve"><tspan class="white bold">my-app</tspan><tspan class="muted">  &#x00B7;  </tspan><tspan class="green pulse-dot">&#x25CF;</tspan><tspan class="dim"> 2 active now  &#x00B7;  Claude &#x00B7; Codex &#x00B7; Cursor &#x00B7; Grok &#x00B7; Kimi</tspan></text>
-    <rect x="40" y="280" width="772" height="23" rx="4" fill="#161F2E"/>
-    <text x="48" y="295.5" class="mono" xml:space="preserve"><tspan class="cyan bold">&#x276F; +  New session</tspan><tspan class="dim">                 start fresh in any coding CLI</tspan></text>
-    <text x="48" y="316" class="mono" xml:space="preserve"><tspan class="green">  &#x25CF;  </tspan><tspan class="white bold">api-auth-hardening</tspan><tspan class="green">     now   </tspan><tspan class="dim">"Check CSRF &amp; session rotation&#x2026;"</tspan></text>
-    <text x="48" y="336" class="mono" xml:space="preserve"><tspan class="green">  &#x25CF;  </tspan><tspan class="white bold">billing-webhooks</tspan><tspan class="green">       2m    </tspan><tspan class="dim">"Add idempotency key test"</tspan></text>
-    <text x="48" y="356" class="mono" xml:space="preserve"><tspan class="muted">  &#x25CB;  </tspan><tspan class="soft">dashboard-dark-theme</tspan><tspan class="dim">   18m   "Polish empty state spacing"</tspan></text>
+    <path d="M40 267 H30 Q28 267 28 269 V382 Q28 384 30 384 H812" fill="none" stroke="#9F7AEA" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="48" y="271" class="mono" xml:space="preserve"><tspan class="white bold">my-app</tspan><tspan class="muted">  &#x00B7;  </tspan><tspan class="green pulse-dot">&#x25CF;</tspan><tspan class="dim"> 3 peers live  &#x00B7;  Claude &#x00B7; Codex &#x00B7; Cursor &#x00B7; Grok &#x00B7; Kimi</tspan></text>
+    <rect x="40" y="281" width="772" height="23" rx="4" fill="#161F2E"/>
+    <text x="48" y="296.5" class="mono" xml:space="preserve"><tspan class="cyan bold">&#x276F; +  New session</tspan><tspan class="dim">                   start fresh in any coding CLI</tspan></text>
+
+    <!-- Peer 1: Claude -->
+    <text x="48" y="319" class="mono" xml:space="preserve"><tspan class="green">  &#x25CF;  </tspan><tspan class="white bold">api-auth-hardening</tspan><tspan class="dim">    Claude </tspan></text>
+    <rect x="334" y="307" width="94" height="17" rx="4" fill="#132A1E" stroke="#238636" stroke-width="0.8"/>
+    <text x="381" y="319" text-anchor="middle" class="mono-sm green">wake:socket</text>
+    <text x="440" y="319" class="mono dim">"Rotate CSRF &amp; session tokens"</text>
+
+    <!-- Peer 2: Codex -->
+    <text x="48" y="343" class="mono" xml:space="preserve"><tspan class="green">  &#x25CF;  </tspan><tspan class="white bold">billing-webhooks</tspan><tspan class="dim">      Codex  </tspan></text>
+    <rect x="334" y="331" width="94" height="17" rx="4" fill="#122638" stroke="#1F6FEB" stroke-width="0.8"/>
+    <text x="381" y="343" text-anchor="middle" class="mono-sm cyan">wake:cli</text>
+    <text x="440" y="343" class="mono dim">"Add Stripe idempotency tests"</text>
+
+    <!-- Peer 3: Cursor IDE -->
+    <text x="48" y="367" class="mono" xml:space="preserve"><tspan class="amber">  &#x25CF;  </tspan><tspan class="soft">dashboard-theme</tspan><tspan class="dim">       Cursor </tspan></text>
+    <rect x="334" y="355" width="94" height="17" rx="4" fill="#251F14" stroke="#9E6A03" stroke-width="0.8"/>
+    <text x="381" y="367" text-anchor="middle" class="mono-sm amber">inbox-only</text>
+    <text x="440" y="367" class="mono dim">"Lossless postToolUse inbox"</text>
   </g>
 
   <!-- Step 5: Offline doctor verification -->
   <g class="step-cmd2-prompt">
-    <text x="28" y="407" class="mono violet bold">&#x276F;</text>
+    <text x="28" y="422" class="mono violet bold">&#x276F;</text>
   </g>
   <g class="cmd2-reveal">
-    <text x="46" y="407" class="mono" xml:space="preserve"><tspan class="white">npx --yes start-vibing-stacks@latest </tspan><tspan class="cyan bold">doctor</tspan></text>
+    <text x="46" y="422" class="mono" xml:space="preserve"><tspan class="white">npx --yes start-vibing-stacks@latest </tspan><tspan class="cyan bold">doctor</tspan></text>
   </g>
 
   <g class="step-doctor">
-    <rect x="26" y="421" width="788" height="30" rx="6" fill="#132A1E" stroke="#238636" stroke-width="1"/>
-    <text x="40" y="440.5" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713; svs doctor</tspan><tspan class="white bold">  7 ok</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="dim">0 warn &#x00B7; 0 fail</tspan><tspan class="muted"> &#x2014; </tspan><tspan class="soft">skills &#x00B7; MCP &#x00B7; multi-instance &#x00B7; Dec 2026 CVEs</tspan></text>
+    <rect x="26" y="437" width="788" height="32" rx="6" fill="#132A1E" stroke="#238636" stroke-width="1"/>
+    <text x="40" y="457.5" class="mono" xml:space="preserve"><tspan class="green bold">&#x2713; svs doctor</tspan><tspan class="white bold">  7 ok</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="dim">0 warn &#x00B7; 0 fail</tspan><tspan class="muted"> &#x2014; </tspan><tspan class="soft">skills &#x00B7; MCP &#x00B7; wake bus &#x00B7; npm/Cargo/PyPI CVEs</tspan></text>
   </g>
 </svg>

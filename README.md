@@ -4,23 +4,24 @@
 
 **One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok.**
 
-Auto-detects your stack and installs agents, `.agents/skills/`, native MCP/hooks, post-quantum security guardrails, and cross-model multi-instance safety — without touching your application code.
+Auto-detects your stack and installs agents, `.agents/skills/`, native MCP/hooks, post-quantum security guardrails, and cross-model multi-instance coordination with active peer wake-up — without touching your application code.
 
 [![npm version](https://img.shields.io/npm/v/start-vibing-stacks?style=flat-square&logo=npm&color=CB3837)](https://www.npmjs.com/package/start-vibing-stacks)
-[![ci](https://img.shields.io/github/actions/workflow/status/0x57-1/start-vibing-stacks/ci.yml?style=flat-square&label=CI&logo=github)](https://github.com/0x57-1/start-vibing-stacks/actions/workflows/ci.yml)
+[![npm downloads](https://img.shields.io/npm/dm/start-vibing-stacks?style=flat-square&logo=npm&color=0EA5E9)](https://www.npmjs.com/package/start-vibing-stacks)
+[![ci](https://img.shields.io/github/actions/workflow/status/0x57-1/start-vibing-stacks/ci.yml?style=flat-square&label=CI%20%283-OS%29&logo=github)](https://github.com/0x57-1/start-vibing-stacks/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/actions/workflow/status/0x57-1/start-vibing-stacks/auto-release.yml?style=flat-square&label=release&logo=github)](https://github.com/0x57-1/start-vibing-stacks/actions/workflows/auto-release.yml)
 [![node](https://img.shields.io/node/v/start-vibing-stacks?style=flat-square&logo=nodedotjs&logoColor=white&color=339933)](https://nodejs.org)
 [![license](https://img.shields.io/npm/l/start-vibing-stacks?style=flat-square&color=blue)](https://github.com/0x57-1/start-vibing-stacks/blob/main/LICENSE)
 
 <br />
 
-<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/demo.svg" alt="start-vibing-stacks CLI demo showing auto-detection, multi-agent setup, live session picker, and svs doctor health check" width="840" />
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/demo.svg" alt="start-vibing-stacks v3.20.0 CLI demo showing 8-stack auto-detection, multi-agent setup, live session picker with active wake badges, and svs doctor health check" width="840" />
 
 <br />
 
 🐘 **PHP** &nbsp;·&nbsp; 📦 **Node.js** &nbsp;·&nbsp; 🐍 **Python** &nbsp;·&nbsp; 🦀 **Rust** &nbsp;·&nbsp; 📱 **Expo** &nbsp;·&nbsp; 📲 **iOS** &nbsp;·&nbsp; 🤖 **Android** &nbsp;·&nbsp; 🍎 **macOS**
 
-[Quick Start](#-quick-start) · [What's New](#-whats-new-in-v30) · [Stacks](#-supported-stacks) · [Multi-Agent Parity](#-multi-agent-architecture) · [Multi-Instance Safety](#-multi-instance-coordination) · [CLI & Migrate](#-cli--migrate-reference)
+[Quick Start](#-quick-start) · [What's New](#-whats-new-in-v3x) · [Stacks](#-supported-stacks) · [Multi-Agent Parity](#-multi-agent-architecture) · [Active Peer Wake-Up](#-multi-instance-coordination--active-peer-wake-up) · [Security](#-security--verification-built-in) · [CLI & Migrate](#-cli--migrate-reference)
 
 </div>
 
@@ -28,7 +29,7 @@ Auto-detects your stack and installs agents, `.agents/skills/`, native MCP/hooks
 
 ## 🚀 Quick Start
 
-Run three commands in any repository — no global install required, zero edits to your app code:
+Run three commands in any repository — no global install required, zero edits to your application code:
 
 ```bash
 # 1. Enter your project root (PHP, Node.js, Python, Rust, Expo, iOS, Android, or macOS)
@@ -37,7 +38,7 @@ cd your-project
 # 2. Detect your stack and set up Claude Code, Codex CLI, Cursor, Kimi & Grok
 npx --yes start-vibing-stacks@latest
 
-# 3. Verify skills, MCP schemas, multi-instance bus & CVE floors offline
+# 3. Verify skills, MCP schemas, wake bus & multi-ecosystem CVE floors offline
 npx --yes start-vibing-stacks@latest doctor
 ```
 
@@ -46,30 +47,29 @@ npx --yes start-vibing-stacks@latest doctor
 ```text
 ✓ Detected   Node.js 24 · Next.js 16 · Tailwind 4 · PostgreSQL
 ✓ Wrote      CLAUDE.md · AGENTS.md · .agents/skills/ · .claude/ · .cursor/ · .codex/ · .grok/ · .kimi-code/
-✓ Launcher   Live session picker for Claude Code, Codex CLI, Cursor, Grok & Kimi
-✓ svs doctor 7 ok · 0 warn · 0 fail (no Dec 2026 CVE violations)
+✓ Safety     PQC guardrails · cross-model file leases · active peer wake-up · 0 edits to app code
+✓ svs doctor 7 ok · 0 warn · 0 fail (skills · MCP · wake bus · npm/Cargo/PyPI/Composer CVEs)
 ```
 
 > [!TIP]
-> **Already configured?** Re-running `npx --yes start-vibing-stacks@latest` opens the live session picker and syncs updates quietly. To upgrade an existing repo (including v2.x → v3.x) without re-interviewing, run `npx --yes start-vibing-stacks@latest migrate --apply`. Your source code, lockfiles, `.env`, and custom `design-system` skill are never overwritten.
+> **Already configured?** Re-running `npx --yes start-vibing-stacks@latest` opens the live session picker and syncs updates quietly. To upgrade an existing repo (including v2.x → v3.20.x) without re-interviewing, run `npx --yes start-vibing-stacks@latest migrate --apply`. Your source code, lockfiles, `.env`, and custom project skills (including `design-system`) are never overwritten.
 
 ---
 
-## ✨ What's New in v3.0
+## ✨ What's New in v3.x
 
-`v3.0.0` consolidates a ground-up architectural upgrade across routing, multi-instance safety, stack blueprints, security baselines, and terminal UX — while keeping `migrate --apply` 100% seamless for v2.x projects.
+`v3.x` (latest: **`v3.20.0`**) consolidates a ground-up multi-agent architecture across all 5 coding harnesses and 8 stacks — while keeping `migrate --apply` 100% idempotent for existing repositories.
 
-| Pillar | What changed in v3.x |
+| Pillar | Highlights |
 |---|---|
-| ⚡ **Unified BypassMode + Calibrated Planning (all 5 models)** | Launches Claude (`--dangerously-skip-permissions --permission-mode bypassPermissions`), Codex (`--dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust` + `~/.codex/config.toml` folder trust), Kimi (`--auto` + `local.toml` v1.6.0), Grok (`--permission-mode bypassPermissions --always-approve --trust`), and Cursor CLI (`.cursor/cli.json` allowlist + secret deny guardrails). Ships `autonomous-planning.md` across all targets: agents plan internally, ask ONE upfront confirmation only before large/high-impact/destructive plans, and replan tactical errors mid-flight autonomously. Toggle Safe mode anytime via `--safe`, `SVS_BYPASS=0`, or the launcher menu. |
-| 🟢 **Codex CLI + `.agents/skills/` + Native Cursor** | Exports stack-scoped skills to the open `.agents/skills/` standard (natively discovered by Cursor, Codex CLI, OpenCode, Gemini CLI, Windsurf, Goose). Fixes Cursor `.cursor/mcp.json` (`${env:VAR}`, `${workspaceFolder}`, remote URL schema, `npx -y`, non-destructive merge), writes `.codex/config.toml` + `.codex/hooks.json` + `.cursor/hooks.json`, and supports Codex `apply_patch` file leases. |
-| 🩺 **`svs doctor` & `/spec` Flow** | Offline health/drift CLI (`svs doctor [--ci] [--strict] [--json]`) auditing `CLAUDE.md` size budget, skills spec, Cursor/Codex/Kimi/Grok MCP schemas, multi-instance bus integrity, and Dec 2026 CVE floors. Ships lightweight `/spec` (`spec-driven-flow` skill) for `docs/specs/<slug>.md` + RED-GREEN TDD. |
-| 🔐 **Post-Quantum Crypto & Mobile/Apple/Rust Security** | Added `crypto-post-quantum` (hybrid TLS 1.3 `X25519MLKEM768`, ML-KEM, ML-DSA, SLH-DSA, Argon2id 64 MiB, 256-bit AEAD, keyed blind indexes), `apple-security`, `ios-security-attest`, `android-security-integrity`, and `rust-security` (`deny.toml`, `cargo-audit`, `rustls` + `aws-lc-rs`, `zeroize`, `cap-std`) across all 8 stacks. |
-| ⚡ **Zero-Latency Prompt Router** | Replaced remote classification hops with deterministic local `prompt-router.ts`. Trimmed Claude always-loaded boot memories from ~143 KB down to ~24 KB (~10 critical memories), routing 30+ conditional memories on demand. |
-| 🤝 **Cross-Model Multi-Instance Safety** | Unified file-edit detection across Claude, Codex (`apply_patch`), Cursor (`afterFileEdit`), Grok, and Kimi (`EDIT_TOOL_RE`), per-file leases in `.claude/state/locks/`, mid-turn peer inbox, live surfaced `handoffs.jsonl`, and atomic scoped commits via `/commit-mine`. |
-| 🖥️ **Rebuilt Terminal & Session Picker** | Fast head/tail transcript reader (~100 ms even on 1 GB+ JSONLs) for Claude, Codex, Grok, and Kimi, real `/rename` (`custom-title`), live active `●` indicators, synthetic hook filtering, and ANSI/emoji-safe open-right panels. |
-| 🧱 **8-Stack Architecture & Dec 2026 Security** | PHP defaults to precompiled Vite React SPA + secured async Axios API (no Inertia SSR); Node covers Next.js 16 (`proxy.ts`, `'use cache'`); Python covers Django 6 + FastAPI; Rust Native covers Cargo Workspaces (`crates/*`, `apps/*`, `xtask check-deps`), Tokio/Axum, isolated SQLite (`rusqlite >= 0.41` bundled + `sqlite-vec` WAL) / SQLx, `deny.toml` + `cargo-audit` + `check-rust-security.mjs`; Expo targets SDK 58; iOS Native covers SwiftUI 6+ + UIKit + iPhone Simulator/device (`ios-dev.mjs`) + App Attest; Android Native covers Kotlin 2.1+ + Jetpack Compose M3 + Play Integrity; macOS adds Metal 4, MLX Swift, GRDB + `sqlite-vec`. CVE watchlist covers Dec 2026 floors + OWASP Agentic Top 10. |
-| 🔄 **Bidirectional Skill Auto-Sync & Cross-OS** | Creating or editing a custom project skill in Claude, Grok, Kimi, or `.agents/skills/` mirrors automatically across targets (`skill-sync.ts`). Full macOS, Linux/WSL, and Windows support verified on 3-OS CI. |
+| 🔔 **Active Cross-Session Peer Wake-Up (`v3.20.0`)** | Zero-dependency `_wake.ts` + `peers.ts v2.0.0`: `peers.ts notify` now wakes idle peers natively by default across **Claude Code** (Unix socket / named pipe NDJSON, `0o600` token), **Codex CLI** (`codex queue --thread` + `--resume`), **Grok Build** (`~/.grok/leader.sock` ACP interjection), **Kimi Code** (local KAP REST), and **Cursor Cloud Agents** (`POST /v1/agents/{id}/runs` + `409` steer) — with automatic lossless SVS inbox fallback (including Cursor local IDE) and `--queue-only` opt-out. |
+| 🖱️ **Lossless Cursor Bridge (`v3.19.2`)** | `svs-bridge.mjs v2.2.0` + `hooks-export.ts v2.2.0` prevent queued peer messages and post-compact restores from being silently dropped on non-delivering Cursor events (`beforeSubmitPrompt` / `afterFileEdit`), delivering them reliably via `additional_context` on any `postToolUse` / `postToolUseFailure` tool call with an O(1) pure-Node fast path when empty. |
+| 🦀 **Turnkey Pure-Modular Rust Stack (`v3.16–v3.19`)** | Full 8th stack audited across 4 models with live `cargo clippy` / `cargo test` snippet CI: pure zero-IO `*-proto` crates, 8 skills (`rust-workspace`, `rust-code-organization`, `rust-async-axum`, `rust-systems-infra`, `rust-persistence`, `rust-security`, `rust-ui-tui-tauri`, `rust-testing`), **Ratatui TUI** & **Tauri v2 (`src-tauri/`)** parity across React/Vue/Svelte/Angular, `rust-dev.mjs` (`doctor\|init\|verify\|gate`), `check-rust-security.mjs`, and `Cargo.lock` CVE floors in `svs doctor`. |
+| 🛡️ **Hardened Runtime Dependencies (`v3.19.1`)** | Raised `semver` manifest floor to `^7.8.6` (closing `CVE-2026-137201`) and upgraded `inquirer ^14.3.2`, `ora ^9.4.1`, and `chalk ^5.6.2` — eliminating 42 legacy transitive packages (`color-convert`, `color-name`, `bl`, `ansi-regex@5`, `rxjs`), locked in by `test/package-security.test.ts`. |
+| 🧠 **Hybrid Intelligent `workflow-guard` (`v3.15`)** | Stops runaway 1M+ token Claude `ultracode` loops on Q&A, guides, and `.md`/plan edits (`ultracode: false` default) while automatically allowing 1 lean ≤ 2-phase `Workflow` with explicit coding model on complex multi-module tasks, post-plan approvals, or `/effort ultracode`. |
+| ⚡ **Unified BypassMode + Calibrated Planning** | Launches Claude, Codex (`~/.codex/config.toml` folder trust), Kimi (`--auto` + `local.toml`), Grok (`--permission-mode bypassPermissions --always-approve --trust`), and Cursor CLI (`.cursor/cli.json` allowlist + secret deny). `autonomous-planning.md` avoids confirmation fatigue: one upfront check only before high-impact/destructive changes; tactical errors replan autonomously. Toggle Safe mode anytime via `--safe` or `SVS_BYPASS=0`. |
+| 🎨 **Anti-AI-Slop Design Craft & PQC Security (`v3.13`)** | Ships `frontend-design-craft` and upgraded HIG craft across iOS, macOS, Android (Material 3 Expressive), and React Native alongside `crypto-post-quantum` (hybrid TLS 1.3 `X25519MLKEM768`, ML-KEM, ML-DSA, SLH-DSA, Argon2id 64 MiB, 256-bit AEAD). |
+| 🩺 **`svs doctor`, Fast Router & Bidirectional Skill Sync** | Offline health CLI (`svs doctor [--ci] [--strict] [--json]`) auditing `CLAUDE.md` budget, `.agents/skills/` spec, MCP schemas, wake bus, and npm/Cargo/PyPI/Composer CVE floors. Deterministic zero-latency `prompt-router.ts` trims Claude boot memories from ~143 KB to ~24 KB; custom project skills auto-mirror across Claude, `.agents/skills/`, Grok, and Kimi (`skill-sync.ts`). |
 
 ---
 
@@ -78,12 +78,12 @@ npx --yes start-vibing-stacks@latest doctor
 | | Stack | Detected From | Architecture & Defaults |
 |---|---|---|---|
 | 🐘 | [**PHP ≥ 8.3.37**](#-php--laravel-13--octane) | `composer.json`, `artisan` | Laravel 13 & Octane. Precompiled Vite React, Angular, Vue, or Svelte SPA + secured async Axios API (`routes/api.php`), or optional client-side Inertia (no SSR server). Headless Playwright verification on `127.0.0.1`. |
-| 📦 | [**Node.js ≥ 22**](#-nodejs--typescript-strict) | `package.json`, `angular.json` | Next.js 16 (`proxy.ts`, `'use cache'`), Angular 20–22 (standalone + Signals + zoneless), Nuxt 4 / Vue 3.5, SvelteKit / Svelte 5, Fastify, Hono, tRPC, Drizzle/Prisma, TypeScript strict, Tailwind CSS 4.3, hardened Axios ≥ 1.21.0. Node 24 LTS recommended for new apps. |
+| 📦 | [**Node.js ≥ 22**](#-nodejs--typescript-strict) | `package.json`, `angular.json` | Next.js 16 (`proxy.ts`, `'use cache'`), Angular 20–22 (standalone + Signals + zoneless), Nuxt 4 / Vue 3.5, SvelteKit / Svelte 5, Fastify, Hono, tRPC, Drizzle/Prisma, TypeScript strict, Tailwind CSS 4.3, hardened Axios ≥ 1.21.0. Node 24 LTS recommended. |
 | 🐍 | [**Python ≥ 3.15.2**](#-python--uv-automations-to-fastapi--django-6) | `pyproject.toml`, `requirements.txt` | Fast local automations (`uv run --script` PEP 723, `typer`, `httpx`, SQLite WAL) scaling to FastAPI + Uvicorn or Django 6, Pydantic v2, SQLAlchemy async + Alembic, pytest, Argon2id, static `check-python-security.mjs`. |
-| 🦀 | [**Rust Native**](#-rust-native--cargo-workspace-tokio--axum) | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` | Cargo Workspace (`crates/*`, `apps/*`, `xtask check-deps` via `cargo_metadata`), pure `#![forbid(unsafe_code)]` protocol crates, Tokio + Axum/Tower/Tonic/Actix, isolated SQLite (`rusqlite >= 0.41` bundled + `sqlite-vec` WAL + `blake3`) or PostgreSQL `sqlx`, `rustls` + `aws-lc-rs`, `deny.toml` + `cargo-audit`, `rust-dev.mjs` + `check-rust-security.mjs`, `nextest`/`insta`/`proptest`. |
+| 🦀 | [**Rust Native**](#-rust-native--pure-modular-workspace-tokio-ratatui--tauri-v2) | `Cargo.toml`, `src-tauri/`, `Cargo.lock` | Pure modular Cargo Workspace (`crates/*`, `apps/*`, `xtask check-deps`, `rust-code-organization`), zero-IO `#![forbid(unsafe_code)]` `*-proto` crates, Tokio + Axum 0.8 / Actix / Tonic / `rmcp`, `rusqlite >= 0.41` bundled + `sqlite-vec` WAL / SQLx, **Ratatui TUI** & **Tauri v2** (React/Vue/Svelte/Angular), `secrecy` + `cap-std` + `rustls` + `aws-lc-rs`, `rust-dev.mjs` (`doctor\|init\|verify\|gate`), `check-rust-security.mjs`, and `Cargo.lock` CVE floors in `svs doctor`. |
 | 📱 | [**React Native**](#-react-native--expo-sdk-58) | `app.json`, Expo config | Expo SDK 58 + React Native 0.88 + Expo Router, SecureStore, hardened Axios (`react-native-http`), TanStack Query, Zod, Reanimated 4, FlashList v2, `@expo/ui`, Jest + RNTL + Maestro E2E, static `EXPO_PUBLIC_*` secret checks. |
-| 📲 | [**iOS Native**](#-ios-native--swiftui-6--uikit) | `.xcodeproj` (`iphoneos`), `project.yml`, `Podfile` | SwiftUI 6+ (`TabView`, `NavigationStack`, `.sheet`, Liquid Glass) + UIKit (`ios-ui-hig`, `ios-app`), iPhone Simulator runner (`ios-dev.mjs` + `xcrun simctl` + `xcrun mcpbridge`), App Attest (`DCAppAttestService`), Keychain + Secure Enclave (`ios-security-attest`), APNs, SwiftData/Core Data/GRDB + `sqlite-vec`, Metal 4, Apple AI, TestFlight shipping. |
-| 🤖 | [**Android Native**](#-android-native--kotlin--jetpack-compose) | `app/build.gradle(.kts)`, `AndroidManifest.xml` | Kotlin 2.1+ & Jetpack Compose + Material 3 (`enableEdgeToEdge()`, `WindowInsets`, Dynamic Color — `android-ui-compose`, `android-app`), Room / SQLDelight / Proto DataStore (`android-persistence`), Play Integrity + Keystore/StrongBox + Tink AEAD (`android-security-integrity`), `android-dev.mjs` + `check-android-security.mjs`, Android Emulator & Play Console AAB shipping. |
+| 📲 | [**iOS Native**](#-ios-native--swiftui-6--uikit) | `.xcodeproj` (`iphoneos`), `project.yml`, `Podfile` | SwiftUI 6+ (`TabView`, `NavigationStack`, `.sheet`, Liquid Glass) + UIKit (`ios-ui-hig`, `ios-app`), Simulator & real-device runner (`ios-dev.mjs` + `simctl` + `devicectl` + `mcpbridge`), App Attest (`DCAppAttestService`), Keychain + Secure Enclave (`ios-security-attest`), SwiftData/GRDB + `sqlite-vec`, Metal 4, Apple AI, TestFlight shipping. |
+| 🤖 | [**Android Native**](#-android-native--kotlin--jetpack-compose) | `app/build.gradle(.kts)`, `AndroidManifest.xml` | Kotlin 2.1+ & Jetpack Compose + Material 3 Expressive (`enableEdgeToEdge()`, `WindowInsets`, Dynamic Color — `android-ui-compose`, `android-app`), Room / SQLDelight / Proto DataStore (`android-persistence`), Play Integrity + Keystore/StrongBox + Tink AEAD (`android-security-integrity`), `android-dev.mjs` + `check-android-security.mjs`, Emulator & Play Console AAB shipping. |
 | 🍎 | [**macOS / Apple**](#-macos--apple--swiftui-6--appkit) | `.xcodeproj` (`macosx`), `.xcworkspace`, `Package.swift` | SwiftUI 6+ (Liquid Glass, `NavigationSplitView`, `Settings`, `Commands`) + AppKit/UIKit (`macos-ui-hig`), Metal 4, MLX Swift, Apple AI (Foundation Models), GRDB + `sqlite-vec` + FTS5, entitlement audits, `xcodebuild` + `XCUITest`, signed DMG/pkg shipping. |
 
 **Web frontend tracks** (when applicable): ⚛️ `react` · 🅰️ `angular` · 💚 `vue` · 🔥 `svelte` · 🔌 `react-api` · 🌀 `react-inertia`.
@@ -100,9 +100,9 @@ npx --yes start-vibing-stacks@latest doctor
 
 <img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-python.svg" alt="Python stack visual flow: Auto-Discovery from pyproject.toml and uv, PEP 723 local scripts scaling to FastAPI Django 6 and SQLAlchemy, static Python security and PyJWT Argon2id floors, mypy ruff pytest and pip-audit quality gates" width="840" />
 
-### 🦀 Rust Native — Cargo Workspace, Tokio & Axum
+### 🦀 Rust Native — Pure Modular Workspace, Tokio, Ratatui & Tauri v2
 
-<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-rust.svg" alt="Rust Native stack visual flow: Auto-Discovery from Cargo.toml Workspace and xtask, layered crates with pure zero-IO proto Tokio Axum rusqlite sqlite-vec and SQLx, forbid unsafe_code cargo-audit cargo-deny rustls aws-lc-rs AEAD Argon2 cap-std and check-rust-security, rust-dev.mjs doctor fmt clippy -D warnings nextest insta proptest and xtask check-deps quality gates" width="840" />
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/stack-rust.svg" alt="Rust Native stack visual flow: Auto-Discovery from Cargo.toml src-tauri crates apps Ratatui and Tauri v2, Pure modular core with rust-code-organization Tokio Axum 0.8 rmcp rusqlite sqlite-vec and Tauri IPC, forbid unsafe_code secrecy cap-std rustls aws-lc-rs cargo-audit deny.toml and svs doctor Cargo CVEs, rust-dev.mjs init verify fmt clippy -D warnings nextest insta proptest xtask check-deps and check-rust-security quality gates" width="840" />
 
 ### 📱 React Native — Expo SDK 58
 
@@ -126,13 +126,13 @@ npx --yes start-vibing-stacks@latest doctor
 
 Write once, stay consistent across every coding CLI and IDE your team uses:
 
-| | Target | Rules & Policy | Skills & Agents | Hooks & Coordination |
+| | Target | Rules & Policy | Skills & Agents | Hooks, Wake & Coordination |
 |---|---|---|---|---|
-| 🟠 | **Claude Code** | `CLAUDE.md` + `.claude/memories/` | `.claude/skills/` + `.claude/agents/` | Full lifecycle hooks (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PreCompact`, `PostCompact`, `Stop`) |
-| 🟢 | **Codex CLI** | `AGENTS.md` | `.agents/skills/` (open standard, stack-scoped) | `.codex/hooks.json` (`svs-bridge.mjs` + `apply_patch` leases) + MCP in `.codex/config.toml` |
-| 🖱️ | **Cursor** | `AGENTS.md` + `.cursor/rules/svs-policy.mdc` | `.agents/skills/` (native Cursor discovery) | `.cursor/hooks.json` (`svs-bridge.mjs` + `afterFileEdit`) + normalized `.cursor/mcp.json` |
-| ⚡ | **Grok** | `AGENTS.md` | `.grok/skills/` (stack-scoped) + `.grok/agents/` | Shared SVS hooks via `.grok/hooks.json` + MCP in `.grok/config.toml` |
-| 🌙 | **Kimi Code** | `AGENTS.md` | `.kimi-code/skills/` (stack-scoped) + `.kimi-code/agents/` | Shared SVS hooks + MCP in `.kimi-code/mcp.json` |
+| 🟠 | **Claude Code** | `CLAUDE.md` + `.claude/memories/` | `.claude/skills/` + `.claude/agents/` | Full lifecycle hooks (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PreCompact`, `PostCompact`, `Stop`, `workflow-guard`) + native socket wake (`wake:socket`) |
+| 🟢 | **Codex CLI** | `AGENTS.md` | `.agents/skills/` (open standard, stack-scoped) | `.codex/hooks.json` (`svs-bridge.mjs` + `apply_patch` leases) + `.codex/config.toml` MCP + `codex queue --thread` wake (`wake:cli`) |
+| 🖱️ | **Cursor** | `AGENTS.md` + `.cursor/rules/svs-policy.mdc` | `.agents/skills/` (native Cursor discovery) | `.cursor/hooks.json` (`svs-bridge.mjs v2.2.0` lossless `postToolUse` / `postToolUseFailure` + `afterFileEdit`) + `.cursor/mcp.json` + `.cursor/cli.json` + Cloud Agent wake (`wake:cloud`) |
+| ⚡ | **Grok** | `AGENTS.md` | `.grok/skills/` (stack-scoped) + `.grok/agents/` | `.grok/hooks.json` + `.grok/config.toml` MCP + `~/.grok/leader.sock` ACP interjection (`wake:leader`) |
+| 🌙 | **Kimi Code** | `AGENTS.md` | `.kimi-code/skills/` (stack-scoped) + `.kimi-code/agents/` | Shared SVS hooks + `.kimi-code/mcp.json` + local KAP REST wake (`wake:kap`) |
 
 <details>
 <summary><strong>📂 Inspect everything written into your repository</strong></summary>
@@ -145,16 +145,16 @@ your-project/
 ├── .claude/
 │   ├── agents/                      # 7 specialist agents (security-auditor, tester, documenter, commit-manager, ...)
 │   ├── commands/                    # /spec · /feature · /fix · /research · /validate · /svs-peers · /commit-mine
-│   ├── config/                      # mcp-active.json, svs-manifest.json, stack configs
-│   ├── hooks/                       # prompt-router.ts, skill-sync.ts, svs-bridge.mjs, pre/post-tool-use.ts, pre/post-compact.ts, stop-validator.ts, scope.ts
+│   ├── config/                      # active-project.json, mcp-active.json, svs-manifest.json, stack configs
+│   ├── hooks/                       # _state.ts, _wake.ts, peers.ts, scope.ts, svs-bridge.mjs, svs-run.mjs, prompt-router.ts, skill-sync.ts, workflow-guard.ts, pre/post-tool-use.ts, pre/post-compact.ts, stop-validator.ts
 │   ├── memories/                    # Lean critical boot memories + on-demand routed memories (incl. skill-authoring-sync.md)
 │   ├── skills/                      # Clean engineering shared + stack + frontend skills (plus your custom project skills)
-│   └── state/                       # Runtime-only (gitignored): sessions/, locks/, inbox/, handoffs.jsonl
+│   └── state/                       # Runtime-only (gitignored): sessions/ (0o600), locks/, inbox/, handoffs.jsonl
 ├── .codex/                          # config.toml (MCP) + hooks.json (cross-model leases & handoffs)
-├── .cursor/                         # rules/svs-policy.mdc + mcp.json (normalized) + hooks.json (non-destructive merge)
+├── .cursor/                         # rules/svs-policy.mdc + mcp.json (normalized) + hooks.json + cli.json
 ├── .grok/                           # Stack-scoped skills, native agents, hooks, MCP config
 ├── .kimi-code/                      # Stack-scoped skills, native agents, local config, MCP config
-├── scripts/                         # Zero-dep stack validators (manifest, layout, entitlements, Expo secrets)
+├── scripts/                         # Zero-dep stack runners & validators (rust-dev, ios-dev, android-dev, macos-dev, security checks)
 └── .github/workflows/               # ci.yml & security.yml (only seeded when workflows/ is empty)
 ```
 
@@ -162,12 +162,38 @@ your-project/
 
 ---
 
-## 🤝 Multi-Instance Coordination
+## 🤝 Multi-Instance Coordination & Active Peer Wake-Up
 
-Running multiple Claude Code, Codex CLI, Cursor, Grok, or Kimi sessions in the same repository at the same time? `start-vibing-stacks` prevents them from overwriting each other's work or bundling someone else's dirty files into your commit:
+Running multiple Claude Code, Codex CLI, Cursor, Grok, or Kimi sessions in the same repository at the same time? `start-vibing-stacks` prevents them from overwriting each other's files, keeps commits cleanly isolated, and lets peers **wake idle sessions natively**:
+
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/multi-instance-wake.svg" alt="Cross-Model Multi-Instance Bus and Active Peer Wake-Up architecture diagram: peers.ts notify routes through .claude/state/ and zero-dep _wake.ts to wake idle Claude Code, Codex CLI, Grok Build, Kimi Code, and Cursor Cloud Agents natively, with automatic lossless SVS inbox fallback for Cursor local IDE and --queue-only" width="840" />
+
+### Active Wake-Up Matrix (`peers.ts notify`)
+
+| Target | Badge | Wakes Idle Peer? | Native Transport (`_wake.ts`) | Prerequisite / Fallback |
+|---|---|---|---|---|
+| **Claude Code** | `wake:socket` | **Yes** | Unix socket / Windows named pipe NDJSON (`CLAUDE_CODE_MESSAGING_SOCKET` + `0o600` token, scrubbed on archive) | Claude Code `v2.1.224+` (except `--bare`) |
+| **Codex CLI** | `wake:cli` | **Yes** | `codex queue --thread <id> --message <msg>` (+ automatic `--resume` retry if unloaded) | Codex CLI `v0.149.0+` |
+| **Grok Build** | `wake:leader` | **Yes** | 4-byte BE framed JSON-RPC ACP on `~/.grok/leader.sock` (`register` → `initialize` → `x.ai/session/interjection`) | Requires `[cli] use_leader = true` in `~/.grok/config.toml` or `grok --leader` |
+| **Kimi Code** | `wake:kap` | **Yes** | Loopback KAP REST discovery (`~/.kimi-code/server/instances/*.json` + Bearer token) → `POST /api/v1/sessions/{id}/prompts` | Requires **Kimi Desktop** or **`kimi web`** |
+| **Cursor Cloud** | `wake:cloud` | **Yes** | `POST /v1/agents/{id}/runs` (+ automatic `409 agent_busy` → `delivery: "steer"` retry) | Cloud Agent session (`bc-*`) + `CURSOR_API_KEY` |
+| **Cursor IDE (local)** | `inbox-only` | No external IPC | Automatic lossless SVS inbox (`.claude/state/inbox/<id>.jsonl`) | Delivered automatically on next `postToolUse` / `postToolUseFailure` / `sessionStart` |
+
+Whenever a target's prerequisite is inactive (or `--queue-only` is passed), `peers.ts notify` automatically falls back to the lossless SVS inbox — **zero messages are ever lost**.
+
+```bash
+# Inspect active peers, leased files, and live wake capability badges
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" list
+
+# Wake an idle peer natively (falls back cleanly to lossless SVS inbox if unavailable)
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" notify <session-id> "Schema migrated; safe to rebase"
+
+# Queue into the peer's inbox without waking it
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" notify <session-id> "FYI: updated types" --queue-only
+```
 
 - **Per-file leases (`.claude/state/locks/`):** `PreToolUse` blocks editing a file actively leased by a live peer session; leases auto-release once committed or stale.
-- **Peer discovery & handoffs:** run `/svs-peers` to see active sessions, touched files, and cross-model notes written to `.claude/state/handoffs.jsonl`.
+- **Peer handoffs:** `/svs-peers` surfaces active sessions, touched files, and cross-model notes from `.claude/state/handoffs.jsonl`.
 - **Atomic scoped commits:** `scope.ts` commits **only the files your session touched**, leaving peers' uncommitted edits untouched.
 
 > [!WARNING]
@@ -181,10 +207,11 @@ Running multiple Claude Code, Codex CLI, Cursor, Grok, or Kimi sessions in the s
 
 ## 🛡️ Security & Verification Built In
 
-- **Pre-commit `security-auditor` with VETO power:** checks auth, IDOR, SSRF, SQLi/XSS, secret exposure, OWASP Agentic Top 10 (2026), and current CVE floors from `security-baseline/cve-watchlist.md`.
-- **Fail-closed release gates:** the exact npm tarball is checked for unexpected files, private paths, binary payloads, and credential patterns; source recommendations and multi-ecosystem lockfiles are checked against Dec 2026 floors.
-- **Automated local verification:** web UI changes run headless Playwright checks on `127.0.0.1`; Expo runs Jest + RNTL; iOS runs `ios-dev.mjs` (`xcodebuild` + iPhone Simulator / `xcrun mcpbridge`); Android runs `android-dev.mjs` (Gradle JVM + Compose UI tests on Android Emulator); macOS runs `xcodebuild`; static stack scripts validate Vite manifests, Laravel layouts, Expo `EXPO_PUBLIC_*` env vars, Apple entitlements, and Android security configs.
-- **Clear safety boundaries:** installed policies strictly refuse impersonation (phishing, fake bank/charity branding) and unauthorized scanning of third-party systems, and never attempt to bypass model provider safety controls.
+- **Pre-commit `security-auditor` with VETO power:** audits auth, IDOR, SSRF, SQLi/XSS, secret exposure, OWASP Agentic Top 10 (2026), hybrid PQC compliance, and multi-ecosystem CVE floors from `security-baseline/cve-watchlist.md`.
+- **Multi-ecosystem offline CVE scanning (`svs doctor`):** inspects npm (`package-lock.json` / `pnpm-lock.yaml` / `bun.lock`), Cargo (`Cargo.lock` / `Cargo.toml` recursively including `src-tauri/`), PyPI (`requirements*.txt` / `uv.lock`), and Composer (`composer.lock`) against current security floors.
+- **Hardened CLI & fail-closed npm tarball gates:** runtime dependencies are pinned above `CVE-2026-137201` (`semver ^7.8.6`) with zero legacy transitive bloat, and every release checks the exact packed tarball for unexpected files, private paths, binary payloads, and credential patterns.
+- **Automated local verification:** web UI changes run headless Playwright on `127.0.0.1`; Rust runs `rust-dev.mjs` (`fmt` + `clippy -D warnings` + `nextest` + `xtask check-deps` + `check-rust-security.mjs`); Expo runs Jest + RNTL + `expo export`; iOS runs `ios-dev.mjs` (`xcodebuild` + Simulator/device + `xcrun mcpbridge`); Android runs `android-dev.mjs` (Gradle JVM + Compose UI tests); macOS runs `xcodebuild`.
+- **Contextual security calibration:** installed policies strictly refuse phishing/impersonation, unauthorized third-party scanning, and safety bypasses while avoiding false-positive lexical blocks on legitimate defensive engineering (`test/model-behavior-eval.test.ts`).
 
 ---
 
@@ -192,8 +219,8 @@ Running multiple Claude Code, Codex CLI, Cursor, Grok, or Kimi sessions in the s
 
 | Command | Description |
 |---|---|
-| `npx --yes start-vibing-stacks@latest` | Interactive setup (new repo) or Home launcher & session picker (existing repo). |
-| `npx --yes start-vibing-stacks@latest doctor [--ci] [--strict] [--json]` | Offline repo health check: `CLAUDE.md` budget, `.agents/skills/` spec, Cursor/Codex/Kimi/Grok MCP syntax, multi-instance bus, and Dec 2026 CVE floors (alias: `check`). |
+| `npx --yes start-vibing-stacks@latest` | Interactive setup (new repo) or Home launcher & live session picker (existing repo). |
+| `npx --yes start-vibing-stacks@latest doctor [--ci] [--strict] [--json]` | Offline repo health check: `CLAUDE.md` budget, `.agents/skills/` spec, Cursor/Codex/Kimi/Grok MCP schemas, multi-instance wake bus, and npm/Cargo/PyPI/Composer CVE floors (alias: `check`). |
 | `npx --yes start-vibing-stacks@latest migrate` | Dry-run diff comparing installed skills, hooks, agents, and targets against the latest release. |
 | `npx --yes start-vibing-stacks@latest migrate --apply` | Apply updates idempotently and open the launcher. |
 | `npx --yes start-vibing-stacks@latest migrate --apply --no-launch` | Apply updates and exit (ideal for scripts/CI). |
@@ -208,7 +235,7 @@ If installed locally/globally, the short alias `svs` is also available.
 
 ## ⚙️ Requirements
 
-- **CLI runtime:** Node.js ≥ 20 (or Bun)
+- **CLI runtime:** Node.js ≥ 20.17 (or Bun)
 - **Target projects:** per-stack runtimes listed in [Supported Stacks](#-supported-stacks)
 
 ---
@@ -218,10 +245,10 @@ If installed locally/globally, the short alias `svs` is also available.
 ```bash
 npm ci
 npm run build   # TypeScript strict compile → dist/
-npm test        # 13 offline suites, including package disclosure, recommendation/CVE, memory-pipeline, doctor, migration, model-behavior-eval, and flow checks
+npm test        # 13 offline suites (router, multi-instance, repo-lint, setup-migrate, package-security, CVE floors, memory, sessions, compaction, skill-sync, doctor, flow-simulation + live wake E2E, model-behavior-eval)
 ```
 
-Pushing a `package.json` version bump to `main` triggers [`.github/workflows/auto-release.yml`](.github/workflows/auto-release.yml), which builds, tags, creates a GitHub Release, and publishes to npm. Include `[skip release]` in the commit body for non-release commits.
+Pushing a `package.json` version bump to `main` triggers [`.github/workflows/auto-release.yml`](.github/workflows/auto-release.yml), which tests, builds, tags, creates a GitHub Release, and publishes to npm with provenance. Include `[skip release]` in the commit body for docs-only commits.
 
 - **Releases:** [github.com/0x57-1/start-vibing-stacks/releases](https://github.com/0x57-1/start-vibing-stacks/releases)
 - **Issues & Feature Requests:** [github.com/0x57-1/start-vibing-stacks/issues](https://github.com/0x57-1/start-vibing-stacks/issues)
