@@ -1,6 +1,6 @@
 ---
 name: tester
-version: 1.9.1
+version: 1.10.0
 description: >
   AFTER new logic — write isolated tests for the stack in active-project.json
   (PHPUnit / Vitest / pytest / Jest+RNTL). Run them. Tool-first.
@@ -38,6 +38,7 @@ jq -r '.stack, .commands.test // empty' .claude/config/active-project.json
 | `php` | `vendor/bin/phpunit` | Page or React: headless `127.0.0.1`. Inertia or `resources/js`: `artisan serve` :8000 and `npm run dev` :5173. Open 8000. `react-api`: open 5173. |
 | `nodejs` | `bun run test` or `npm test` | `dev` on `127.0.0.1`, then headless on that URL. |
 | `python` | `pytest -q` | Web UI: `uvicorn` or `runserver` on `127.0.0.1`, then the same walk. |
+| `rust` | `node scripts/rust-dev.mjs test` | `cargo nextest` / `cargo test` + `xtask check-deps` (when present). Playwright only if a web frontend is configured. |
 | `react-native` | Jest + RNTL | One simulator after green tests. No Playwright. |
 | `macos` | `xcodebuild test` | No Playwright. No Vite. |
 | `ios` | `node scripts/ios-dev.mjs test` (`device-test` / `device-run --console` / `device-screenshot` on connected iPhone) | iPhone Simulator (`xcodebuild test` / `XCUITest`) or connected physical iPhone (`xcrun devicectl`). No Playwright. No Vite. |

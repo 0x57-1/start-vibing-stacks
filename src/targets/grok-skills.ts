@@ -83,6 +83,7 @@ const STACK_BUNDLED_EXTRA: Record<string, readonly string[]> = {
   nodejs: ['react-server-components'],
   php: [],
   python: [],
+  rust: [],
   macos: [],
   ios: [
     'apple-security',
@@ -136,6 +137,11 @@ export const GROK_CURATED_SKILL_NAMES = [
   'pydantic-validation',
   'api-security-python',
   'python-patterns',
+  'rust-workspace',
+  'rust-async-axum',
+  'rust-persistence',
+  'rust-security',
+  'rust-testing',
   'expo-router',
   'expo-modules',
   'expo-testing',
@@ -640,6 +646,7 @@ export function memoryIndexSkillBody(
     '| `macos-native.md` | SwiftUI + AppKit/UIKit, SwiftData/GRDB + sqlite-vec, Metal 4, MLX/CoreML (macOS only) |',
     '| `ios-native.md` | SwiftUI + UIKit, iPhone Simulator, App Attest, Secure Enclave, APNs, TestFlight (iOS only) |',
     '| `android-native.md` | Kotlin + Jetpack Compose M3, Room/SQLDelight/DataStore, Play Integrity, StrongBox, FCM, Emulator (Android only) |',
+    '| `rust-native.md` | Cargo Workspace, xtask graph checks, Tokio/Axum async hygiene, rusqlite+sqlite-vec/SQLx, rustls/AEAD/cargo-deny (Rust only) |',
     '| `react-native-authorization.md` | Owned Expo app rules (react-native stack only) |',
     '| `expo-router-modules.md` | Expo Router and native modules (react-native stack only) |',
     '| `mobile-secure-coding.md` | SecureStore; no tokens in EXPO_PUBLIC (react-native stack only) |',
@@ -745,7 +752,7 @@ function bundledSkillMd(name: string): string | null {
     const p = join(PACKAGE_ROOT, 'stacks', 'frontend', fe, 'skills', name, 'SKILL.md');
     if (existsSync(p)) return p;
   }
-  for (const stack of ['nodejs', 'python', 'php', 'react-native', 'macos', 'ios', 'android'] as const) {
+  for (const stack of ['nodejs', 'python', 'rust', 'php', 'react-native', 'macos', 'ios', 'android'] as const) {
     const p = join(PACKAGE_ROOT, 'stacks', stack, 'skills', name, 'SKILL.md');
     if (existsSync(p)) return p;
   }

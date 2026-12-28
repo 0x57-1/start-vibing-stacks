@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 2.3.0
+version: 2.4.0
 description: >
   AFTER tester / BEFORE commit when auth, sessions, tokens, crypto, APIs,
   queries, uploads, webhooks, AI tool calls, SecureStore, App Attest, Play Integrity, or public env changed.
@@ -107,6 +107,11 @@ case "$STACK" in
     if command -v osv-scanner >/dev/null; then osv-scanner scan source -r .
     else echo "OSV scan unavailable; inspect gradle/libs.versions.toml and Gradle lockfiles manually" >&2
     fi ;;
+  rust)
+    if cargo audit --version >/dev/null 2>&1; then cargo audit
+    else echo "Install cargo-audit before approval" >&2; false
+    fi
+    if [ -f deny.toml ] && cargo deny --version >/dev/null 2>&1; then cargo deny check; fi ;;
 esac
 ```
 
@@ -142,13 +147,15 @@ Worm persist / rotate → `secrets-management` rotation section only.
 
 **Android** (`$STACK=android`) — no web cookie checks, no Playwright, no § Frontend. Secrets & tokens encrypted via Android Keystore (StrongBox) + Tink AEAD (`AES256-GCM`) — never plaintext `SharedPreferences`, plain DataStore, or Room columns; verify Play Integrity verdicts/nonces on backend (debug/emulator stubs strictly inside `BuildConfig.DEBUG`); no `usesCleartextTraffic="true"` or `<certificates src="user"/>` in release `network_security_config.xml`; no `debuggable="true"` or unguarded `exported="true"` IPC components in release; parameterized Room/SQLDelight queries only; no signing passwords in Gradle files; run `check-android-security.mjs`. Cite `android-security-integrity` / `android-persistence` / `crypto-post-quantum`.
 
-**Frontend** (web React / Angular / Vue / Svelte in the diff, `$STACK` is `php`, `nodejs`, or `python`) — token in storage; `VITE_*SECRET` / `NEXT_PUBLIC_*SECRET` / `NUXT_PUBLIC_*SECRET` / `PUBLIC_*SECRET`; unsanitized `dangerouslySetInnerHTML` / `bypassSecurityTrust*` / `v-html` / `{@html}`; SvelteKit `checkOrigin: false` or layout-only auth; `target="_blank"` without `rel="noopener noreferrer"`; axios cookie auth without `withCredentials: true` + boolean `withXSRFToken: true`.
+**Rust** (`$STACK=rust`) — no `danger_accept_invalid_certs(true)` / `danger_accept_invalid_hostnames(true)`; no `format!` SQL in `rusqlite`/`sqlx`; no `Command::new("sh"|"bash"|"cmd")` `-c` + `format!`; isolate `unsafe {` with `// SAFETY:` invariants (`#![forbid(unsafe_code)]` on `*-proto` crates); prefer `rustls` + `aws-lc-rs`, 256-bit AEAD (`chacha20poly1305`/`aes-gcm-siv`) + `argon2` + `zeroize`, `subtle::ConstantTimeEq`, `cap-std`, and `hickory-proto >= 0.26.2`; run `check-rust-security.mjs`, `cargo audit`, and `cargo deny check`. Cite `rust-security` / `rust-persistence` / `crypto-post-quantum`.
+
+**Frontend** (web React / Angular / Vue / Svelte in the diff, `$STACK` is `php`, `nodejs`, `python`, or `rust` with web frontend) — token in storage; `VITE_*SECRET` / `NEXT_PUBLIC_*SECRET` / `NUXT_PUBLIC_*SECRET` / `PUBLIC_*SECRET`; unsanitized `dangerouslySetInnerHTML` / `bypassSecurityTrust*` / `v-html` / `{@html}`; SvelteKit `checkOrigin: false` or layout-only auth; `target="_blank"` without `rel="noopener noreferrer"`; axios cookie auth without `withCredentials: true` + boolean `withXSRFToken: true`.
 
 ## 4. Report
 
 ```
 VERDICT: PASS | VETO
-Stack: <php|nodejs|python|react-native|macos|ios|android>
+Stack: <php|nodejs|python|rust|react-native|macos|ios|android>
 CWE:
 - [SEV] <file>:<line> CWE-### — <pattern> — fix: <one line>
 CVE:

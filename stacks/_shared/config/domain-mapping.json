@@ -1,5 +1,5 @@
 {
-  "$sv-version": "1.3.0",
+  "$sv-version": "1.4.0",
   "$schema": "Domain mapping - maps file patterns to documentation domains",
   "domains": {
     "authentication": {
@@ -7,11 +7,11 @@
       "description": "User authentication, sessions, tokens, device attestation"
     },
     "api": {
-      "patterns": ["**/api/**", "**/routes/**", "**/routers/**", "**/controllers/**", "**/Services/**", "**/Networking/**", "**/network/**"],
-      "description": "API endpoints, HTTP clients, and services"
+      "patterns": ["**/api/**", "**/routes/**", "**/routers/**", "**/controllers/**", "**/handlers/**", "**/Services/**", "**/Networking/**", "**/network/**", "**/apps/**"],
+      "description": "API endpoints, HTTP clients, daemons, and services"
     },
     "database": {
-      "patterns": ["**/models/**", "**/Models/**", "**/migrations/**", "**/db/**", "**/data/**", "**/schemas/**", "**/*.model.*", "**/*.schema.*", "**/*Dao.kt", "**/*Entity.kt"],
+      "patterns": ["**/models/**", "**/Models/**", "**/migrations/**", "**/db/**", "**/store/**", "**/*-store/**", "**/data/**", "**/schemas/**", "**/*.model.*", "**/*.schema.*", "**/*Dao.kt", "**/*Entity.kt"],
       "description": "Database models, schemas, migrations"
     },
     "ui-components": {
@@ -33,16 +33,16 @@
       "description": "Page routes, native screens, and layouts"
     },
     "utilities": {
-      "patterns": ["**/lib/**", "**/utils/**", "**/helpers/**", "**/common/**"],
-      "description": "Utility functions and helpers"
+      "patterns": ["**/lib/**", "**/utils/**", "**/helpers/**", "**/common/**", "**/crates/**"],
+      "description": "Library crates, utility functions, and helpers"
     },
     "testing": {
-      "patterns": ["**/tests/**", "**/Tests/**", "**/*.test.*", "**/*.spec.*", "**/*Test.php", "**/*Tests.swift", "**/*UITests.swift", "**/*Test.kt", "**/*AndroidTest.kt"],
+      "patterns": ["**/tests/**", "**/Tests/**", "**/*.test.*", "**/*.spec.*", "**/*Test.php", "**/*Tests.swift", "**/*UITests.swift", "**/*Test.kt", "**/*AndroidTest.kt", "**/*_test.rs", "**/*_tests.rs"],
       "description": "All test files"
     },
     "infrastructure": {
-      "patterns": ["**/docker*", "**/Dockerfile*", "**/.github/**", "**/scripts/**", "**/deploy/**"],
-      "description": "Docker, CI/CD, deployment"
+      "patterns": ["**/docker*", "**/Dockerfile*", "**/.github/**", "**/scripts/**", "**/deploy/**", "**/xtask/**", "**/Cargo.toml", "**/deny.toml"],
+      "description": "Docker, CI/CD, xtask, Cargo workspace config, deployment"
     }
   },
   "rules": {

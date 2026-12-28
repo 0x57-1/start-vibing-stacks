@@ -327,6 +327,26 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
 
   const iosNoWebCraft = routePrompt('redesign da tela principal com Liquid Glass e hero no iPhone', 'ios')!;
   assert.ok(!renderRouteDirective(iosNoWebCraft, 'claude').includes('frontend-design-craft'));
+
+  // v3.16.0: Rust Native stack routing (Cargo Workspace, Tokio/Axum, rusqlite+sqlite-vec, security, testing)
+  const rustWs = routePrompt('configure o Cargo.toml workspace com crates/*, xtask check-deps e #![forbid(unsafe_code)]', 'rust')!;
+  assert.ok(renderRouteDirective(rustWs, 'claude').includes('.claude/skills/rust-workspace/SKILL.md'));
+
+  const rustApi = routePrompt('crie um endpoint Axum com tower-http, Tokio CancellationToken e reqwest rustls', 'rust')!;
+  const rustApiOut = renderRouteDirective(rustApi, 'codex');
+  assert.ok(rustApiOut.includes('.agents/skills/rust-async-axum/SKILL.md'), rustApiOut);
+  assert.ok(rustApiOut.includes('.agents/skills/rust-security/SKILL.md'), rustApiOut);
+
+  const rustDb = routePrompt('configure 3 bancos SQLite com rusqlite bundled, sqlite-vec, WAL e migrations', 'rust')!;
+  assert.ok(renderRouteDirective(rustDb, 'grok').includes('.grok/skills/rust-persistence/SKILL.md'));
+
+  const rustCrypto = routePrompt('implemente cofre com chacha20poly1305, argon2, zeroize, deny.toml e hickory-proto >= 0.26.2', 'rust')!;
+  const rustCryptoOut = renderRouteDirective(rustCrypto, 'claude');
+  assert.ok(rustCryptoOut.includes('.claude/skills/rust-security/SKILL.md'), rustCryptoOut);
+  assert.ok(rustCryptoOut.includes('.claude/skills/crypto-post-quantum/SKILL.md'), rustCryptoOut);
+
+  const rustTest = routePrompt('adicione snapshot tests com insta e property tests com proptest via cargo nextest', 'rust')!;
+  assert.ok(renderRouteDirective(rustTest, 'claude').includes('.claude/skills/rust-testing/SKILL.md'));
 });
 
 if (failed > 0) {

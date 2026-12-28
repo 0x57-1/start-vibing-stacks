@@ -282,6 +282,43 @@ test('v3.12.0 iOS Simulator upgrades, Android Native stack, and stack flow SVGs 
   assert.ok(rnTheme.includes('Mobile Design Craft (Anti-AI-Slop)'));
 });
 
+test('v3.16.0 Rust Native stack ships complete skills, scripts, workflows, template, and SVG', () => {
+  const rustStack = JSON.parse(readFileSync(join(ROOT, 'stacks/rust/stack.json'), 'utf8')) as {
+    id: string;
+    frameworks: Array<{ id: string }>;
+    databases: Array<{ id: string }>;
+    commands: Record<string, string>;
+    qualityGates: Array<{ name: string }>;
+  };
+  assert.equal(rustStack.id, 'rust');
+  assert.ok(rustStack.frameworks.some((f) => f.id === 'workspace-daemon'));
+  assert.ok(rustStack.frameworks.some((f) => f.id === 'axum'));
+  assert.ok(rustStack.databases.some((d) => d.id === 'sqlite'));
+  assert.ok(rustStack.databases.some((d) => d.id === 'postgresql'));
+  assert.ok(rustStack.commands.test?.includes('rust-dev.mjs'));
+  assert.ok(rustStack.qualityGates.length >= 4);
+
+  for (const rel of [
+    'stacks/rust/memories/rust-native.md',
+    'stacks/rust/skills/rust-workspace/SKILL.md',
+    'stacks/rust/skills/rust-async-axum/SKILL.md',
+    'stacks/rust/skills/rust-persistence/SKILL.md',
+    'stacks/rust/skills/rust-security/SKILL.md',
+    'stacks/rust/skills/rust-testing/SKILL.md',
+    'stacks/rust/scripts/rust-dev.mjs',
+    'stacks/rust/scripts/check-rust-security.mjs',
+    'stacks/rust/workflows/ci.yml',
+    'stacks/rust/workflows/security.yml',
+    'templates/CLAUDE-rust.md',
+    'docs/assets/stack-rust.svg',
+  ]) {
+    assert.equal(existsSync(join(ROOT, rel)), true, `missing ${rel}`);
+  }
+
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes('docs/assets/stack-rust.svg'));
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

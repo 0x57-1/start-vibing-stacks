@@ -42,6 +42,11 @@ const STACK_SIGNATURES: StackSignature[] = [
   { id: 'python', files: ['Pipfile'], weight: 85, reason: 'Pipfile detected' },
   { id: 'python', files: ['setup.py'], weight: 75, reason: 'setup.py detected' },
 
+  // Rust Native (Cargo Workspace / Tokio / Axum)
+  { id: 'rust', files: ['Cargo.toml'], weight: 95, reason: 'Cargo.toml detected' },
+  { id: 'rust', files: ['Cargo.lock'], weight: 90, reason: 'Cargo.lock detected' },
+  { id: 'rust', files: ['rust-toolchain.toml'], weight: 85, reason: 'rust-toolchain.toml detected' },
+
   // React Native / Expo — score above generic package.json so empty-ish Expo wins
   { id: 'react-native', files: ['app.json'], weight: 70, reason: 'app.json detected' },
   { id: 'react-native', files: ['app.config.ts'], weight: 90, reason: 'Expo app.config.ts detected' },
@@ -356,5 +361,48 @@ export function detectReactNativeFramework(projectDir: string): string | null {
   ) {
     return 'expo-blank';
   }
+  return null;
+}
+
+/** Detect framework / workspace architecture within a Rust project. */
+export function detectRustFramework(projectDir: string): string | null {
+  const tomls: string[] = [];
+  const rootCargo = join(projectDir, 'Cargo.toml');
+  let rootContent = '';
+  if (existsSync(rootCargo)) {
+    try {
+      rootContent = readFileSync(rootCargo, 'utf8');
+      tomls.push(rootContent);
+    } catch {
+      /* ignore */
+    }
+  }
+  for (const sub of ['crates', 'apps']) {
+    const dir = join(projectDir, sub);
+    if (!existsSync(dir)) continue;
+    try {
+      for (const entry of readdirSync(dir)) {
+        const memberCargo = join(dir, entry, 'Cargo.toml');
+        if (existsSync(memberCargo)) {
+          try {
+            tomls.push(readFileSync(memberCargo, 'utf8'));
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const combined = tomls.join('\n').toLowerCase();
+  if (/\[workspace\]/.test(rootContent) || existsSync(join(projectDir, 'xtask', 'Cargo.toml'))) {
+    return 'workspace-daemon';
+  }
+  if (/\baxum\b/.test(combined)) return 'axum';
+  if (/\bactix-web\b/.test(combined)) return 'actix';
+  if (/\btonic\b/.test(combined)) return 'tonic';
+  if (/\b(?:ratatui|clap)\b/.test(combined)) return 'cli-tui';
   return null;
 }

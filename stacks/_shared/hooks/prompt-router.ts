@@ -1,4 +1,4 @@
-// @sv-version: 2.10.0
+// @sv-version: 2.11.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -314,7 +314,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   // 3b. Cryptography & Post-Quantum Readiness (on-demand)
   if (
-    /\b(criptograf[a-z\u00e0-\u00ff]*|cryptograph[a-z]*|p[oó]s[- ]qu[aâ]ntic[ao]?s?|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|app\s*attest|dcappattest|devicecheck|play\s*integrity|strongbox|android\s*keystore|tink\b|biometricprompt|network_security_config|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
+    /\b(criptograf[a-z\u00e0-\u00ff]*|cryptograph[a-z]*|p[oó]s[- ]qu[aâ]ntic[ao]?s?|post[- ]quantum|\bpqc\b|ml[- ]?kem|ml[- ]?dsa|slh[- ]?dsa|x-?wing|x25519mlkem|kyber|dilithium|argon2|chacha20|aes[- ]?(128|256|gcm|cbc)|fernet|blind\s+index|hkdf|key\s+rotation|rota[cç][aã]o\s+de\s+chaves?|cryptokit|keychain|secure\s+enclave|app\s*attest|dcappattest|devicecheck|play\s*integrity|strongbox|android\s*keystore|tink\b|biometricprompt|network_security_config|rustls|aws[- ]lc[- ]rs|zeroize|cap[- ]std|hickory[- ]proto|cargo[- ]deny|deny\.toml|cargo[- ]audit|jwt\s+(sign|verify|alg)|encrypt(ion)?|decrypt(ion)?|cifra(r|gem)?)\b/i.test(
       clean
     )
   ) {
@@ -322,6 +322,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     if (stackNorm === 'macos') cryptoSkills.push('apple-security');
     if (stackNorm === 'ios') cryptoSkills.push('apple-security', 'ios-security-attest');
     if (stackNorm === 'android') cryptoSkills.push('android-security-integrity');
+    if (stackNorm === 'rust') cryptoSkills.push('rust-security');
     addMatch({
       domain: 'cryptography',
       memories: [],
@@ -456,6 +457,70 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
       domain: 'android-persistence',
       memories: [],
       skills: ['android-persistence'],
+    });
+  }
+
+  // 4c-rust. Rust Native (Cargo Workspace / Tokio / Axum / SQLite+sqlite-vec / SQLx / Security / Testing)
+  if (
+    stackNorm === 'rust' &&
+    /\b(cargo\.toml|workspace|xtask|check[- ]deps|cargo_metadata|clippy|rustfmt|thiserror|anyhow|tracing|clap\b|uuid\b|blake3|crates\/|forbid\(unsafe_code\)|rust-dev)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'rust-workspace',
+      memories: [],
+      skills: ['rust-workspace'],
+    });
+  }
+
+  if (
+    stackNorm === 'rust' &&
+    /\b(tokio|axum|tower[- ]http|tungstenite|reqwest|actix|tonic|grpc|vsock|dashmap|spawn_blocking|cancellationtoken|utoipa|ts[- ]rs|websocket|daemon|async|http|api|rota|endpoint)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'rust-async',
+      memories: [],
+      skills: ['rust-async-axum'],
+    });
+  }
+
+  if (
+    stackNorm === 'rust' &&
+    /\b(rusqlite|sqlite[- ]vec|sqlite|sqlx|sea[- ]orm|diesel|wal\b|migrations?|migra[cç][aã]o|banco\s+de\s+dados|persist[eê]ncia|blake3|postgres)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'rust-persistence',
+      memories: [],
+      skills: ['rust-persistence'],
+    });
+  }
+
+  if (
+    stackNorm === 'rust' &&
+    /\b(cargo[- ]audit|cargo[- ]deny|deny\.toml|unsafe\b|rustls|aws[- ]lc[- ]rs|cap[- ]std|wasmtime|rmcp|rhai|hickory|keyring|zeroize|sandbox|seguran[cç]a|security)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'rust-security',
+      memories: [],
+      skills: ['rust-security'],
+    });
+  }
+
+  if (
+    stackNorm === 'rust' &&
+    /\b(cargo\s+test|nextest|insta\b|proptest|snapshot|oneshot|teste?s?|testing)\b/i.test(clean)
+  ) {
+    addMatch({
+      domain: 'rust-testing',
+      memories: [],
+      skills: ['rust-testing'],
     });
   }
 

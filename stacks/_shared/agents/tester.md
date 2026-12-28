@@ -1,7 +1,7 @@
 ---
 name: tester
-version: 1.9.0
-description: "AUTOMATICALLY invoke AFTER implementing any function or utility. Picks the stack from active-project.json and runs that stack's check. PHP or React UI: boots 127.0.0.1 headless (artisan + Vite) without asking. Expo is Jest. iOS/macOS is xcodebuild (iPhone Simulator on iOS). Android is Gradle via android-dev.mjs (JUnit 5 + Compose UI tests on Android Emulator). Podman only when a test needs a database."
+version: 1.10.0
+description: "AUTOMATICALLY invoke AFTER implementing any function or utility. Picks the stack from active-project.json and runs that stack's check. PHP or React UI: boots 127.0.0.1 headless (artisan + Vite) without asking. Rust runs cargo test / nextest via rust-dev.mjs (+ xtask check-deps). Expo is Jest. iOS/macOS is xcodebuild (iPhone Simulator on iOS). Android is Gradle via android-dev.mjs (JUnit 5 + Compose UI tests on Android Emulator). Podman only when a test needs a database."
 model: claude-sonnet-5-5
 tools: Read, Write, Edit, Bash, Grep, Glob
 skills: test-coverage, playwright-automation
@@ -24,6 +24,7 @@ This tells you which framework to use:
 | `php` | `vendor/bin/phpunit` | Page or React change: headless on `127.0.0.1`. Inertia or `resources/js`: `artisan serve` on 8000 **and** `npm run dev` on 5173. Open 8000. `react-api`: open 5173. |
 | `nodejs` | `bun run test` or `npm test` | `dev` on `127.0.0.1`. Headless Playwright on the URL it prints. |
 | `python` | `pytest` | Web UI: `uvicorn` or `runserver` on `127.0.0.1`, then the same headless walk. |
+| `rust` | `node scripts/rust-dev.mjs test` (`cargo nextest` / `cargo test` + `xtask check-deps`) | API/Daemon/CLI: in-process `oneshot` / isolated temp SQLite tests. Web UI (if present): headless Playwright on `127.0.0.1`. |
 | `react-native` | Jest + RNTL | One simulator after the tests, when a screen changed. No Playwright. |
 | `macos` | `xcodebuild test` | No Playwright. No Vite. The macOS app / Xcode Preview is the check. |
 | `ios` | `node scripts/ios-dev.mjs test` (`device-test` / `device-run --console` / `device-screenshot` on connected physical iPhone) | No Playwright. No Vite. iPhone Simulator (`XCUITest` / `#Preview`) or connected physical iPhone via `xcrun devicectl` is the check. |

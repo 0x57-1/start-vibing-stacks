@@ -1156,6 +1156,7 @@ export function ensureRuntimeArtefacts(projectDir: string, dryRun: boolean): Run
     android: ['android-dev.mjs', 'check-android-security.mjs'],
     macos: ['macos-dev.mjs', 'check-apple-entitlements.mjs'],
     python: ['check-python-security.mjs'],
+    rust: ['rust-dev.mjs', 'check-rust-security.mjs'],
     'react-native': ['check-expo-public-secrets.mjs'],
   };
   const activeStack = loadProjectConfig(projectDir)?.stack;

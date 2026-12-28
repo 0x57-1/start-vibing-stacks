@@ -12,6 +12,7 @@ import {
   detectNodeFramework,
   detectPythonFramework,
   detectReactNativeFramework,
+  detectRustFramework,
 } from './detector.js';
 import { autoInstall, installComposer, installClaudeCode } from './installer.js';
 import { loadStackConfig, setupProject } from './setup.js';
@@ -24,6 +25,7 @@ const STACKS = [
   { id: 'php', name: 'PHP 8.3+ (Laravel SPA + API)', icon: '🐘' },
   { id: 'nodejs', name: 'Node.js / TypeScript (Next.js 16, Fastify)', icon: '📦' },
   { id: 'python', name: 'Python 3.13+ (FastAPI, Django 6, Scripts)', icon: '🐍' },
+  { id: 'rust', name: 'Rust Native (Cargo Workspace, Tokio, Axum, SQLite/SQLx)', icon: '🦀' },
   { id: 'react-native', name: 'React Native / Expo SDK 58', icon: '📱' },
   { id: 'ios', name: 'iOS Native (SwiftUI + UIKit + Simulator + App Attest)', icon: '📲' },
   { id: 'android', name: 'Android Native (Kotlin + Jetpack Compose + Play Integrity)', icon: '🤖' },
@@ -114,9 +116,11 @@ export async function runWizard(opts: {
             ? detectNodeFramework(opts.projectDir)
             : stackId === 'python'
               ? detectPythonFramework(opts.projectDir)
-              : stackId === 'react-native'
-                ? detectReactNativeFramework(opts.projectDir)
-                : null;
+              : stackId === 'rust'
+                ? detectRustFramework(opts.projectDir)
+                : stackId === 'react-native'
+                  ? detectReactNativeFramework(opts.projectDir)
+                  : null;
       const picked = await ask(
         stackId === 'react-native' ? copy.appAsk : copy.frameworkAsk,
         stackConfig.frameworks.map((f) => ({ name: `${f.icon}  ${f.name}`, value: f.id })),

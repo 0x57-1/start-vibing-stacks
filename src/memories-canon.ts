@@ -77,6 +77,7 @@ export const DESIGN_SYSTEM_MEMORY = '.claude/memories/project-design-system.md';
 export const STACK_MEMORY_FILES: Record<string, readonly string[]> = {
   php: ['.claude/memories/laravel-page-layout.md'],
   python: ['.claude/memories/python-automation.md'],
+  rust: ['.claude/memories/rust-native.md'],
   macos: ['.claude/memories/macos-native.md'],
   ios: ['.claude/memories/ios-native.md'],
   android: ['.claude/memories/android-native.md'],

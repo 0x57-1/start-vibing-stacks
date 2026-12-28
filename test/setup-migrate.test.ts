@@ -16,7 +16,7 @@ import {
 } from '../src/targets/grok-skills.ts';
 import { exportKimiAgents } from '../src/targets/kimi-agents.ts';
 import { exportKimiSkills } from '../src/targets/kimi-skills.ts';
-import { detectFrontend, detectNodeFramework, detectProject } from '../src/detector.ts';
+import { detectFrontend, detectNodeFramework, detectProject, detectRustFramework } from '../src/detector.ts';
 import { filterServersForExport } from '../src/targets/mcp-export.ts';
 import { setupProject } from '../src/setup.ts';
 import { patchSettings } from '../src/migrate.ts';
@@ -979,6 +979,104 @@ await testAsync('workflow-guard hybrid mode blocks Q&A/docs/simple, allows compl
       tool_input: { script: cleanCodeScript },
     });
     assert.equal(negatedOverride.hookSpecificOutput?.permissionDecision, 'deny');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await test('v3.16.0 Rust Native detection, multi-target setup, and check-rust-security static gate', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svs-rust-e2e-'));
+  try {
+    mkdirSync(join(dir, 'crates/agent-proto/src'), { recursive: true });
+    mkdirSync(join(dir, 'crates/agent-store/src'), { recursive: true });
+    mkdirSync(join(dir, 'xtask/src'), { recursive: true });
+    writeFileSync(
+      join(dir, 'Cargo.toml'),
+      '[workspace]\nresolver = "2"\nmembers = ["crates/*", "xtask"]\n',
+    );
+    writeFileSync(join(dir, 'deny.toml'), '[advisories]\nversion = 2\n');
+    writeFileSync(
+      join(dir, 'crates/agent-proto/Cargo.toml'),
+      '[package]\nname = "agent-proto"\nversion = "0.1.0"\nedition = "2024"\n',
+    );
+    writeFileSync(
+      join(dir, 'crates/agent-proto/src/lib.rs'),
+      '#![forbid(unsafe_code)]\npub fn ping() -> &\'static str { "ok" }\n',
+    );
+    writeFileSync(
+      join(dir, 'xtask/Cargo.toml'),
+      '[package]\nname = "xtask"\nversion = "0.1.0"\nedition = "2024"\n',
+    );
+
+    // 1. Auto-detection picks rust + workspace-daemon
+    const detected = detectProject(dir);
+    assert.equal(detected.stacks[0]?.id, 'rust');
+    assert.equal(detectRustFramework(dir), 'workspace-daemon');
+
+    // 2. Full setup installs skills, memory, scripts, workflows, and AGENTS/.agents across targets
+    const ok = await setupProject(
+      dir,
+      {
+        name: 'rust-agent-demo',
+        stack: 'rust',
+        framework: 'workspace-daemon',
+        database: 'sqlite',
+        frontend: 'none',
+        deploy: 'github',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true },
+    );
+    assert.equal(ok, true);
+
+    assert.equal(existsSync(join(dir, '.claude/memories/rust-native.md')), true);
+    assert.equal(existsSync(join(dir, '.claude/skills/rust-workspace/SKILL.md')), true);
+    assert.equal(existsSync(join(dir, '.claude/skills/rust-security/SKILL.md')), true);
+    assert.equal(existsSync(join(dir, '.agents/skills/rust-persistence/SKILL.md')), true);
+    assert.equal(existsSync(join(dir, '.grok/skills/rust-async-axum/SKILL.md')), true);
+    assert.equal(existsSync(join(dir, 'scripts/rust-dev.mjs')), true);
+    assert.equal(existsSync(join(dir, 'scripts/check-rust-security.mjs')), true);
+    assert.equal(existsSync(join(dir, '.github/workflows/ci.yml')), true);
+    assert.equal(existsSync(join(dir, '.github/workflows/security.yml')), true);
+    assert.equal(existsSync(join(dir, 'CLAUDE.md')), true);
+    assert.equal(existsSync(join(dir, 'AGENTS.md')), true);
+
+    const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8')) as {
+      context?: { memory_files?: string[] };
+    };
+    assert.ok(settings.context?.memory_files?.includes('.claude/memories/rust-native.md'));
+    assert.ok(!settings.context?.memory_files?.includes('.claude/memories/project-design-system.md'));
+
+    // 3. Clean workspace passes check-rust-security.mjs
+    const okOut = execFileSync('node', [join(dir, 'scripts/check-rust-security.mjs'), dir], {
+      encoding: 'utf8',
+    });
+    assert.ok(okOut.includes('check-rust-security: OK'), okOut);
+
+    // 4. Unsafe TLS + format! SQL + old hickory-proto fails check-rust-security.mjs
+    writeFileSync(
+      join(dir, 'crates/agent-store/src/lib.rs'),
+      'pub fn bad(conn: &Conn, id: &str) {\n  let _ = client.danger_accept_invalid_certs(true);\n  let _ = conn.execute(&format!("DELETE FROM t WHERE id = {}", id));\n}\n',
+    );
+    writeFileSync(
+      join(dir, 'crates/agent-store/Cargo.toml'),
+      '[package]\nname = "agent-store"\nversion = "0.1.0"\n[dependencies]\nhickory-proto = "0.25.0"\n',
+    );
+    let failedSecurity = false;
+    try {
+      execFileSync('node', [join(dir, 'scripts/check-rust-security.mjs'), dir], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+    } catch (err: unknown) {
+      failedSecurity = true;
+      const stderr = (err as { stderr?: string }).stderr ?? '';
+      assert.ok(stderr.includes('CWE-295'), stderr);
+      assert.ok(stderr.includes('CWE-89'), stderr);
+      assert.ok(stderr.includes('hickory-proto'), stderr);
+    }
+    assert.equal(failedSecurity, true, 'check-rust-security.mjs must fail on unsafe Rust code');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

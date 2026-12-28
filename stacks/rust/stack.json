@@ -1,0 +1,151 @@
+{
+  "id": "rust",
+  "name": "Rust Native (Cargo Workspace / Tokio / Axum)",
+  "icon": "🦀",
+  "runtime": "Rust stable (rustup + cargo + cc/clang)",
+  "minVersion": "1.85.0",
+  "packageManager": "cargo",
+  "extensions": [".rs", ".toml"],
+  "testExtensions": ["*_test.rs", "*_tests.rs", "tests/*.rs"],
+  "detectFiles": ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"],
+  "commands": {
+    "test": "node scripts/rust-dev.mjs test",
+    "lint": "node scripts/rust-dev.mjs lint",
+    "format": "node scripts/rust-dev.mjs format",
+    "serve": "node scripts/rust-dev.mjs run",
+    "build": "node scripts/rust-dev.mjs build",
+    "typecheck": "node scripts/rust-dev.mjs check"
+  },
+  "qualityGates": [
+    {
+      "name": "RustSecurity",
+      "command": "node scripts/check-rust-security.mjs",
+      "required": true,
+      "order": 1,
+      "description": "Static Rust security check (TLS bypass, format! SQLi, shell injection, weak crypto, hickory-proto floor, unannotated unsafe, deny.toml)."
+    },
+    {
+      "name": "RustFmt",
+      "command": "node scripts/rust-dev.mjs fmt-check",
+      "required": true,
+      "order": 2,
+      "description": "Verifies workspace formatting via cargo fmt --all -- --check."
+    },
+    {
+      "name": "RustClippy",
+      "command": "node scripts/rust-dev.mjs lint",
+      "required": true,
+      "order": 3,
+      "description": "Runs cargo clippy --workspace --all-targets -- -D warnings."
+    },
+    {
+      "name": "RustTest",
+      "command": "node scripts/rust-dev.mjs test",
+      "required": true,
+      "order": 4,
+      "description": "Runs workspace unit/integration/snapshot tests (cargo nextest or cargo test)."
+    },
+    {
+      "name": "CargoAuditDeny",
+      "command": "node scripts/rust-dev.mjs audit",
+      "required": false,
+      "order": 5,
+      "description": "Runs cargo audit and cargo deny check when installed (CI security.yml enforces strictly)."
+    }
+  ],
+  "frameworks": [
+    {
+      "id": "workspace-daemon",
+      "name": "Cargo Workspace / Systems Daemon (Tokio + xtask)",
+      "icon": "🦀",
+      "detectFiles": ["xtask/Cargo.toml", "crates"],
+      "default": true,
+      "skills": [
+        "rust-workspace",
+        "rust-async-axum",
+        "rust-persistence",
+        "rust-security",
+        "rust-testing"
+      ]
+    },
+    {
+      "id": "axum",
+      "name": "Axum + Tower HTTP (REST / WS / SSE)",
+      "icon": "⚡",
+      "skills": [
+        "rust-async-axum",
+        "rust-workspace",
+        "rust-persistence",
+        "rust-security",
+        "rust-testing",
+        "openapi-design"
+      ]
+    },
+    {
+      "id": "actix",
+      "name": "Actix Web",
+      "icon": "🚀",
+      "skills": [
+        "rust-async-axum",
+        "rust-workspace",
+        "rust-persistence",
+        "rust-security",
+        "rust-testing",
+        "openapi-design"
+      ]
+    },
+    {
+      "id": "tonic",
+      "name": "Tonic gRPC + Tokio",
+      "icon": "📡",
+      "skills": [
+        "rust-async-axum",
+        "rust-workspace",
+        "rust-persistence",
+        "rust-security",
+        "rust-testing"
+      ]
+    },
+    {
+      "id": "cli-tui",
+      "name": "CLI / TUI (clap + ratatui)",
+      "icon": "🖥️",
+      "skills": [
+        "rust-workspace",
+        "rust-persistence",
+        "rust-security",
+        "rust-testing"
+      ]
+    }
+  ],
+  "databases": [
+    { "id": "sqlite", "name": "SQLite (rusqlite bundled + sqlite-vec / WAL)", "icon": "📦", "default": true },
+    { "id": "postgresql", "name": "PostgreSQL (SQLx / SeaORM / Diesel)", "icon": "🐘", "skills": ["postgres-patterns"] },
+    { "id": "both", "name": "PostgreSQL + SQLite local", "icon": "🗄️", "skills": ["postgres-patterns"] },
+    { "id": "none", "name": "No database", "icon": "⬜" }
+  ],
+  "frontendOptions": [
+    { "id": "none", "name": "API / Daemon / CLI / TUI only (no web UI)", "icon": "🔌", "default": true },
+    { "id": "react", "name": "React 19+ (Vite SPA / Tauri v2)", "icon": "⚛️", "skillsDir": "react" },
+    { "id": "vue", "name": "Vue 3.5+ / Nuxt 4 (SPA/SSR)", "icon": "💚", "skillsDir": "vue", "skills": ["vue-nuxt-standards", "tailwind-patterns", "axios-http-client"] },
+    { "id": "svelte", "name": "Svelte 5 / SvelteKit (SPA/SSR)", "icon": "🔥", "skillsDir": "svelte", "skills": ["svelte-kit-standards", "tailwind-patterns", "axios-http-client"] },
+    { "id": "angular", "name": "Angular 20–22 (SPA)", "icon": "🅰️", "skillsDir": "angular" }
+  ],
+  "deployTargets": [
+    { "id": "github", "name": "GitHub (git push)", "icon": "🐙", "default": true },
+    { "id": "docker", "name": "Docker / Distroless static binary", "icon": "🐳" }
+  ],
+  "skills": [
+    "rust-workspace",
+    "rust-async-axum",
+    "rust-persistence",
+    "rust-security",
+    "rust-testing",
+    "docker-patterns",
+    "podman-patterns",
+    "tool-resilience",
+    "dead-code-hygiene",
+    "security-assessment-ops"
+  ],
+  "requirements": []
+}

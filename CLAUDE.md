@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-27 · main · v3.16.0
+Added dedicated 8th stack `rust` (Rust Native — Cargo Workspace, Tokio, Axum/Actix/Tonic, SQLite+`sqlite-vec`/SQLx): shipped `stacks/rust/` (`stack.json`, `rust-native.md`, 5 skills `rust-workspace`/`rust-async-axum`/`rust-persistence`/`rust-security`/`rust-testing`, `rust-dev.mjs` doctor/gate/xtask runner, `check-rust-security.mjs` static gate, `ci.yml`/`security.yml`), `templates/CLAUDE-rust.md`, and `docs/assets/stack-rust.svg`; wired `rust` across `detector.ts` (`Cargo.toml` + `detectRustFramework`), `wizard.ts`, `reopen.ts`, `index.ts`, `memories-canon.ts`, `migrate.ts`, `doctor.ts`, `grok-skills.ts`, `prompt-router.ts` (v2.11.0), `domain-mapping.json` (v1.4.0), `security-auditor` (v2.11.0 / Grok v2.4.0), `tester` (v1.10.0), `documenter`, `policy-pack` (v2.13.0), `README.md`, and offline tests.
+
 ### 2026-12-20 · main · v3.15.1
 Upgraded `workflow-guard.ts` (v1.1.0) to hybrid intelligent mode: keeps `ultracode: false` by default and blocks `Workflow` on Q&A, guides/how-tos, short acknowledgments, `.md`/plan-only updates, and explicit negations, while automatically allowing 1 lean ≤ 2-phase `Workflow` with explicit `model: 'claude-sonnet-5-5'` (backed by inherited Opus 5.5 advisor) on genuinely complex multi-module coding tasks, post-plan approvals (`ExitPlanMode` / plan approval), explicit user opt-in, or `/effort ultracode` / `.claude/settings.local.json`; updated `_state.ts` (v2.4.0), `user-prompt-submit.ts` (v1.39.0), `plan-gate.ts` (v1.8.0), `model-split.md` (v2.2.0), `session-speed.md` (v1.6.0), and hybrid E2E tests in `test/setup-migrate.test.ts`.
 
@@ -37,14 +40,11 @@ Added first-class connected physical iPhone real-time testing & debugging to the
 ### 2026-12-12 · main · v3.12.0
 Upgraded iOS Native Simulator/attestation skills and added dedicated 7th stack `android` (Android Native — Kotlin 2.1+ & Jetpack Compose M3) + flow SVGs/docs: expanded `ios-app` (v1.2.0, Xcode 27 `xcrun mcpbridge` `DeviceInteraction*`, `#Preview`, CLI/crash diagnostics) and `ios-security-attest` (v1.1.0, `Sendable` Simulator protocol seam + real-device checklist); shipped `stacks/android/` (`stack.json` with Room/SQLDelight/Proto DataStore, `android-native.md`, 6 skills, `android-dev.mjs`, `check-android-security.mjs`, `ci.yml`/`security.yml`) + `templates/CLAUDE-android.md`; wired Android across `detector`, `wizard`, `reopen`, `memories-canon`, `migrate`, `doctor`, 4-target Material 3 `design-system`, `grok-skills`, `prompt-router` (v2.7.0), `stop-validator` (v1.17.0), `security-auditor` (v2.10.0 / Grok v2.3.0), `tester`, `documenter`, `domain-mapping` (v1.3.0), `mcp-servers`, and `policy-pack` (v2.11.0); added `docs/assets/stack-ios.svg`, `docs/assets/stack-android.svg`, and updated `demo.svg` + `README.md`.
 
-### 2026-12-12 · main · v3.11.1
-Polished the native `ios` workflow end-to-end: ranked standard iOS Simulator runtimes (`SimRuntime.iOS-XX-Y` + Pro/standard models) ahead of device-specific runtimes (`iPhone Duo`) in `ios-dev.mjs` (v1.1.0), added XcodeGen (`project.yml` + `xcodegen generate`) guidance to `ios-app` (v1.1.0) and iOS/macOS `project.yml` detection in `detector.ts`, added Swift test/view/screen/service patterns to `domain-mapping.json` (v1.2.0), and generalized stack script version sync in `migrate.ts` across `ios`, `macos`, `php`, `python`, and `react-native`.
-
 ---
 
 ## 30 Seconds Overview
 
-CLI tool published to npm as `start-vibing-stacks`. Generates a complete `.claude/` setup (agents, skills, hooks, commands, configs) and `CLAUDE.md` for a target project, parametrized by stack (PHP / Node.js / Python / React Native / iOS Native / Android Native / macOS). Auto-detects existing project standards (lint configs, lockfiles, env shapes) and either adapts to them or seeds defaults. Also ships a `migrate` subcommand that diffs installed skill versions against the bundled package and upgrades outdated ones.
+CLI tool published to npm as `start-vibing-stacks`. Generates a complete `.claude/` setup (agents, skills, hooks, commands, configs) and `CLAUDE.md` for a target project, parametrized by stack (PHP / Node.js / Python / Rust Native / React Native / iOS Native / Android Native / macOS). Auto-detects existing project standards (lint configs, lockfiles, env shapes) and either adapts to them or seeds defaults. Also ships a `migrate` subcommand that diffs installed skill versions against the bundled package and upgrades outdated ones.
 
 Run via `npx start-vibing-stacks` — no install required.
 

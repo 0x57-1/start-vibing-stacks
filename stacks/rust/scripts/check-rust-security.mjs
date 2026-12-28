@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+// @sv-version: 1.0.0
+/**
+ * check-rust-security.mjs — fast offline static security gate for Rust projects.
+ *
+ * Fails (exit 1) on HIGH/CRITICAL patterns:
+ *   - TLS certificate/hostname verification disabled (danger_accept_invalid_certs/hostnames)
+ *   - SQL built via format! passed to rusqlite/sqlx execute/query calls
+ *   - Shell command interpolation via Command::new("sh"|"bash"|"cmd") + "-c" + format!
+ *   - Hardcoded private keys / live tokens in .rs or .toml files
+ *   - Weak crypto crates (md-5, sha-1, rc4, des) in Cargo.toml dependencies
+ *   - hickory-proto / hickory-resolver pinned below 0.26.2 in Cargo.toml or Cargo.lock
+ *
+ * Warns (non-blocking unless --strict):
+ *   - Missing root deny.toml
+ *   - `unsafe {` outside tests/benches without a nearby `// SAFETY:` comment
+ *   - Protocol crates (`*-proto/src/lib.rs`) missing `#![forbid(unsafe_code)]`
+ */
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+
+const args = process.argv.slice(2);
+const strict = args.includes('--strict');
+const rootArg = args.find((a) => !a.startsWith('-'));
+const ROOT = resolve(rootArg || process.cwd());
+
+const IGNORED_DIRS = new Set([
+  'target',
+  '.git',
+  'node_modules',
+  '.claude',
+  '.agents',
+  '.grok',
+  '.kimi-code',
+  'dist',
+]);
+
+const findings = [];
+const warnings = [];
+
+function walk(dir, out = []) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const e of entries) {
+    if (IGNORED_DIRS.has(e.name)) continue;
+    const full = join(dir, e.name);
+    if (e.isDirectory()) {
+      walk(full, out);
+    } else if (e.isFile()) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function compareSemver(a, b) {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
+}
+
+function isTestPath(rel) {
+  return (
+    /(^|\/)(tests|benches|examples)\//.test(rel) ||
+    /_tests?\.rs$/.test(rel)
+  );
+}
+
+function scanRustFile(full, rel) {
+  const content = readFileSync(full, 'utf8');
+  const lines = content.split('\n');
+  const inTest = isTestPath(rel);
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNo = i + 1;
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//')) continue;
+
+    // 1. TLS verification bypass (CWE-295)
+    if (/\bdanger_accept_invalid_(?:certs|hostnames)\s*\(\s*true\s*\)/.test(line)) {
+      findings.push(`${rel}:${lineNo} [CRIT CWE-295] TLS verification disabled (${trimmed})`);
+    }
+
+    // 2. SQL injection via format! (CWE-89)
+    if (
+      /\.(?:execute|execute_batch|prepare|query|query_row)\s*\(\s*&?\s*format!\s*\(/.test(line) ||
+      /sqlx::query(?:_as|_scalar)?\s*\(\s*&?\s*format!\s*\(/.test(line)
+    ) {
+      findings.push(`${rel}:${lineNo} [HIGH CWE-89] SQL constructed with format! — use parameterized bindings`);
+    }
+
+    // 3. Shell injection via Command::new("sh"|"bash"|"cmd") + -c + format! (CWE-78)
+    const window3 = lines.slice(i, Math.min(lines.length, i + 4)).join(' ');
+    if (
+      /Command::new\s*\(\s*"(?:sh|bash|zsh|cmd(?:\.exe)?)"\s*\)/.test(line) &&
+      /["'](?:-c|\/C)["']/.test(window3) &&
+      /format!\s*\(/.test(window3)
+    ) {
+      findings.push(`${rel}:${lineNo} [HIGH CWE-78] Shell invocation with format! interpolation — pass argv directly`);
+    }
+
+    // 4. Hardcoded secrets / private keys (CWE-798)
+    if (
+      /-----BEGIN (?:RSA |EC |OPENSSH |PRIVATE )+KEY-----/.test(line) ||
+      /(?:sk-live-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})/.test(line)
+    ) {
+      findings.push(`${rel}:${lineNo} [CRIT CWE-798] Hardcoded private key or credential literal`);
+    }
+
+    // 5. Unannotated unsafe { outside tests
+    if (!inTest && /\bunsafe\s*\{/.test(line)) {
+      const prev = lines.slice(Math.max(0, i - 4), i + 1).join('\n');
+      if (!/\/\/\s*SAFETY:/i.test(prev)) {
+        warnings.push(`${rel}:${lineNo} [WARN] unsafe block without preceding \`// SAFETY:\` invariant comment`);
+      }
+    }
+  }
+
+  // 6. Protocol crates should forbid unsafe_code
+  if (/(?:^|\/)[^/]*-proto\/src\/lib\.rs$/.test(rel) && !/#!\[forbid\(unsafe_code\)\]/.test(content)) {
+    warnings.push(`${rel}:1 [WARN] Protocol crate missing \`#![forbid(unsafe_code)]\``);
+  }
+}
+
+function scanCargoToml(full, rel) {
+  const content = readFileSync(full, 'utf8');
+  const lines = content.split('\n');
+  let inDeps = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNo = i + 1;
+    const trimmed = line.trim();
+    if (trimmed.startsWith('#')) continue;
+
+    if (/^\[.*dependencies.*\]/.test(trimmed)) {
+      inDeps = true;
+      continue;
+    }
+    if (/^\[/.test(trimmed)) {
+      inDeps = false;
+      continue;
+    }
+    if (!inDeps) continue;
+
+    if (/^(?:md-5|md5|sha-1|sha1|rc4|des)\s*=/.test(trimmed)) {
+      findings.push(`${rel}:${lineNo} [HIGH CWE-327] Weak cryptographic crate (${trimmed}) — use blake3 / sha2 / 256-bit AEAD`);
+    }
+
+    const hickoryMatch = trimmed.match(/^(hickory-(?:proto|resolver))\s*=\s*(?:"[~^=<>]*(\d+\.\d+\.\d+)|\{[^}]*version\s*=\s*"[~^=<>]*(\d+\.\d+\.\d+))/);
+    if (hickoryMatch) {
+      const ver = hickoryMatch[2] || hickoryMatch[3];
+      if (ver && compareSemver(ver, '0.26.2') < 0) {
+        findings.push(`${rel}:${lineNo} [HIGH] ${hickoryMatch[1]} ${ver} is below security floor 0.26.2`);
+      }
+    }
+  }
+}
+
+function scanCargoLock(full, rel) {
+  const content = readFileSync(full, 'utf8');
+  const pkgBlocks = content.split('[[package]]');
+  for (const block of pkgBlocks) {
+    const nameMatch = block.match(/name\s*=\s*"(hickory-(?:proto|resolver))"/);
+    const verMatch = block.match(/version\s*=\s*"(\d+\.\d+\.\d+)"/);
+    if (nameMatch && verMatch && compareSemver(verMatch[1], '0.26.2') < 0) {
+      findings.push(`${rel} [HIGH] Locked ${nameMatch[1]} ${verMatch[1]} is below security floor 0.26.2`);
+    }
+  }
+}
+
+if (!existsSync(join(ROOT, 'Cargo.toml'))) {
+  console.log('check-rust-security: no Cargo.toml found — skipping.');
+  process.exit(0);
+}
+
+if (!existsSync(join(ROOT, 'deny.toml'))) {
+  warnings.push('deny.toml [WARN] Missing root deny.toml — add one so `cargo deny check` enforces advisories/bans/licenses');
+}
+
+const files = walk(ROOT);
+for (const full of files) {
+  let st;
+  try {
+    st = statSync(full);
+  } catch {
+    continue;
+  }
+  if (st.size > 2 * 1024 * 1024) continue;
+  const rel = relative(ROOT, full).replace(/\\/g, '/');
+  if (rel.endsWith('.rs')) {
+    scanRustFile(full, rel);
+  } else if (rel === 'Cargo.toml' || rel.endsWith('/Cargo.toml')) {
+    scanCargoToml(full, rel);
+  } else if (rel === 'Cargo.lock') {
+    scanCargoLock(full, rel);
+  }
+}
+
+for (const w of warnings) console.warn(`  ${w}`);
+for (const f of findings) console.error(`  ${f}`);
+
+if (findings.length > 0 || (strict && warnings.length > 0)) {
+  console.error(
+    `\ncheck-rust-security: FAILED (${findings.length} error(s), ${warnings.length} warning(s))`,
+  );
+  process.exit(1);
+}
+
+console.log(
+  `check-rust-security: OK (${files.filter((f) => f.endsWith('.rs')).length} Rust files checked, ${warnings.length} warning(s))`,
+);

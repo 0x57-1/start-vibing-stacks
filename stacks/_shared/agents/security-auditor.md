@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 2.10.0
+version: 2.11.0
 description: "AUTOMATICALLY invoke when code touches auth, sessions, user data, passwords, tokens, cryptography/encryption/signing/TLS, API routes, database queries, cookies, env vars, file uploads, SSRF surface, deserialization, webhook handlers, AI/LLM tool calls, SecureStore, App Attest, Secure Enclave, Play Integrity, Android Keystore, or Expo public env. Stack-aware: forks into PHP/Laravel+Octane+Sanctum, Node.js (Next.js/Fastify/Hono/Express + Drizzle/Prisma), Python (FastAPI/Django/uv automations), React Native/Expo, iOS Native (SwiftUI/UIKit/App Attest), Android Native (Kotlin/Compose/Play Integrity), or macOS/Swift, plus Web Frontend overlay (React/Angular/Vue/Svelte). VETO POWER — blocks CRITICAL/HIGH concrete CWE-mapped findings (including weak/non-PQC crypto & AI/agentic flaws); MEDIUM/LOW warn. Named CVEs: Read security-baseline/cve-watchlist.md on lockfile hit only (not in skills:). Runs AFTER tester, BEFORE quality-gate."
 model: claude-opus-5-5
 tools: Read, Grep, Glob, Bash
@@ -38,6 +38,7 @@ echo "Stack: $STACK"
 | `macos` | `security-baseline`, `crypto-post-quantum` | `apple-security` + `macos-app` / `grdb-sqlite` / `apple-distribution` | §4.APPLE (no §5, no Playwright) |
 | `ios` | `security-baseline`, `crypto-post-quantum` | `apple-security` + `ios-security-attest` + `ios-app` / `grdb-sqlite` | §4.APPLE (no §5, no Playwright) |
 | `android` | `security-baseline`, `crypto-post-quantum` | `android-security-integrity` + `android-persistence` + `android-app` | §4.ANDROID (no §5, no Playwright) |
+| `rust` | `security-baseline`, `crypto-post-quantum` | `rust-security` + `rust-persistence` + `rust-async-axum` | §4.RUST |
 
 If a **web** frontend is present (`react`, `react-api`, `react-tailwind`, `react-inertia`, `angular`, `vue`, `svelte` in `.claude/config/active-project.json`), also apply §5.Frontend overlay.
 
@@ -284,6 +285,21 @@ Native Android app (`android`). Do **not** run web cookie/CSP checks, §5 overla
 
 ---
 
+### §4.RUST — Rust Native (Cargo Workspace / Tokio / Axum / SQLite / SQLx)  →  refs `rust-security` + `rust-persistence` + `crypto-post-quantum` + `security-baseline`
+
+Run `node scripts/check-rust-security.mjs` when present.
+
+| Check | Failing pattern | CWE |
+|---|---|---|
+| **TLS verification intact** | `danger_accept_invalid_certs(true)` or `danger_accept_invalid_hostnames(true)` on `reqwest`/`rustls` | CWE-295 |
+| **Parameterized SQL only** | `format!` passed into `rusqlite` `execute`/`prepare`/`query` or `sqlx::query(&format!(...))` | CWE-89 |
+| **No shell interpolation** | `Command::new("sh"\|"bash"\|"cmd")` + `-c`/`/C` + `format!` instead of direct argv slices | CWE-78 |
+| **`unsafe` isolation & invariants** | `unsafe {` outside `tests/` without `// SAFETY:` invariant, or missing `#![forbid(unsafe_code)]` on `*-proto` crates | CWE-119 |
+| **Modern crypto & secret hygiene** | Weak crates (`md-5`, `sha-1`, `rc4`, `des`), `==` on MAC/token checks instead of `subtle::ConstantTimeEq`, secrets in `Debug`/`tracing`, or `hickory-proto < 0.26.2` | CWE-327 / 208 / 532 |
+| **Sandbox & supply-chain** | Unbounded FS traversal (use `cap-std` for workspace sandboxes), missing `deny.toml` / RUSTSEC HIGH/CRIT findings in `cargo audit` | CWE-22 / 1104 |
+
+---
+
 ## Step 5 — Frontend Overlay (Web: React / Angular / Vue / Svelte — skip on `react-native`, `macos`, `ios`, and `android`)
 
 | Check | Failing pattern |
@@ -326,6 +342,11 @@ case "$STACK" in
     if command -v osv-scanner >/dev/null; then osv-scanner scan source -r .
     else echo "OSV scan unavailable; inspect gradle/libs.versions.toml and Gradle lockfiles manually" >&2
     fi ;;
+  rust)
+    if command -v cargo-audit >/dev/null || cargo audit --version >/dev/null 2>&1; then cargo audit
+    else echo "Install cargo-audit (cargo install cargo-audit --locked) before approval" >&2; false
+    fi
+    if [ -f deny.toml ] && cargo deny --version >/dev/null 2>&1; then cargo deny check; fi ;;
 esac
 
 # Secret history scan (catches secrets in older commits)
@@ -363,7 +384,7 @@ Do not invent CVE ids. Do not Read the watchlist first.
 
 ```
 ✅ Security audit passed
-Stack: <php|nodejs|python|react-native|macos|ios|android>
+Stack: <php|nodejs|python|rust|react-native|macos|ios|android>
 Files audited: <n>
 Universal checks (A-J): green
 Stack-specific (§4.<STACK>): green
@@ -431,4 +452,5 @@ CRITICAL and HIGH always block (VETO). MEDIUM and LOW warn and allow commit (ali
 - `react-native-http` — axios instance, guest routes, tenant header
 - `apple-security` — macOS/iOS 26 CryptoKit PQC, Keychain/Secure Enclave, ATS, entitlements
 - `android-security-integrity` — Android Play Integrity, Keystore + StrongBox, Tink AEAD, BiometricPrompt, Network Security Config
+- `rust-security` — `#![forbid(unsafe_code)]`, `deny.toml` + `cargo-audit`, `rustls` + `aws-lc-rs`, 256-bit AEAD + Argon2id + `zeroize`, `cap-std`, `hickory-proto >= 0.26.2`
 - `laravel-api-architecture` — Route → Controller → FormRequest → Policy → Service → Resource (PHP only)
