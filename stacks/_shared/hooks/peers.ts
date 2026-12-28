@@ -1,16 +1,18 @@
 #!/usr/bin/env node
-// @sv-version: 1.2.0
+// @sv-version: 2.0.0
 /**
- * `peers` — CLI for the multi-instance coordination layer (Claude / Grok / Kimi).
+ * `peers` — CLI for the multi-instance coordination layer (Claude / Codex / Cursor / Grok / Kimi).
  *
  * Usage:
- *   peers list                                    List active + idle peer sessions.
- *   peers notify <id-prefix-or-substring> "msg"   Queue a message for that peer (delivered mid-turn).
- *   peers locks [--minutes 10]                    Show active file leases + recent touches.
- *   peers claim <file...>                         Acquire explicit file lease(s) before editing.
- *   peers release <file...|--all>                 Release file lease(s) immediately.
- *   peers handoff [--limit 10]                    Show recent cross-model commits/handoffs (instant, no JSONL scan).
- *   peers cleanup                                 Archive idle sessions, remove stale locks/sessions.
+ *   peers list                                                  List active + idle peer sessions & wake capability.
+ *   peers notify [--queue-only] <id|title|target> "<msg>"       Actively wake & deliver to peer (starts a new turn if
+ *                                                               idle on Claude/Codex/Grok-leader/Kimi-KAP/Cursor-Cloud),
+ *                                                               with automatic lossless SVS inbox fallback.
+ *   peers locks [--minutes 10]                                  Show active file leases + recent touches.
+ *   peers claim <file...>                                       Acquire explicit file lease(s) before editing.
+ *   peers release <file...|--all>                               Release file lease(s) immediately.
+ *   peers handoff [--limit 10]                                  Show recent cross-model commits/handoffs.
+ *   peers cleanup                                               Archive idle sessions, remove stale locks/sessions.
  *
  * Exit codes:
  *   0  success (and at least one peer for `list`)
@@ -49,6 +51,7 @@ import {
   toProjectRelativePath,
   type SessionRecord,
 } from './_state.js';
+import { describeWakeCapability, wakePeerSession } from './_wake.js';
 
 function parseFlag(args: string[], flag: string, fallback?: string): string | undefined {
   const i = args.indexOf(flag);
@@ -82,17 +85,33 @@ function cmdList(stateDir: string): number {
   }
   fresh.sort((a, b) => ageMs(a.lastSeenAt) - ageMs(b.lastSeenAt));
   console.log(`Sessions registered for ${getProjectDir()}:`);
-  for (const s of fresh) console.log(`  ${formatPeer(s)}`);
+  for (const s of fresh) {
+    console.log(`  ${formatPeer(s)} · ${describeWakeCapability(s)}`);
+  }
   return 0;
 }
 
-function cmdNotify(stateDir: string, args: string[]): number {
-  if (args.length < 2) {
-    console.error('Usage: peers notify <id-prefix-or-title-substring> "<message>"');
+async function cmdNotify(stateDir: string, args: string[]): Promise<number> {
+  let queueOnly = false;
+  const positional: string[] = [];
+  for (const a of args) {
+    if (a === '--queue-only' || a === '--passive') {
+      queueOnly = true;
+    } else if (a === '--wake' || a === '--active') {
+      queueOnly = false;
+    } else {
+      positional.push(a);
+    }
+  }
+
+  if (positional.length < 2) {
+    console.error(
+      'Usage: peers notify [--queue-only] <id-prefix-or-title-substring-or-target> "<message>"'
+    );
     return 1;
   }
-  const target = args[0]!;
-  const message = args.slice(1).join(' ');
+  const target = positional[0]!;
+  const message = positional.slice(1).join(' ');
   if (!message.trim()) {
     console.error('Empty message — nothing to send.');
     return 1;
@@ -120,7 +139,31 @@ function cmdNotify(stateDir: string, args: string[]): number {
 
   const target_ = matches[0]!;
   const fromSessionId = findCurrentSessionId(stateDir) || 'cli';
-  const fromTitle = loadSessions(stateDir).find((s) => s.sessionId === fromSessionId)?.title;
+  const fromRec = loadSessions(stateDir).find((s) => s.sessionId === fromSessionId);
+  const fromTitle = fromRec?.title;
+  const fromLabel = fromTitle
+    ? `${shortId(fromSessionId)} [${fromRec?.target || 'cli'}] "${fromTitle}"`
+    : `${shortId(fromSessionId)} [${fromRec?.target || 'cli'}]`;
+
+  if (!queueOnly) {
+    const wake = await wakePeerSession(target_, fromLabel, message);
+    if (wake.delivered) {
+      console.log(
+        `Woke & delivered to ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" via ${wake.transport} (${wake.detail}).`
+      );
+      return 0;
+    }
+    appendInbox(stateDir, target_.sessionId, {
+      ts: nowIso(),
+      fromSessionId,
+      fromTitle,
+      message,
+    });
+    console.log(
+      `Active wake unavailable (${wake.detail}); queued in SVS inbox for ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" (delivered on next tool/prompt).`
+    );
+    return 0;
+  }
 
   appendInbox(stateDir, target_.sessionId, {
     ts: nowIso(),
@@ -329,11 +372,11 @@ function cmdCleanup(stateDir: string): number {
 }
 
 function usage(): void {
-  console.log(`peers — multi-instance coordination CLI (Claude / Grok / Kimi)
+  console.log(`peers — multi-instance coordination CLI (Claude / Codex / Cursor / Grok / Kimi)
 
 Commands:
   peers list
-  peers notify <id-prefix-or-title-or-target> "<message>"
+  peers notify [--queue-only] <id-prefix-or-title-or-target> "<message>"
   peers locks [--minutes 10]
   peers claim <file...>
   peers release <file...|--all>
@@ -342,7 +385,7 @@ Commands:
 `);
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const [, , cmd, ...rest] = process.argv;
   const stateDir = getStateDir();
 
@@ -351,7 +394,7 @@ function main(): void {
       process.exit(cmdList(stateDir));
       break;
     case 'notify':
-      process.exit(cmdNotify(stateDir, rest));
+      process.exit(await cmdNotify(stateDir, rest));
       break;
     case 'locks':
       process.exit(cmdLocks(stateDir, rest));
@@ -382,4 +425,7 @@ function main(): void {
   }
 }
 
-main();
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+});

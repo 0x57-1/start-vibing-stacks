@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-28 · main · v3.20.0
+Shipped active cross-session peer wake-up across all 5 targets via `_wake.ts` (v1.0.0) and `peers.ts` (v2.0.0): `peers.ts notify` now wakes idle peers natively by default (with `--queue-only` opt-out and automatic lossless SVS inbox fallback) via Claude `CLAUDE_CODE_MESSAGING_SOCKET` (0o600, scrubbed on archive), Codex `codex queue --thread` (+ `--resume`), Grok `~/.grok/leader.sock` ACP `x.ai/session/interjection`, Kimi KAP `POST /api/v1/sessions/{id}/prompts`, and Cursor Cloud `POST /v1/agents/{id}/runs` (+ 409 `delivery: "steer"`); Cursor local IDE falls back cleanly to lossless SVS inbox; `peers.ts list` shows wake capability badges.
+
 ### 2026-12-28 · main · v3.19.2
 Fixed Cursor bridge silent peer-inbox & post-compact restore loss: `svs-bridge.mjs` (v2.2.0) marks Cursor `beforeSubmitPrompt` and `afterFileEdit` with `svs_can_deliver_context: false` so `user-prompt-submit.ts` (v1.41.0) and `post-tool-use.ts` (v2.2.0) never drain & drop queued messages on non-delivering Cursor events, and delivers inbox + `needsPostCompactReinject` on any `postToolUse` / `postToolUseFailure` tool call (with an O(1) pure-Node fast-path for non-edit tools when empty); `hooks-export.ts` (`2.2.0`) unscoped Cursor `postToolUse` and wired `postToolUseFailure`.
 
@@ -56,9 +59,6 @@ Upgraded `workflow-guard.ts` (v1.1.0) to hybrid intelligent mode: keeps `ultraco
 
 ### 2026-12-20 · main · v3.15.0
 Fixed runaway multi-phase Claude Code `ultracode` Workflow loops (1M+ tokens burned on simple Q&A, guides, and doc edits): flipped default `ultracode` from `true` → `false` in `setup.ts` and migrated legacy `ultracode: true` → `false` in `migrate.ts` (per-session `/effort ultracode` and `.claude/settings.local.json` stay supported); shipped `PreToolUse` `stacks/_shared/hooks/workflow-guard.ts` (v1.0.0, matcher `Workflow` — enforces opt-in-only Workflow, explicit `model:` on every `agent()`, ≤ 2 phases, and max 1 Workflow/turn); updated `_state.ts` (v2.3.0), `user-prompt-submit.ts` (v1.38.0), `plan-gate.ts` (v1.7.0), `model-split.md` (v2.1.0), and `session-speed.md` (v1.5.0).
-
-### 2026-12-17 · main · v3.14.0
-Upgraded Claude Code `ultracode` workflow to Sonnet-5.5-first execution backed by Opus 5.5 advisor: set `advisorModel: "claude-opus-5-5"` in `setup.ts` and idempotent backfill in `migrate.ts` (inherited automatically by Sonnet 5.5 subagents); rewrote `model-split.md` (v2.0.0 — Sonnet `low` for reads, Sonnet `medium`/`high` + Opus advisor for simple-to-complex coding, Opus `high` without advisor reserved for frontier/security VETO); updated `plan-gate.ts` (v1.6.0), `user-prompt-submit.ts` (v1.37.0), `session-speed.md` (v1.4.0), and `tester.md` (v1.9.0 → `claude-sonnet-5-5`).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

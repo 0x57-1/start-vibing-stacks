@@ -1,10 +1,13 @@
-// @sv-version: 2.4.0
+// @sv-version: 2.5.0
 /**
  * Multi-Instance Coordination — Shared State Library
  *
  * Used by session-start.ts, user-prompt-submit.ts, pre-tool-use.ts,
- * post-tool-use.ts, stop-validator.ts, plan-gate.ts, workflow-guard.ts, scope.ts, and peers.ts.
+ * post-tool-use.ts, stop-validator.ts, plan-gate.ts, workflow-guard.ts, scope.ts, _wake.ts, and peers.ts.
  *
+ * v2.5.0: Add active wake-up metadata (`messagingSocket`, `messagingToken`, `grokLeaderSocket`)
+ * on SessionRecord with 0o600 owner-only permissions when storing session tokens and automatic
+ * scrubbing on archive.
  * v2.4.0: Add `lastPromptWorkflowMode` ('opt_in' | 'eligible_complex' | 'blocked_simple')
  * on SessionRecord to support hybrid intelligent Workflow gating.
  * v2.3.0: Add `lastPromptAllowsWorkflow` and `workflowCountThisTurn` on SessionRecord
@@ -149,6 +152,12 @@ export interface SessionRecord {
   lastPromptWorkflowMode?: 'opt_in' | 'eligible_complex' | 'blocked_simple' | 'negated';
   /** Number of Workflow invocations allowed so far on the current user turn (reset on UserPromptSubmit). */
   workflowCountThisTurn?: number;
+  /** Claude Code per-session inbox socket path (CLAUDE_CODE_MESSAGING_SOCKET). */
+  messagingSocket?: string;
+  /** Claude Code per-session auth token (CLAUDE_CODE_MESSAGING_TOKEN); stored 0o600 and scrubbed on archive. */
+  messagingToken?: string;
+  /** Grok Build leader IPC socket path (GROK_LEADER_SOCKET or ~/.grok/leader.sock). */
+  grokLeaderSocket?: string;
 }
 
 export interface FileLease {
@@ -218,9 +227,9 @@ export function ageMs(iso: string): number {
 }
 
 /** Atomic write: tmp + rename. Survives concurrent writers; the last rename wins. */
-export function writeFileAtomic(target: string, contents: string): void {
+export function writeFileAtomic(target: string, contents: string, mode?: number): void {
   const tmp = `${target}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-  writeFileSync(tmp, contents);
+  writeFileSync(tmp, contents, mode !== undefined ? { mode } : undefined);
   renameSync(tmp, target);
 }
 
@@ -427,7 +436,12 @@ export function rehydrateSessionTouches(
 
 export function writeSession(stateDir: string, session: SessionRecord): void {
   ensureStateDirs(stateDir);
-  writeFileAtomic(getSessionPath(stateDir, session.sessionId), JSON.stringify(session, null, 2));
+  const mode = session.messagingToken ? 0o600 : undefined;
+  writeFileAtomic(
+    getSessionPath(stateDir, session.sessionId),
+    JSON.stringify(session, null, 2),
+    mode
+  );
 }
 
 export function listSessionFiles(stateDir: string): string[] {
@@ -475,6 +489,15 @@ export function listPeerSessions(
 export function archiveSessionFile(stateDir: string, sessionFile: string): void {
   try {
     const dest = join(stateDir, 'sessions', '_archive', basename(sessionFile));
+    // Scrub ephemeral per-session socket credentials before archiving.
+    const rec = readJsonSafe<SessionRecord>(sessionFile);
+    if (rec && (rec.messagingToken || rec.messagingSocket)) {
+      delete rec.messagingToken;
+      delete rec.messagingSocket;
+      writeFileAtomic(dest, JSON.stringify(rec, null, 2));
+      rmSync(sessionFile, { force: true });
+      return;
+    }
     renameSync(sessionFile, dest);
   } catch {}
 }
@@ -506,10 +529,13 @@ export function heartbeat(
         sessionId: existing.sessionId || sessionId,
         lastSeenAt: now,
         lastActivity: activity,
-        // Never wipe known target / native dir with undefined patches.
+        // Never wipe known target / native dir / wake endpoints with undefined patches.
         target: patch.target ?? existing.target,
         nativeSessionDir: patch.nativeSessionDir ?? existing.nativeSessionDir,
         transcriptPath: patch.transcriptPath ?? existing.transcriptPath,
+        messagingSocket: patch.messagingSocket ?? existing.messagingSocket,
+        messagingToken: patch.messagingToken ?? existing.messagingToken,
+        grokLeaderSocket: patch.grokLeaderSocket ?? existing.grokLeaderSocket,
         startedAt: patch.startedAt || existing.startedAt,
         filesTouched: mergeTouches(existing.filesTouched, patch.filesTouched),
       }
@@ -533,6 +559,9 @@ export function heartbeat(
         lastPromptAllowsWorkflow: patch.lastPromptAllowsWorkflow,
         lastPromptWorkflowMode: patch.lastPromptWorkflowMode,
         workflowCountThisTurn: patch.workflowCountThisTurn,
+        messagingSocket: patch.messagingSocket,
+        messagingToken: patch.messagingToken,
+        grokLeaderSocket: patch.grokLeaderSocket,
       };
   writeSession(stateDir, merged);
   return merged;

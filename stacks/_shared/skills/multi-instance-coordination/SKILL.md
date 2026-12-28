@@ -1,13 +1,13 @@
 ---
 name: multi-instance-coordination
-version: 1.4.0
+version: 1.5.0
 description: >
-  Coordination when multiple Claude / Kimi / Grok sessions share a project folder.
-  Shared bus under `.claude/state/`, peer detection, file-edit collision avoidance,
-  `/svs-peers` CLI. Same cwd = one git HEAD — stay on main for ship/deploy (memory
+  Coordination when multiple Claude / Codex / Cursor / Grok / Kimi sessions share a project folder.
+  Shared bus under `.claude/state/`, peer detection, active cross-session wake-up (`peers.ts notify`),
+  file-edit collision avoidance, `/svs-peers` CLI. Same cwd = one git HEAD — stay on main for ship/deploy (memory
   multi-instance-main-only); use worktrees for parallel feature branches. Claude Code
   ≥2.1.224 also has native cross-session messaging (ListAgents/SendMessage; native
-  /peers) — use that for Claude↔Claude text; SVS for locks + Kimi/Grok. Memory:
+  /peers) — use that for Claude↔Claude text; SVS for locks + cross-target wake/notify. Memory:
   claude-cross-session-messaging.
 ---
 
@@ -32,8 +32,18 @@ Need divergent long-lived branches? **`git worktree add`** so each session has i
 |------|--------|
 | Claude ↔ Claude text mid-task | Native `ListAgents` / `SendMessage` (`/list-agents` or Claude’s `/peers`) |
 | File Edit/Write collision shield | **This skill** (PreToolUse + `file-touches.jsonl`) |
-| Notify **Kimi** or **Grok** | **`/svs-peers`** → `peers.ts notify` |
-| List SVS heartbeats (all targets) | `peers.ts list` |
+| Notify **any peer** (active wake + lossless inbox fallback) | **`/svs-peers`** → `peers.ts notify` (`--queue-only` for passive inbox) |
+| List SVS heartbeats & wake transport (all 5 targets) | `peers.ts list` |
+
+### Active wake-up matrix (`peers.ts notify`)
+
+| Target | Active wake transport (starts a new turn if idle) | Fallback when unavailable |
+|---|---|---|
+| **Claude Code** | `CLAUDE_CODE_MESSAGING_SOCKET` (+ optional `CLAUDE_CODE_MESSAGING_TOKEN`) | SVS inbox (next prompt/tool) |
+| **Codex CLI** | `codex queue --thread <id> --message "..."` (+ `--resume` retry) | SVS inbox (next prompt/tool) |
+| **Grok Build** | `~/.grok/leader.sock` ACP `x.ai/session/interjection` (`use_leader = true` / `grok --leader`) | SVS inbox (next prompt/tool) |
+| **Kimi Code** | Local KAP server (`~/.kimi-code/server/instances/*.json` + `server.token` → `POST /api/v1/sessions/{id}/prompts`) | SVS inbox (next prompt/tool) |
+| **Cursor** | Cloud Agents (`bc-*` + `CURSOR_API_KEY` → `POST /v1/agents/{id}/runs`, `delivery: "steer"` on 409) | Local IDE has no external wake IPC → lossless SVS inbox (`postToolUse`/`sessionStart`) |
 
 **Slash name:** SVS command is **`/svs-peers`**. Do **not** install a project command named `/peers` — it shadows Claude’s native alias.
 

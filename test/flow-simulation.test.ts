@@ -10,6 +10,8 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
@@ -25,13 +27,23 @@ import { mcpExportNeedsUpdate } from '../src/targets/manifest.js';
 import { countPendingTargetUpdates } from '../src/targets/status.js';
 import { syncTargets } from '../src/targets/sync.js';
 import {
+  archiveSession,
   ensureStateDirs,
   getInboxPath,
   getStateDir,
   listActiveLeases,
+  readArchivedSession,
   readRecentHandoffs,
   readSession,
 } from '../stacks/_shared/hooks/_state.js';
+import {
+  describeWakeCapability,
+  encodeGrokLeaderFrame,
+  wakeCodexSession,
+  wakeCursorSession,
+  wakeGrokSession,
+  wakeKimiSession,
+} from '../stacks/_shared/hooks/_wake.js';
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -910,4 +922,433 @@ test('syncTargets clears mcpExportNeedsUpdate (2.1.0) and countPendingTargetUpda
   }
 });
 
-console.log(`\n${passed} passed`);
+console.log(`\n${passed} sync tests passed — running active wake-up E2E tests...`);
+
+// ---------------------------------------------------------------------------
+// 12. Active cross-session peer wake-up across all 5 targets
+// ---------------------------------------------------------------------------
+async function testAsync(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  ok   ${name}`);
+  } catch (err) {
+    console.error(`  FAIL ${name}`);
+    console.error(err);
+    process.exitCode = 1;
+  }
+}
+
+function makeSocketAddr(dir: string, name: string): string {
+  if (process.platform === 'win32') {
+    return `\\\\.\\pipe\\svs-${name}-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+  }
+  return path.join(dir, `${name}.sock`);
+}
+
+await (async () => {
+  // 12a. Claude Code active wake via CLAUDE_CODE_MESSAGING_SOCKET + token scrubbing on archive
+  await testAsync(
+    'active wake: Claude Code SessionStart records socket/token, peers.ts notify wakes via NDJSON socket, archive scrubs token',
+    async () => {
+      const dir = makeProject('wake-claude');
+      const sockAddr = makeSocketAddr(dir, 'claude-inbox');
+      const received: string[] = [];
+      const server = net.createServer((conn) => {
+        let data = '';
+        conn.setEncoding('utf8');
+        conn.on('data', (chunk) => {
+          data += chunk;
+        });
+        conn.on('end', () => {
+          received.push(data);
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(sockAddr, resolve));
+      try {
+        const stateDir = getStateDir(dir);
+        const start = runClaudeHook(
+          dir,
+          'session-start',
+          { session_id: 'claude-wake-1', cwd: dir },
+          {
+            CLAUDE_CODE_MESSAGING_SOCKET: sockAddr,
+            CLAUDE_CODE_MESSAGING_TOKEN: 'tok-ephemeral-123',
+          },
+        );
+        assert.equal(start.status, 0);
+
+        const rec = readSession(stateDir, 'claude-wake-1');
+        assert.equal(rec?.messagingSocket, sockAddr);
+        assert.equal(rec?.messagingToken, 'tok-ephemeral-123');
+        assert.equal(describeWakeCapability(rec!), 'wake:socket');
+
+        // Default `peers.ts notify` wakes Claude directly over the socket without duplicating passive inbox
+        const res = runCliHook(dir, 'peers.ts', [
+          'notify',
+          'claude-wake-1',
+          'Migration finished, ready for review',
+        ]);
+        assert.equal(res.status, 0, `peers notify failed: ${res.stdout} ${res.stderr}`);
+        assert.match(res.stdout, /Woke & delivered.*via claude-socket/);
+        assert.equal(
+          fs.existsSync(getInboxPath(stateDir, 'claude-wake-1')),
+          false,
+          'active socket wake must not duplicate into passive inbox file',
+        );
+
+        // Give server a tick to process 'end'
+        await new Promise((r) => setTimeout(r, 80));
+        assert.equal(received.length, 1);
+        const lines = received[0]!.trim().split('\n').map((l) => JSON.parse(l));
+        assert.deepEqual(lines[0], { type: 'auth', token: 'tok-ephemeral-123' });
+        assert.equal(lines[1].type, 'user');
+        assert.equal(lines[1].message.role, 'user');
+        assert.ok(lines[1].message.content.includes('Migration finished, ready for review'));
+
+        // `--queue-only` skips active socket and queues into passive SVS inbox
+        const quiet = runCliHook(dir, 'peers.ts', [
+          'notify',
+          '--queue-only',
+          'claude-wake-1',
+          'Quiet note for later',
+        ]);
+        assert.equal(quiet.status, 0);
+        assert.match(quiet.stdout, /Queued message/);
+        assert.equal(fs.existsSync(getInboxPath(stateDir, 'claude-wake-1')), true);
+
+        // Archiving session scrubs ephemeral messagingToken & messagingSocket
+        archiveSession(stateDir, 'claude-wake-1');
+        const archived = readArchivedSession(stateDir, 'claude-wake-1');
+        assert.ok(archived);
+        assert.equal(archived!.messagingToken, undefined);
+        assert.equal(archived!.messagingSocket, undefined);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  // 12b. Codex CLI active wake via `codex queue` (+ `--resume` retry)
+  await testAsync('active wake: Codex CLI calls `codex queue --thread` and retries with `--resume` when unloaded', async () => {
+    if (process.platform === 'win32') return; // POSIX shebang mock binary
+    const dir = makeProject('wake-codex');
+    try {
+      const logFile = path.join(dir, 'codex-calls.jsonl');
+      const mockCodex = path.join(dir, 'mock-codex');
+      fs.writeFileSync(
+        mockCodex,
+        `#!/usr/bin/env node
+const fs = require('fs');
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(logFile)}, JSON.stringify(args) + '\\n');
+if (!args.includes('--resume')) {
+  process.stderr.write('error: thread is not loaded; pass --resume\\n');
+  process.exit(1);
+}
+process.stdout.write('queued\\n');
+process.exit(0);
+`,
+        { mode: 0o755 },
+      );
+
+      const res = await wakeCodexSession(
+        {
+          sessionId: 'codex-thr-99',
+          title: 'refactor',
+          cwd: dir,
+          ppid: process.pid,
+          startedAt: new Date().toISOString(),
+          lastSeenAt: new Date().toISOString(),
+          lastActivity: 'SessionStart',
+          filesTouched: [],
+          target: 'codex',
+        },
+        'API schema ready',
+        { codexBin: mockCodex },
+      );
+      assert.equal(res.delivered, true);
+      assert.equal(res.wokeAgent, true);
+      assert.equal(res.transport, 'codex-queue');
+
+      const calls = fs
+        .readFileSync(logFile, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l) as string[]);
+      assert.equal(calls.length, 2, 'should retry once with --resume');
+      assert.deepEqual(calls[0], ['queue', '--thread', 'codex-thr-99', '--message', 'API schema ready']);
+      assert.deepEqual(calls[1], [
+        'queue',
+        '--thread',
+        'codex-thr-99',
+        '--resume',
+        '--message',
+        'API schema ready',
+      ]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // 12c. Grok Build active wake via length-prefixed JSON-RPC ACP over `leader.sock`
+  await testAsync(
+    'active wake: Grok leader.sock completes register → initialize → x.ai/session/interjection and ignores permission modals',
+    async () => {
+      const dir = makeProject('wake-grok');
+      const sockAddr = makeSocketAddr(dir, 'grok-leader');
+      const seenMethods: string[] = [];
+      let refuseNext = false;
+
+      const server = net.createServer((conn) => {
+        let buf = Buffer.alloc(0);
+        conn.on('data', (chunk) => {
+          buf = Buffer.concat([buf, chunk]);
+          while (buf.length >= 4) {
+            const len = buf.readUInt32BE(0);
+            if (buf.length < 4 + len) break;
+            const body = JSON.parse(buf.subarray(4, 4 + len).toString('utf8'));
+            buf = buf.subarray(4 + len);
+
+            if (body.type === 'register') {
+              conn.write(encodeGrokLeaderFrame({ type: 'registered', client_id: 7, ready: false }));
+              conn.write(encodeGrokLeaderFrame({ type: 'leader_ready' }));
+            } else if (body.type === 'acp') {
+              const inner = JSON.parse(body.payload);
+              seenMethods.push(inner.method);
+              if (inner.method === 'initialize') {
+                // Also inject a reverse permission request — client MUST ignore it
+                conn.write(
+                  encodeGrokLeaderFrame({
+                    type: 'acp',
+                    payload: JSON.stringify({
+                      jsonrpc: '2.0',
+                      id: 0,
+                      method: 'session/request_permission',
+                      params: {},
+                    }),
+                  }),
+                );
+                conn.write(
+                  encodeGrokLeaderFrame({
+                    type: 'acp',
+                    payload: JSON.stringify({ jsonrpc: '2.0', id: '7|0', result: { ok: true } }),
+                  }),
+                );
+              } else if (inner.method === 'x.ai/session/interjection') {
+                if (refuseNext) {
+                  conn.write(
+                    encodeGrokLeaderFrame({
+                      type: 'acp',
+                      payload: JSON.stringify({
+                        jsonrpc: '2.0',
+                        id: inner.id,
+                        error: { code: -32603, message: 'session not found' },
+                      }),
+                    }),
+                  );
+                } else {
+                  conn.write(
+                    encodeGrokLeaderFrame({
+                      type: 'acp',
+                      payload: JSON.stringify({ jsonrpc: '2.0', id: inner.id, result: { status: 'queued' } }),
+                    }),
+                  );
+                }
+              }
+            }
+          }
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(sockAddr, resolve));
+      try {
+        const session = {
+          sessionId: 'grok-sess-42',
+          title: 'grok-work',
+          cwd: dir,
+          ppid: process.pid,
+          startedAt: new Date().toISOString(),
+          lastSeenAt: new Date().toISOString(),
+          lastActivity: 'SessionStart',
+          filesTouched: [],
+          target: 'grok' as const,
+          grokLeaderSocket: sockAddr,
+        };
+
+        const ok = await wakeGrokSession(session, 'Tests green on main', {
+          grokInterjectionAckMs: 250,
+        });
+        assert.equal(ok.delivered, true);
+        assert.equal(ok.wokeAgent, true);
+        assert.equal(ok.transport, 'grok-leader');
+        assert.deepEqual(seenMethods, ['initialize', 'x.ai/session/interjection']);
+
+        // Refusal returns delivered=false so peers.ts falls back cleanly to SVS inbox
+        refuseNext = true;
+        const refused = await wakeGrokSession(session, 'Second ping', {
+          grokInterjectionAckMs: 250,
+        });
+        assert.equal(refused.delivered, false);
+        assert.match(refused.detail, /session not found/);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  // 12d. Kimi Code active wake via local KAP HTTP REST server
+  await testAsync('active wake: Kimi KAP discovers live Desktop/web instance and posts prompt with Bearer auth', async () => {
+    const dir = makeProject('wake-kimi');
+    const kimiHome = path.join(dir, 'kimi-home');
+    fs.mkdirSync(path.join(kimiHome, 'server', 'instances'), { recursive: true });
+    fs.writeFileSync(path.join(kimiHome, 'server.token'), 'kimi-secret-token\n', 'utf8');
+
+    const posted: Array<{ url: string; auth: string | undefined; body: any }> = [];
+    const server = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => {
+        raw += c;
+      });
+      req.on('end', () => {
+        if (req.headers.authorization !== 'Bearer kimi-secret-token') {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ code: 401, msg: 'unauthorized' }));
+          return;
+        }
+        if (req.method === 'GET' && req.url === '/api/v1/sessions/kimi-s-1') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ code: 0, msg: 'success', data: { id: 'kimi-s-1', activity: 'idle' } }));
+          return;
+        }
+        if (req.method === 'POST' && req.url === '/api/v1/sessions/kimi-s-1/prompts') {
+          posted.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(raw) });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ code: 0, msg: 'success', data: { status: 'running' } }));
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address() as net.AddressInfo;
+    fs.writeFileSync(
+      path.join(kimiHome, 'server', 'instances', 'inst1.json'),
+      JSON.stringify({
+        pid: process.pid,
+        host: '127.0.0.1',
+        port: addr.port,
+        product: 'kimi-code-desktop',
+        started_at: Date.now(),
+      }),
+      'utf8',
+    );
+
+    try {
+      const res = await wakeKimiSession(
+        {
+          sessionId: 'kimi-s-1',
+          title: 'kimi-task',
+          cwd: dir,
+          ppid: process.pid,
+          startedAt: new Date().toISOString(),
+          lastSeenAt: new Date().toISOString(),
+          lastActivity: 'SessionStart',
+          filesTouched: [],
+          target: 'kimi',
+        },
+        'Schema updated, please re-run tests',
+        { kimiHome },
+      );
+      assert.equal(res.delivered, true);
+      assert.equal(res.wokeAgent, true);
+      assert.equal(res.transport, 'kimi-kap');
+      assert.equal(posted.length, 1);
+      assert.equal(posted[0]!.body.content[0].text, 'Schema updated, please re-run tests');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // 12e. Cursor Cloud Agent active wake (409 agent_busy -> delivery: steer) + Cursor local IDE fallback
+  await testAsync(
+    'active wake: Cursor Cloud Agent steers on 409 agent_busy; Cursor local IDE falls back cleanly to lossless SVS inbox',
+    async () => {
+      const requests: Array<{ auth: string | undefined; body: any }> = [];
+      const server = http.createServer((req, res) => {
+        let raw = '';
+        req.on('data', (c) => {
+          raw += c;
+        });
+        req.on('end', () => {
+          const parsed = JSON.parse(raw);
+          requests.push({ auth: req.headers.authorization, body: parsed });
+          if (!parsed.delivery) {
+            res.writeHead(409, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'agent_busy' }));
+            return;
+          }
+          res.writeHead(202, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ delivery: 'steered' }));
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const addr = server.address() as net.AddressInfo;
+      try {
+        const cloud = await wakeCursorSession(
+          {
+            sessionId: 'bc-00000000-0000-0000-0000-000000000001',
+            title: 'cloud-agent',
+            cwd: '/tmp',
+            ppid: process.pid,
+            startedAt: new Date().toISOString(),
+            lastSeenAt: new Date().toISOString(),
+            lastActivity: 'SessionStart',
+            filesTouched: [],
+            target: 'cursor',
+          },
+          'Also cover edge cases',
+          {
+            cursorApiBaseUrl: `http://127.0.0.1:${addr.port}`,
+            cursorApiKey: 'cur_test_key',
+          },
+        );
+        assert.equal(cloud.delivered, true);
+        assert.equal(cloud.wokeAgent, true);
+        assert.equal(cloud.transport, 'cursor-cloud');
+        assert.equal(requests.length, 2);
+        assert.deepEqual(Object.keys(requests[1]!.body).sort(), ['delivery', 'prompt']);
+        assert.equal(requests[1]!.body.delivery, 'steer');
+
+        const local = await wakeCursorSession(
+          {
+            sessionId: 'cursor:local:conv-7',
+            title: 'ide-chat',
+            cwd: '/tmp',
+            ppid: process.pid,
+            startedAt: new Date().toISOString(),
+            lastSeenAt: new Date().toISOString(),
+            lastActivity: 'SessionStart',
+            filesTouched: [],
+            target: 'cursor',
+          },
+          'Local IDE ping',
+        );
+        assert.equal(local.delivered, false);
+        assert.equal(local.wokeAgent, false);
+        assert.equal(local.transport, 'inbox-only');
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    },
+  );
+
+  console.log(`\n${passed} passed`);
+})();

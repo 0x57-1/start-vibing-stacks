@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.41.0
+// @sv-version: 1.42.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -13,6 +13,8 @@
  *  3. Zero-latency local prompt router (`prompt-router.ts`) for negation-aware
  *     ship/status gating and on-demand conditional memory + skill loading.
  *
+ * v1.42.0: Capture active wake-up endpoints (`CLAUDE_CODE_MESSAGING_SOCKET`, `leader.sock`)
+ * opportunistically on UserPromptSubmit so already-running sessions gain live wake support.
  * v1.41.0: Preserve peer inbox & `needsPostCompactReinject` when `svs_can_deliver_context === false`
  * or `target === 'cursor'` (Cursor `beforeSubmitPrompt` cannot inject `additional_context`;
  * queued messages are now delivered losslessly on Cursor's next `postToolUse` / `sessionStart`).
@@ -107,6 +109,7 @@ import {
   type RouteDecision,
 } from './prompt-router.js';
 import { buildPostCompactRestore } from './_brain.js';
+import { detectCurrentWakeMeta } from './_wake.js';
 import {
   classifyWorkflowEligibility,
   promptExplicitlyRequestsWorkflow,
@@ -187,6 +190,7 @@ function buildPeersBlock(
   const branch = getGitBranch(PROJECT_DIR) || existing?.gitBranch;
 
   const needsCompactRestore = Boolean(existing?.needsPostCompactReinject);
+  const wakeMeta = detectCurrentWakeMeta(existing?.target || target);
   heartbeat(stateDir, sessionId, 'UserPromptSubmit', {
     title,
     cwd: PROJECT_DIR,
@@ -194,6 +198,7 @@ function buildPeersBlock(
     target: existing?.target || target,
     nativeSessionDir: existing?.nativeSessionDir || native.nativeSessionDir,
     transcriptPath: existing?.transcriptPath || native.transcriptPath,
+    ...wakeMeta,
     lastPromptKind: promptKind,
     lastPromptAllowsWorkflow: promptExplicitlyRequestsWorkflow(prompt),
     lastPromptWorkflowMode: classifyWorkflowEligibility(prompt),

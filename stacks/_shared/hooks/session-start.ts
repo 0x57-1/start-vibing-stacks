@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// @sv-version: 1.5.0
+// @sv-version: 1.6.0
 /**
  * SessionStart Hook — Multi-Instance Coordination + project brain brief
  *
  * Runs once per session start (startup | resume | compact). Responsibilities:
- *  1. Register this session in `.claude/state/sessions/<id>.json` (Claude/Kimi/Grok/Codex/Cursor).
+ *  1. Register this session in `.claude/state/sessions/<id>.json` (Claude/Kimi/Grok/Codex/Cursor),
+ *     including active wake-up endpoints (`CLAUDE_CODE_MESSAGING_SOCKET`, `leader.sock`).
  *  2. Tag `target` + resolve native session dir / transcript when available.
  *  3. Inject a capped PROJECT BRAIN brief (branch, Recent Change, Next step).
  *  4. Extract title from transcript / product state when present.
@@ -36,6 +37,7 @@ import {
   type InboxMessage,
 } from './_state.js';
 import { buildResumeBrief } from './_brain.js';
+import { detectCurrentWakeMeta } from './_wake.js';
 
 async function main(): Promise<void> {
   const input = await readStdinJson(1500);
@@ -76,6 +78,7 @@ async function main(): Promise<void> {
 
   const branch = getGitBranch(projectDir);
 
+  const wakeMeta = detectCurrentWakeMeta(target);
   const hbPatch: Parameters<typeof heartbeat>[3] = {
     transcriptPath,
     nativeSessionDir: native.nativeSessionDir,
@@ -83,6 +86,7 @@ async function main(): Promise<void> {
     cwd: projectDir,
     gitBranch: branch,
     target: target || hydrated.target,
+    ...wakeMeta,
   };
   if (hydrated.filesTouched.length > 0) {
     hbPatch.filesTouched = hydrated.filesTouched;
