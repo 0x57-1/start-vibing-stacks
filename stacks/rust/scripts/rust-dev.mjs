@@ -1,16 +1,18 @@
 #!/usr/bin/env node
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
  * rust-dev.mjs — unified cross-platform dev/test/lint/security/xtask runner for Rust Native projects.
  *
  * Subcommands:
- *   doctor       Preflight check (rustc, cargo, cc/clang, rustfmt, clippy, cargo-audit, cargo-deny, nextest, deny.toml, xtask)
+ *   doctor       Preflight check (rustc, cargo, cc/clang, rustfmt, clippy, cargo-audit, cargo-deny, nextest, deny.toml, xtask, tauri)
  *   check        cargo check --workspace --all-targets
  *   build        cargo build --workspace
  *   fmt          cargo fmt --all
  *   fmt-check    cargo fmt --all -- --check
  *   lint         cargo clippy --workspace --all-targets -- -D warnings
  *   test         cargo nextest run --workspace (when installed) or cargo test --workspace
+ *   doc          cargo doc --workspace --no-deps
+ *   coverage     cargo llvm-cov --workspace (when installed)
  *   xtask [args] cargo run -p xtask -- [args] (defaults to check-deps)
  *   audit        cargo audit + cargo deny check (when installed)
  *   gate         Full local CI gate: check-rust-security -> fmt-check -> lint -> test -> xtask check-deps -> audit
@@ -97,6 +99,9 @@ if (cmd === 'doctor') {
   check('Cargo.toml', cargoTomlExists ? (hasWorkspace() ? 'Cargo Workspace detected' : 'Single-crate package') : null, false, 'Run `cargo init` or scaffold workspace Cargo.toml');
   check('deny.toml', existsSync(join(ROOT, 'deny.toml')) ? 'present' : null, false, 'Add root deny.toml for cargo deny check');
   check('xtask', hasXtask() ? 'xtask/Cargo.toml present' : null, false, 'Optional workspace member for `xtask check-deps`');
+  if (existsSync(join(ROOT, 'src-tauri', 'tauri.conf.json'))) {
+    check('tauri-cli', hasCargoSubcommand('tauri'), false, 'cargo install tauri-cli --locked (detected src-tauri/)');
+  }
 
   process.exit(missingRequired > 0 ? 1 : 0);
 }
@@ -201,5 +206,17 @@ if (cmd === 'run') {
   process.exit(run('cargo', ['run', ...extraArgs]));
 }
 
-console.error(`Unknown subcommand "${rawCmd}". Use: doctor | check | build | fmt | fmt-check | lint | test | xtask | audit | gate | run`);
+if (cmd === 'doc') {
+  process.exit(run('cargo', ['doc', ...workspaceFlag(), '--no-deps', ...extraArgs]));
+}
+
+if (cmd === 'coverage') {
+  if (!hasCargoSubcommand('llvm-cov')) {
+    console.error('cargo-llvm-cov not installed (install: `cargo install cargo-llvm-cov --locked`)');
+    process.exit(1);
+  }
+  process.exit(run('cargo', ['llvm-cov', ...workspaceFlag(), ...extraArgs]));
+}
+
+console.error(`Unknown subcommand "${rawCmd}". Use: doctor | check | build | fmt | fmt-check | lint | test | doc | coverage | xtask | audit | gate | run`);
 process.exit(2);

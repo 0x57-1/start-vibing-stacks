@@ -2,7 +2,7 @@ import * as semver from 'semver';
 
 export interface SecurityFloorRule {
   pkg: string;
-  ecosystem: 'npm' | 'composer' | 'python';
+  ecosystem: 'npm' | 'composer' | 'python' | 'cargo';
   minVersion?: string;
   majorMin?: Record<number, string>;
   branchMin?: Record<string, string>;
@@ -68,10 +68,18 @@ export const PY_SECURITY_FLOORS: SecurityFloorRule[] = [
   { pkg: 'python-jose', ecosystem: 'python', banned: true, advisory: 'python-jose CVE-2026-85394/120459 (unmaintained; migrate to PyJWT >= 2.14.0)' },
 ];
 
+export const CARGO_SECURITY_FLOORS: SecurityFloorRule[] = [
+  { pkg: 'hickory-proto', ecosystem: 'cargo', minVersion: '0.26.2', advisory: 'hickory-proto DNS security floor (>= 0.26.2)' },
+  { pkg: 'hickory-resolver', ecosystem: 'cargo', minVersion: '0.26.2', advisory: 'hickory-resolver DNS security floor (>= 0.26.2)' },
+  { pkg: 'rustls', ecosystem: 'cargo', minVersion: '0.23.23', advisory: 'rustls TLS 1.3 security floor (>= 0.23.23; pair with aws-lc-rs)' },
+  { pkg: 'ring', ecosystem: 'cargo', minVersion: '0.17.14', advisory: 'ring RUSTSEC-2025-0009 AES panic / crypto floor (>= 0.17.14)' },
+];
+
 export const ALL_SECURITY_FLOORS = [
   ...JS_SECURITY_FLOORS,
   ...PHP_SECURITY_FLOORS,
   ...PY_SECURITY_FLOORS,
+  ...CARGO_SECURITY_FLOORS,
 ];
 
 export function evaluateVersionAgainstRule(

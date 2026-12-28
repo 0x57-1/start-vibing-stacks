@@ -32,6 +32,7 @@ import {
   recentChangesDrifted,
 } from './targets/index.js';
 import {
+  CARGO_SECURITY_FLOORS,
   evaluateVersionAgainstRule,
   JS_SECURITY_FLOORS,
   PHP_SECURITY_FLOORS,
@@ -1013,6 +1014,48 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
     const hit = evaluateVersionAgainstRule(dep.ver, rule);
     if (hit && !seenPyHits.has(hit)) {
       seenPyHits.add(hit);
+      hits.push(hit);
+    }
+  }
+
+  // Rust / Cargo (Cargo.lock preferred, plus Cargo.toml direct pins)
+  const cargoDeps: Array<{ name: string; ver: string }> = [];
+  const cargoLock = join(projectDir, 'Cargo.lock');
+  if (existsSync(cargoLock)) {
+    try {
+      const raw = readFileSync(cargoLock, 'utf8');
+      const packageBlock = /\[\[package\]\]([\s\S]*?)(?=\n\[\[package\]\]|\s*$)/g;
+      let block: RegExpExecArray | null;
+      while ((block = packageBlock.exec(raw)) !== null) {
+        const name = /^\s*name\s*=\s*["']([^"']+)["']/m.exec(block[1] ?? '')?.[1];
+        const version = /^\s*version\s*=\s*["']([^"']+)["']/m.exec(block[1] ?? '')?.[1];
+        if (name && version) {
+          cargoDeps.push({ name: name.toLowerCase().replace(/_/g, '-'), ver: version });
+        }
+      }
+    } catch {}
+  }
+  const cargoToml = join(projectDir, 'Cargo.toml');
+  if (existsSync(cargoToml)) {
+    try {
+      const raw = readFileSync(cargoToml, 'utf8');
+      const depRe = /^\s*([A-Za-z0-9_-]+)\s*=\s*(?:["'](?:[~^]|>=|==)?\s*([0-9][^"'\s]*)["']|\{[^}\n]*version\s*=\s*["'](?:[~^]|>=|==)?\s*([0-9][^"'\s}]*)["'])/gm;
+      let m: RegExpExecArray | null;
+      while ((m = depRe.exec(raw)) !== null) {
+        const ver = m[2] || m[3];
+        if (m[1] && ver) {
+          cargoDeps.push({ name: m[1].toLowerCase().replace(/_/g, '-'), ver });
+        }
+      }
+    } catch {}
+  }
+  const seenCargoHits = new Set<string>();
+  for (const dep of cargoDeps) {
+    const rule = CARGO_SECURITY_FLOORS.find((r) => r.pkg === dep.name);
+    if (!rule) continue;
+    const hit = evaluateVersionAgainstRule(dep.ver, rule);
+    if (hit && !seenCargoHits.has(hit)) {
+      seenCargoHits.add(hit);
       hits.push(hit);
     }
   }

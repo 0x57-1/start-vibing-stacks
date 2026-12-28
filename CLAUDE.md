@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-27 · main · v3.17.0
+Upgraded the `rust` stack to a generic pure-modular architecture with dedicated internal-infra guides and `svs doctor` Cargo CVE parity: added `rust-systems-infra` (v1.0.0 — pure Rust core on `tokio`+`reqwest`+`serde` without opaque agent frameworks, plus `cap-std`, `portable-pty`, `tokio-vsock`, `rhai`, `wasmtime`, `rmcp`, `ignore`/`grep-searcher`/`tree-sitter`) and `rust-ui-tui-tauri` (v1.0.0 — `ratatui` TEA/panic-restore + `tauri` v2 typed IPC/capabilities/CSP/`ts-rs`); upgraded `rust-workspace`, `rust-async-axum` (Axum 0.8 `/{id}`), `rust-security` (Egress/DNS/mTLS/Vault/Tauri), `rust-native.md`, `stack.json` (`ratatui`/`tauri-v2`), `rust-dev.mjs` (`doc`/`coverage`/`tauri-cli`), and `check-rust-security.mjs` (`tauri.conf.json`, secret `Debug` derive, `rustls`/`ring` floors); wired `ecosystem: 'cargo'` (`CARGO_SECURITY_FLOORS` + `Cargo.lock`/`Cargo.toml` scanning) into `security-floors.ts`, `doctor.ts`, `cve-watchlist.md`, `prompt-router.ts` (v2.12.0), `grok-skills.ts`, `policy-pack.md` (v2.14.0), and offline tests.
+
 ### 2026-12-27 · main · v3.16.0
 Added dedicated 8th stack `rust` (Rust Native — Cargo Workspace, Tokio, Axum/Actix/Tonic, SQLite+`sqlite-vec`/SQLx): shipped `stacks/rust/` (`stack.json`, `rust-native.md`, 5 skills `rust-workspace`/`rust-async-axum`/`rust-persistence`/`rust-security`/`rust-testing`, `rust-dev.mjs` doctor/gate/xtask runner, `check-rust-security.mjs` static gate, `ci.yml`/`security.yml`), `templates/CLAUDE-rust.md`, and `docs/assets/stack-rust.svg`; wired `rust` across `detector.ts` (`Cargo.toml` + `detectRustFramework`), `wizard.ts`, `reopen.ts`, `index.ts`, `memories-canon.ts`, `migrate.ts`, `doctor.ts`, `grok-skills.ts`, `prompt-router.ts` (v2.11.0), `domain-mapping.json` (v1.4.0), `security-auditor` (v2.11.0 / Grok v2.4.0), `tester` (v1.10.0), `documenter`, `policy-pack` (v2.13.0), `README.md`, and offline tests.
 
@@ -36,9 +39,6 @@ Added turnkey macOS (Apple Silicon) Android bootstrap, environment preflight (`d
 
 ### 2026-12-13 · main · v3.12.1
 Added first-class connected physical iPhone real-time testing & debugging to the `ios` stack so agents never hesitate to run on a real device: expanded `ios-dev.mjs` (v1.2.0) with `devices`, `device-build`, `device-run --console`, `device-test`, and `device-screenshot` (`xcrun devicectl` + `-allowProvisioningUpdates`, supporting both Xcode 27 `properties.*` and legacy JSON schemas); updated always-loaded `ios-native.md` (v1.1.0), `ios-app` (v1.3.0), `swift-ios` (v1.1.0), `CLAUDE-ios.md`, `prompt-router` (v2.8.0), `tester` (v1.8.1 / Grok v1.9.1), and `policy-pack` (v2.12.0).
-
-### 2026-12-12 · main · v3.12.0
-Upgraded iOS Native Simulator/attestation skills and added dedicated 7th stack `android` (Android Native — Kotlin 2.1+ & Jetpack Compose M3) + flow SVGs/docs: expanded `ios-app` (v1.2.0, Xcode 27 `xcrun mcpbridge` `DeviceInteraction*`, `#Preview`, CLI/crash diagnostics) and `ios-security-attest` (v1.1.0, `Sendable` Simulator protocol seam + real-device checklist); shipped `stacks/android/` (`stack.json` with Room/SQLDelight/Proto DataStore, `android-native.md`, 6 skills, `android-dev.mjs`, `check-android-security.mjs`, `ci.yml`/`security.yml`) + `templates/CLAUDE-android.md`; wired Android across `detector`, `wizard`, `reopen`, `memories-canon`, `migrate`, `doctor`, 4-target Material 3 `design-system`, `grok-skills`, `prompt-router` (v2.7.0), `stop-validator` (v1.17.0), `security-auditor` (v2.10.0 / Grok v2.3.0), `tester`, `documenter`, `domain-mapping` (v1.3.0), `mcp-servers`, and `policy-pack` (v2.11.0); added `docs/assets/stack-ios.svg`, `docs/assets/stack-android.svg`, and updated `demo.svg` + `README.md`.
 
 ---
 

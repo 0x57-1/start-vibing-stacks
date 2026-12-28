@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
  * check-rust-security.mjs — fast offline static security gate for Rust projects.
  *
@@ -9,12 +9,14 @@
  *   - Shell command interpolation via Command::new("sh"|"bash"|"cmd") + "-c" + format!
  *   - Hardcoded private keys / live tokens in .rs or .toml files
  *   - Weak crypto crates (md-5, sha-1, rc4, des) in Cargo.toml dependencies
- *   - hickory-proto / hickory-resolver pinned below 0.26.2 in Cargo.toml or Cargo.lock
+ *   - Security floor violations in Cargo.toml / Cargo.lock (hickory-proto/resolver < 0.26.2, rustls < 0.23.23, ring < 0.17.14)
+ *   - Tauri v2 dangerousRemoteDomainIpcAccess or unsafe-eval CSP in tauri.conf.json
  *
  * Warns (non-blocking unless --strict):
  *   - Missing root deny.toml
  *   - `unsafe {` outside tests/benches without a nearby `// SAFETY:` comment
  *   - Protocol crates (`*-proto/src/lib.rs`) missing `#![forbid(unsafe_code)]`
+ *   - `#[derive(...Debug...)]` on structs with sensitive secret/key/password fields
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -129,6 +131,33 @@ function scanRustFile(full, rel) {
   if (/(?:^|\/)[^/]*-proto\/src\/lib\.rs$/.test(rel) && !/#!\[forbid\(unsafe_code\)\]/.test(content)) {
     warnings.push(`${rel}:1 [WARN] Protocol crate missing \`#![forbid(unsafe_code)]\``);
   }
+
+  // 7. Warn on #[derive(...Debug...)] over structs holding secret/password/key fields (CWE-532)
+  if (!inTest) {
+    const deriveStructRe = /#\[derive\([^\]]*\bDebug\b[^\]]*\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?struct\s+(\w+)\s*\{([\s\S]*?)\}/g;
+    let m;
+    while ((m = deriveStructRe.exec(content)) !== null) {
+      if (/\b(?:password|secret|private_key|master_key|api_key|access_token|refresh_token)\s*:/i.test(m[2])) {
+        const lineNo = content.slice(0, m.index).split('\n').length;
+        warnings.push(`${rel}:${lineNo} [WARN CWE-532] Struct \`${m[1]}\` derives Debug with sensitive fields — implement redacted Debug`);
+      }
+    }
+  }
+}
+
+const CRATE_FLOORS = [
+  ['hickory-proto', '0.26.2'],
+  ['hickory-resolver', '0.26.2'],
+  ['rustls', '0.23.23'],
+  ['ring', '0.17.14'],
+];
+
+function checkCrateFloor(pkg, ver, where) {
+  for (const [name, minVer] of CRATE_FLOORS) {
+    if (pkg === name && compareSemver(ver, minVer) < 0) {
+      findings.push(`${where} [HIGH] ${pkg} ${ver} is below security floor ${minVer}`);
+    }
+  }
 }
 
 function scanCargoToml(full, rel) {
@@ -156,12 +185,11 @@ function scanCargoToml(full, rel) {
       findings.push(`${rel}:${lineNo} [HIGH CWE-327] Weak cryptographic crate (${trimmed}) — use blake3 / sha2 / 256-bit AEAD`);
     }
 
-    const hickoryMatch = trimmed.match(/^(hickory-(?:proto|resolver))\s*=\s*(?:"[~^=<>]*(\d+\.\d+\.\d+)|\{[^}]*version\s*=\s*"[~^=<>]*(\d+\.\d+\.\d+))/);
-    if (hickoryMatch) {
-      const ver = hickoryMatch[2] || hickoryMatch[3];
-      if (ver && compareSemver(ver, '0.26.2') < 0) {
-        findings.push(`${rel}:${lineNo} [HIGH] ${hickoryMatch[1]} ${ver} is below security floor 0.26.2`);
-      }
+    const depMatch = trimmed.match(/^([A-Za-z0-9_-]+)\s*=\s*(?:"[~^=<>]*(\d+\.\d+\.\d+)|\{[^}]*version\s*=\s*"[~^=<>]*(\d+\.\d+\.\d+))/);
+    if (depMatch) {
+      const pkg = depMatch[1].toLowerCase().replace(/_/g, '-');
+      const ver = depMatch[2] || depMatch[3];
+      if (ver) checkCrateFloor(pkg, ver, `${rel}:${lineNo}`);
     }
   }
 }
@@ -170,11 +198,34 @@ function scanCargoLock(full, rel) {
   const content = readFileSync(full, 'utf8');
   const pkgBlocks = content.split('[[package]]');
   for (const block of pkgBlocks) {
-    const nameMatch = block.match(/name\s*=\s*"(hickory-(?:proto|resolver))"/);
+    const nameMatch = block.match(/name\s*=\s*"([^"]+)"/);
     const verMatch = block.match(/version\s*=\s*"(\d+\.\d+\.\d+)"/);
-    if (nameMatch && verMatch && compareSemver(verMatch[1], '0.26.2') < 0) {
-      findings.push(`${rel} [HIGH] Locked ${nameMatch[1]} ${verMatch[1]} is below security floor 0.26.2`);
+    if (nameMatch && verMatch) {
+      checkCrateFloor(nameMatch[1].toLowerCase().replace(/_/g, '-'), verMatch[1], rel);
     }
+  }
+}
+
+function scanTauriConf(full, rel) {
+  try {
+    const raw = readFileSync(full, 'utf8');
+    const parsed = JSON.parse(raw);
+    const sec = parsed?.app?.security ?? parsed?.tauri?.security ?? {};
+    if (sec.dangerousRemoteDomainIpcAccess && sec.dangerousRemoteDomainIpcAccess.length > 0) {
+      findings.push(`${rel} [CRIT] Tauri dangerousRemoteDomainIpcAccess enabled — restricts IPC to trusted local origins`);
+    }
+    const csp = typeof sec.csp === 'string' ? sec.csp : '';
+    if (csp && /'unsafe-eval'/i.test(csp)) {
+      findings.push(`${rel} [HIGH CWE-79] Tauri CSP allows 'unsafe-eval'`);
+    }
+    if (sec.csp === null) {
+      warnings.push(`${rel} [WARN] Tauri CSP is disabled (null) — set a strict CSP before production`);
+    }
+    if (parsed?.app?.withGlobalTauri === true) {
+      warnings.push(`${rel} [WARN] Tauri withGlobalTauri is true — prefer bundled @tauri-apps/api imports`);
+    }
+  } catch {
+    /* ignore invalid json */
   }
 }
 
@@ -203,6 +254,8 @@ for (const full of files) {
     scanCargoToml(full, rel);
   } else if (rel === 'Cargo.lock') {
     scanCargoLock(full, rel);
+  } else if (rel === 'tauri.conf.json' || rel.endsWith('/tauri.conf.json')) {
+    scanTauriConf(full, rel);
   }
 }
 

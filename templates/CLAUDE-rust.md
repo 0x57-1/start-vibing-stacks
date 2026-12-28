@@ -24,10 +24,10 @@ Initial Rust Native setup with `start-vibing-stacks`.
 | Component | Technology |
 |---|---|
 | Language | Rust stable (Edition 2024, MSRV 1.85+) |
-| Architecture | Cargo Workspace (`crates/*`, `apps/*`, `xtask`) |
-| Async / HTTP | Tokio (`full`) · Axum / Tower HTTP (or Tonic / CLI) |
+| Architecture | Pure Modular Cargo Workspace (`crates/*`, `apps/*`, `xtask`) — no opaque agent frameworks |
+| Infra Edges | Tokio (`full`) · Axum 0.8 / Tower · Reqwest (`rustls-tls`) · Ratatui / Tauri v2 · `rmcp` |
 | Persistence | SQLite (`rusqlite >= 0.41` bundled + `sqlite-vec` WAL) / PostgreSQL (`sqlx`) |
-| Security | `#![forbid(unsafe_code)]`, `deny.toml`, `cargo-audit`, `rustls` + `aws-lc-rs`, `zeroize` |
+| Security | `#![forbid(unsafe_code)]`, `deny.toml`, `cargo-audit`, `rustls >= 0.23.23` + `aws-lc-rs`, `zeroize`, `cap-std` |
 | Testing | `cargo test` / `cargo nextest`, `insta`, `proptest`, `xtask check-deps` |
 
 ---

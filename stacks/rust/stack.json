@@ -63,6 +63,7 @@
       "skills": [
         "rust-workspace",
         "rust-async-axum",
+        "rust-systems-infra",
         "rust-persistence",
         "rust-security",
         "rust-testing"
@@ -75,6 +76,7 @@
       "skills": [
         "rust-async-axum",
         "rust-workspace",
+        "rust-systems-infra",
         "rust-persistence",
         "rust-security",
         "rust-testing",
@@ -101,6 +103,7 @@
       "skills": [
         "rust-async-axum",
         "rust-workspace",
+        "rust-systems-infra",
         "rust-persistence",
         "rust-security",
         "rust-testing"
@@ -112,6 +115,8 @@
       "icon": "🖥️",
       "skills": [
         "rust-workspace",
+        "rust-ui-tui-tauri",
+        "rust-systems-infra",
         "rust-persistence",
         "rust-security",
         "rust-testing"
@@ -125,8 +130,10 @@
     { "id": "none", "name": "No database", "icon": "⬜" }
   ],
   "frontendOptions": [
-    { "id": "none", "name": "API / Daemon / CLI / TUI only (no web UI)", "icon": "🔌", "default": true },
-    { "id": "react", "name": "React 19+ (Vite SPA / Tauri v2)", "icon": "⚛️", "skillsDir": "react" },
+    { "id": "none", "name": "API / Daemon / CLI only (no UI)", "icon": "🔌", "default": true },
+    { "id": "ratatui", "name": "Ratatui TUI (crossterm terminal UI)", "icon": "🖥️" },
+    { "id": "tauri-v2", "name": "Tauri v2 Desktop (Rust IPC + React/Webview)", "icon": "🪟", "skillsDir": "react" },
+    { "id": "react", "name": "React 19+ (Vite SPA)", "icon": "⚛️", "skillsDir": "react" },
     { "id": "vue", "name": "Vue 3.5+ / Nuxt 4 (SPA/SSR)", "icon": "💚", "skillsDir": "vue", "skills": ["vue-nuxt-standards", "tailwind-patterns", "axios-http-client"] },
     { "id": "svelte", "name": "Svelte 5 / SvelteKit (SPA/SSR)", "icon": "🔥", "skillsDir": "svelte", "skills": ["svelte-kit-standards", "tailwind-patterns", "axios-http-client"] },
     { "id": "angular", "name": "Angular 20–22 (SPA)", "icon": "🅰️", "skillsDir": "angular" }
@@ -138,8 +145,10 @@
   "skills": [
     "rust-workspace",
     "rust-async-axum",
+    "rust-systems-infra",
     "rust-persistence",
     "rust-security",
+    "rust-ui-tui-tauri",
     "rust-testing",
     "docker-patterns",
     "podman-patterns",

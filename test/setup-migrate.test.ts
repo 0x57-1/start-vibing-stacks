@@ -1032,6 +1032,8 @@ await test('v3.16.0 Rust Native detection, multi-target setup, and check-rust-se
 
     assert.equal(existsSync(join(dir, '.claude/memories/rust-native.md')), true);
     assert.equal(existsSync(join(dir, '.claude/skills/rust-workspace/SKILL.md')), true);
+    assert.equal(existsSync(join(dir, '.claude/skills/rust-systems-infra/SKILL.md')), true);
+    assert.equal(existsSync(join(dir, '.claude/skills/rust-ui-tui-tauri/SKILL.md')), true);
     assert.equal(existsSync(join(dir, '.claude/skills/rust-security/SKILL.md')), true);
     assert.equal(existsSync(join(dir, '.agents/skills/rust-persistence/SKILL.md')), true);
     assert.equal(existsSync(join(dir, '.grok/skills/rust-async-axum/SKILL.md')), true);
@@ -1054,7 +1056,7 @@ await test('v3.16.0 Rust Native detection, multi-target setup, and check-rust-se
     });
     assert.ok(okOut.includes('check-rust-security: OK'), okOut);
 
-    // 4. Unsafe TLS + format! SQL + old hickory-proto fails check-rust-security.mjs
+    // 4. Unsafe TLS + format! SQL + old hickory-proto + unsafe Tauri CSP fails check-rust-security.mjs & svs doctor
     writeFileSync(
       join(dir, 'crates/agent-store/src/lib.rs'),
       'pub fn bad(conn: &Conn, id: &str) {\n  let _ = client.danger_accept_invalid_certs(true);\n  let _ = conn.execute(&format!("DELETE FROM t WHERE id = {}", id));\n}\n',
@@ -1062,6 +1064,15 @@ await test('v3.16.0 Rust Native detection, multi-target setup, and check-rust-se
     writeFileSync(
       join(dir, 'crates/agent-store/Cargo.toml'),
       '[package]\nname = "agent-store"\nversion = "0.1.0"\n[dependencies]\nhickory-proto = "0.25.0"\n',
+    );
+    mkdirSync(join(dir, 'src-tauri'), { recursive: true });
+    writeFileSync(
+      join(dir, 'src-tauri/tauri.conf.json'),
+      JSON.stringify({ app: { security: { csp: "default-src 'self' 'unsafe-eval'" } } }),
+    );
+    writeFileSync(
+      join(dir, 'Cargo.lock'),
+      '[[package]]\nname = "rustls"\nversion = "0.23.10"\n\n[[package]]\nname = "hickory-proto"\nversion = "0.25.0"\n',
     );
     let failedSecurity = false;
     try {
@@ -1075,8 +1086,17 @@ await test('v3.16.0 Rust Native detection, multi-target setup, and check-rust-se
       assert.ok(stderr.includes('CWE-295'), stderr);
       assert.ok(stderr.includes('CWE-89'), stderr);
       assert.ok(stderr.includes('hickory-proto'), stderr);
+      assert.ok(stderr.includes('rustls'), stderr);
+      assert.ok(stderr.includes('unsafe-eval'), stderr);
     }
     assert.equal(failedSecurity, true, 'check-rust-security.mjs must fail on unsafe Rust code');
+
+    // 5. svs doctor catches outdated Cargo.lock security floors
+    const docReport = runDoctor(dir);
+    const cveCheck = docReport.checks.find((c) => c.id === 'security.cve-watchlist');
+    assert.equal(cveCheck?.severity, 'fail');
+    assert.ok(cveCheck?.message.includes('hickory-proto'), cveCheck?.message);
+    assert.ok(cveCheck?.message.includes('rustls'), cveCheck?.message);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

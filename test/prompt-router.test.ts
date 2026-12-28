@@ -347,6 +347,12 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
 
   const rustTest = routePrompt('adicione snapshot tests com insta e property tests com proptest via cargo nextest', 'rust')!;
   assert.ok(renderRouteDirective(rustTest, 'claude').includes('.claude/skills/rust-testing/SKILL.md'));
+
+  const rustInfra = routePrompt('implemente ToolExecutor com portable-pty, tokio-vsock, hooks rhai, wasmtime e rmcp', 'rust')!;
+  assert.ok(renderRouteDirective(rustInfra, 'claude').includes('.claude/skills/rust-systems-infra/SKILL.md'));
+
+  const rustUi = routePrompt('crie a interface terminal em ratatui + crossterm e o desktop IPC em tauri v2', 'rust')!;
+  assert.ok(renderRouteDirective(rustUi, 'codex').includes('.agents/skills/rust-ui-tui-tauri/SKILL.md'));
 });
 
 if (failed > 0) {

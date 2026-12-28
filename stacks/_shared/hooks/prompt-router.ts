@@ -1,4 +1,4 @@
-// @sv-version: 2.11.0
+// @sv-version: 2.12.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -502,7 +502,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   if (
     stackNorm === 'rust' &&
-    /\b(cargo[- ]audit|cargo[- ]deny|deny\.toml|unsafe\b|rustls|aws[- ]lc[- ]rs|cap[- ]std|wasmtime|rmcp|rhai|hickory|keyring|zeroize|sandbox|seguran[cç]a|security)\b/i.test(
+    /\b(cargo[- ]audit|cargo[- ]deny|deny\.toml|unsafe\b|rustls|aws[- ]lc[- ]rs|cap[- ]std|hickory|smoltcp|gotatun|hudsucker|p256|opaque[- ]ke|keyring|zeroize|egress|mtls|vault|sandbox|seguran[cç]a|security)\b/i.test(
       clean
     )
   ) {
@@ -510,6 +510,30 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
       domain: 'rust-security',
       memories: [],
       skills: ['rust-security'],
+    });
+  }
+
+  if (
+    stackNorm === 'rust' &&
+    /\b(cap[- ]std|portable[- ]pty|\bpty\b|vsock|tokio[- ]vsock|rhai|wasmtime|rmcp|\bmcp\b|tree[- ]sitter|grep[- ]searcher|ignore::walk|shim|replay|orchestrat|tool\s*executor)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'rust-systems-infra',
+      memories: [],
+      skills: ['rust-systems-infra'],
+    });
+  }
+
+  if (
+    stackNorm === 'rust' &&
+    /\b(ratatui|crossterm|\btui\b|tauri|src-tauri|tauri\.conf|tauri-specta|ts[- ]rs)\b/i.test(clean)
+  ) {
+    addMatch({
+      domain: 'rust-ui-tui-tauri',
+      memories: [],
+      skills: ['rust-ui-tui-tauri'],
     });
   }
 
