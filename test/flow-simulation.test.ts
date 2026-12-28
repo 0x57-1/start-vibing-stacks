@@ -26,6 +26,7 @@ import { countPendingTargetUpdates } from '../src/targets/status.js';
 import { syncTargets } from '../src/targets/sync.js';
 import {
   ensureStateDirs,
+  getInboxPath,
   getStateDir,
   listActiveLeases,
   readRecentHandoffs,
@@ -341,29 +342,147 @@ test('cross-model collision: Codex apply_patch edit blocks Cursor, Grok, Kimi, a
 });
 
 // ---------------------------------------------------------------------------
-// 3. Peer mid-turn inbox works with colon-containing Cursor session IDs
+// 3. Peer inbox & post-compact restore are lossless on Cursor (colon session IDs)
 // ---------------------------------------------------------------------------
-test('peers.ts notify delivers mid-turn inbox message to Cursor session IDs containing colons', () => {
+test('Cursor beforeSubmitPrompt & afterFileEdit never drop queued peer inbox; postToolUse delivers on any tool', () => {
   const dir = makeProject('inbox-colon');
   try {
+    const sid = 'cursor:workspace:42';
+    const stateDir = getStateDir(dir);
+    const inboxFile = getInboxPath(stateDir, sid);
+
     runBridge(dir, 'cursor', 'session-start', {
-      conversation_id: 'cursor:workspace:42',
+      conversation_id: sid,
       workspace_roots: [dir],
       hook_event_name: 'sessionStart',
     });
-    const notify = runCliHook(dir, 'peers.ts', ['notify', 'cursor:workspace:42', 'Please leave src/a.ts for me']);
-    assert.equal(notify.status, 0, `peers notify failed: ${notify.stdout} ${notify.stderr}`);
 
-    // Cursor afterFileEdit drains inbox and surfaces additional_context
-    const after = runBridge(dir, 'cursor', 'post-tool-use', {
-      conversation_id: 'cursor:workspace:42',
+    // Arm post-compact restore AND queue a peer inbox message
+    const compact = runBridge(dir, 'cursor', 'pre-compact', {
+      conversation_id: sid,
+      workspace_roots: [dir],
+      hook_event_name: 'preCompact',
+    });
+    assert.equal(compact.status, 0);
+    assert.equal(readSession(stateDir, sid)?.needsPostCompactReinject, true);
+
+    const notify = runCliHook(dir, 'peers.ts', ['notify', sid, 'Please leave src/a.ts for me']);
+    assert.equal(notify.status, 0, `peers notify failed: ${notify.stdout} ${notify.stderr}`);
+    assert.equal(fs.existsSync(inboxFile), true, 'inbox file should exist after peers notify');
+
+    // 1) Cursor beforeSubmitPrompt returns {continue:true} only — MUST NOT drain inbox or clear compact restore!
+    const before = runBridge(dir, 'cursor', 'user-prompt-submit', {
+      conversation_id: sid,
+      workspace_roots: [dir],
+      hook_event_name: 'beforeSubmitPrompt',
+      prompt: 'Inspect src/b.ts and explain what it does',
+    });
+    assert.equal(before.status, 0);
+    assert.deepEqual(JSON.parse(before.stdout), { continue: true });
+    assert.equal(fs.existsSync(inboxFile), true, 'beforeSubmitPrompt must NOT drain Cursor inbox');
+    assert.equal(
+      readSession(stateDir, sid)?.needsPostCompactReinject,
+      true,
+      'beforeSubmitPrompt must NOT clear Cursor needsPostCompactReinject',
+    );
+
+    // 2) Cursor afterFileEdit is observe-only ({}) — records touch/lease, MUST NOT drain inbox or clear restore!
+    const afterEdit = runBridge(dir, 'cursor', 'post-tool-use', {
+      conversation_id: sid,
       workspace_roots: [dir],
       hook_event_name: 'afterFileEdit',
       file_path: path.join(dir, 'src/b.ts'),
     });
-    assert.equal(after.status, 0);
-    const out = JSON.parse(after.stdout);
-    assert.ok(out.additional_context?.includes('Please leave src/a.ts for me'));
+    assert.equal(afterEdit.status, 0);
+    assert.deepEqual(JSON.parse(afterEdit.stdout), {});
+    assert.equal(fs.existsSync(inboxFile), true, 'afterFileEdit must NOT drain Cursor inbox');
+    assert.equal(
+      readSession(stateDir, sid)?.needsPostCompactReinject,
+      true,
+      'afterFileEdit must NOT clear Cursor needsPostCompactReinject',
+    );
+    assert.ok(
+      readSession(stateDir, sid)?.filesTouched.includes('src/b.ts'),
+      'afterFileEdit should still record the touched file',
+    );
+
+    // 3) Cursor postToolUse on a NON-EDIT tool (Read) delivers BOTH inbox + post-compact restore via additional_context,
+    //    drains inbox once, and does NOT record src/a.ts as a touched/leased file.
+    const readPost = runBridge(dir, 'cursor', 'post-tool-use', {
+      conversation_id: sid,
+      workspace_roots: [dir],
+      hook_event_name: 'postToolUse',
+      tool_name: 'Read',
+      tool_input: { file_path: path.join(dir, 'src/a.ts') },
+    });
+    assert.equal(readPost.status, 0);
+    const readOut = JSON.parse(readPost.stdout);
+    assert.ok(
+      readOut.additional_context?.includes('Please leave src/a.ts for me'),
+      `expected inbox message in postToolUse additional_context, got: ${readPost.stdout}`,
+    );
+    assert.ok(
+      readOut.additional_context?.includes('POST-COMPACT CONTEXT RESTORE'),
+      `expected post-compact restore in postToolUse additional_context, got: ${readPost.stdout}`,
+    );
+    assert.equal(fs.existsSync(inboxFile), false, 'postToolUse should drain inbox after delivery');
+    assert.equal(
+      readSession(stateDir, sid)?.needsPostCompactReinject,
+      false,
+      'postToolUse should clear needsPostCompactReinject after delivery',
+    );
+    assert.ok(
+      !readSession(stateDir, sid)?.filesTouched.includes('src/a.ts'),
+      'non-edit Read postToolUse must NOT record a file touch',
+    );
+    assert.ok(
+      !listActiveLeases(stateDir).some((l) => l.file === 'src/a.ts'),
+      'non-edit Read postToolUse must NOT acquire a file lease',
+    );
+
+    // 4) Subsequent non-edit postToolUse hits fast-path and emits {} (no duplicate delivery)
+    const secondRead = runBridge(dir, 'cursor', 'post-tool-use', {
+      conversation_id: sid,
+      workspace_roots: [dir],
+      hook_event_name: 'postToolUse',
+      tool_name: 'Read',
+      tool_input: { file_path: path.join(dir, 'src/a.ts') },
+    });
+    assert.equal(secondRead.status, 0);
+    assert.deepEqual(JSON.parse(secondRead.stdout), {});
+
+    // 5) postToolUseFailure also delivers queued inbox without recording a failed edit touch
+    const notify2 = runCliHook(dir, 'peers.ts', ['notify', sid, 'Heads up: CI is red']);
+    assert.equal(notify2.status, 0);
+    const failedPost = runBridge(dir, 'cursor', 'post-tool-use', {
+      conversation_id: sid,
+      workspace_roots: [dir],
+      hook_event_name: 'postToolUseFailure',
+      tool_name: 'Write',
+      tool_input: { file_path: path.join(dir, 'src/failed.ts') },
+    });
+    assert.equal(failedPost.status, 0);
+    const failedOut = JSON.parse(failedPost.stdout);
+    assert.ok(failedOut.additional_context?.includes('Heads up: CI is red'));
+    assert.ok(
+      !readSession(stateDir, sid)?.filesTouched.includes('src/failed.ts'),
+      'postToolUseFailure must NOT record a failed edit touch',
+    );
+
+    // 6) Non-Cursor targets (e.g. Grok / Codex) still drain & deliver directly on UserPromptSubmit
+    runBridge(dir, 'codex', 'session-start', { session_id: 'codex-inbox-1', cwd: dir });
+    const notifyCodex = runCliHook(dir, 'peers.ts', ['notify', 'codex-inbox-1', 'Codex peer ping']);
+    assert.equal(notifyCodex.status, 0);
+    const codexUps = runBridge(dir, 'codex', 'user-prompt-submit', {
+      session_id: 'codex-inbox-1',
+      cwd: dir,
+      prompt: 'Check status of src/a.ts',
+    });
+    assert.equal(codexUps.status, 0);
+    assert.ok(
+      JSON.parse(codexUps.stdout).hookSpecificOutput?.additionalContext?.includes('Codex peer ping'),
+      'Codex UserPromptSubmit must still drain & deliver peer inbox immediately',
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

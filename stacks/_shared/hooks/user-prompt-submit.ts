@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.40.0
+// @sv-version: 1.41.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -7,10 +7,15 @@
  *  1. Inject the per-stack workflow + project-standards context block.
  *  2. Multi-instance coordination: heartbeat the session, capture the title
  *     from the first prompt (matches `claude --resume`), drain the inbox so
- *     peer messages reach the user before this turn runs, and warn if active
- *     peers exist.
+ *     peer messages reach the user before this turn runs (unless the harness
+ *     event cannot deliver context, e.g. Cursor `beforeSubmitPrompt`), and
+ *     warn if active peers exist.
  *  3. Zero-latency local prompt router (`prompt-router.ts`) for negation-aware
  *     ship/status gating and on-demand conditional memory + skill loading.
+ *
+ * v1.41.0: Preserve peer inbox & `needsPostCompactReinject` when `svs_can_deliver_context === false`
+ * or `target === 'cursor'` (Cursor `beforeSubmitPrompt` cannot inject `additional_context`;
+ * queued messages are now delivered losslessly on Cursor's next `postToolUse` / `sessionStart`).
  *
  * v1.29.0: Replaced remote jev-judge HTTP calls with deterministic zero-latency
  * `prompt-router.ts` (0 ms, no API key, no timeouts, routes conditional memories
@@ -93,6 +98,7 @@ import {
   type PromptKind,
   type SessionRecord,
   type StopKind,
+  type SvsTarget,
 } from './_state.js';
 import {
   isSecurityPrompt,
@@ -163,13 +169,14 @@ function buildPeersBlock(
   stateDir: string,
   sessionId: string,
   prompt: string,
-  promptKind: PromptKind
+  promptKind: PromptKind,
+  target: SvsTarget,
+  canDeliverContext: boolean
 ): string {
   ensureStateDirs(stateDir);
 
   // Heartbeat + capture title on first prompt of the session.
   const existing = readSession(stateDir, sessionId);
-  const target = detectSvsTarget({ session_id: sessionId, sessionId });
   const native = resolveNativeSessionMeta(PROJECT_DIR, sessionId, target);
   const titleNeeded = !existing || !existing.title || existing.title === '(untitled)';
   const title = titleNeeded
@@ -191,8 +198,15 @@ function buildPeersBlock(
     lastPromptAllowsWorkflow: promptExplicitlyRequestsWorkflow(prompt),
     lastPromptWorkflowMode: classifyWorkflowEligibility(prompt),
     workflowCountThisTurn: 0,
-    ...(needsCompactRestore ? { needsPostCompactReinject: false } : {}),
+    ...(needsCompactRestore && canDeliverContext ? { needsPostCompactReinject: false } : {}),
   });
+
+  // When the harness event cannot inject context into the agent (e.g. Cursor `beforeSubmitPrompt`),
+  // leave inbox messages and `needsPostCompactReinject` intact so `postToolUse` / `sessionStart`
+  // delivers them losslessly instead of draining and dropping them.
+  if (!canDeliverContext) {
+    return '';
+  }
 
   const peers: SessionRecord[] = listPeerSessions(stateDir, sessionId);
   const inbox = drainInbox(stateDir, sessionId);
@@ -532,6 +546,9 @@ async function main(): Promise<void> {
   const promptKind = classifyPrompt(prompt);
   const claudeChars = claudeMdCharCount(PROJECT_DIR);
 
+  const target = detectSvsTarget(hookInput);
+  const canDeliverContext = hookInput.svs_can_deliver_context !== false && target !== 'cursor';
+
   let peersBlock = '';
   let touchedFiles: string[] = [];
   let lastStopKind: StopKind | undefined;
@@ -539,7 +556,14 @@ async function main(): Promise<void> {
   if (sessionId) {
     const stateDir = getStateDir(PROJECT_DIR);
     try {
-      peersBlock = buildPeersBlock(stateDir, sessionId, prompt, promptKind);
+      peersBlock = buildPeersBlock(
+        stateDir,
+        sessionId,
+        prompt,
+        promptKind,
+        target,
+        canDeliverContext
+      );
       const sess = readSession(stateDir, sessionId);
       touchedFiles = sess?.filesTouched || [];
       lastStopKind = sess?.lastStopKind;
@@ -548,7 +572,6 @@ async function main(): Promise<void> {
     }
   }
 
-  const target = detectSvsTarget(hookInput);
   const recoveryBlock = buildStopRecoveryBlock(lastStopKind, claudeChars, target);
 
   // Dirty recovery wins even on status prompts — commit before CI narration.

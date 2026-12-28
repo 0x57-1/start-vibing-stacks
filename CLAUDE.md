@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-28 · main · v3.19.2
+Fixed Cursor bridge silent peer-inbox & post-compact restore loss: `svs-bridge.mjs` (v2.2.0) now tags Cursor `beforeSubmitPrompt` and observe-only `afterFileEdit` with `svs_can_deliver_context: false` (since Cursor's schema only accepts `additional_context` on `sessionStart`, `postToolUse`, and `postToolUseFailure`), `user-prompt-submit.ts` (v1.41.0) and `post-tool-use.ts` (v2.2.0) preserve queued inbox messages and `needsPostCompactReinject` on non-delivering events and deliver them on any `postToolUse` / `postToolUseFailure` tool call (including non-edit `Read`/`Grep`/`Shell` without recording file touches/leases, with an O(1) pure-Node fast-path in `svs-bridge.mjs` when empty), and `hooks-export.ts` (`HOOKS_EXPORT_VERSION = 2.2.0`) unscoped Cursor `postToolUse` and wired `postToolUseFailure`; added full E2E regressions in `test/flow-simulation.test.ts` and `test/cursor-codex-doctor.test.ts`.
+
 ### 2026-12-28 · main · v3.19.1
 Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `package.json` `semver` floor from `^7.6.0` → `^7.8.6` (directly closes `CVE-2026-137201` ReDoS in range parsing + `CVE-2022-25883` / `CVE-2015-8855` at the manifest level), upgraded `inquirer` `^9.2.0` → `^14.3.2` (migrated `type: 'list'` → `type: 'select'` in `wizard.ts`/`reopen.ts`, dropped `@types/inquirer`, clean `ExitPromptError` exit in `index.ts`), `ora` `^7.0.0` → `^9.4.1`, and `chalk` `^5.3.0` → `^5.6.2` — removing 42 legacy transitive packages including `color-convert` (`CVE-2025-59162`), `color-name` (`CVE-2025-59145`), `bl` (`CVE-2020-8244`), and `ansi-regex@5` (`CVE-2021-3807`); added runtime dependency floor assertions in `test/package-security.test.ts`.
 
@@ -36,9 +39,6 @@ Fixed runaway multi-phase Claude Code `ultracode` Workflow loops (1M+ tokens bur
 
 ### 2026-12-17 · main · v3.14.0
 Upgraded Claude Code `ultracode` workflow to Sonnet-5.5-first execution backed by Opus 5.5 server-side advisor: enabled `advisorModel: "claude-opus-5-5"` in `src/setup.ts` and backfilled it idempotently in `src/migrate.ts` (preserving explicit user overrides) so Sonnet 5.5 subagents inherit Opus 5.5 automatically; rewrote always-loaded `model-split.md` (v2.0.0 — 3-tier routing: Sonnet `low` for reads/ops, Sonnet `medium`/`high` + Opus advisor for simple-to-complex coding, Opus `high` without self-advising reserved for frontier architecture/security VETO/high-risk edits); updated `plan-gate.ts` (v1.6.0), `user-prompt-submit.ts` (v1.37.0), `session-speed.md` (v1.4.0), and moved `tester.md` (v1.9.0) to `claude-sonnet-5-5` with Opus advisor escalation.
-
-### 2026-12-16 · main · v3.13.1
-Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx tsx` cold-start overhead under load: shipped zero-dep `stacks/_shared/hooks/svs-run.mjs` (v1.0.0 — filesystem-only lookup preferring `bun` → direct `tsx` → `npx tsx`, ~10× faster than `npx tsx` with automatic fallback and fail-open behavior); wired `svs-bridge.mjs` (v2.1.0), `src/setup.ts`, and `src/migrate.ts` (`patchSettings()` idempotently upgrades legacy `npx tsx` hook entries and raises Claude timeouts to 25s / 15s / 60s while preserving user custom hooks); added e2e & idempotency tests in `test/setup-migrate.test.ts`.
 
 ---
 

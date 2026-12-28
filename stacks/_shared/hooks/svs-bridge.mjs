@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 2.1.0
+// @sv-version: 2.2.0
 /**
  * SVS hook bridge — normalize Kimi / Grok / Codex CLI / Cursor stdin → Claude hook shape,
  * and translate stdout/exit-code back into each harness's native protocol.
@@ -15,6 +15,11 @@
  * (same coordination bus as Claude).
  * Fail-open: any bridge/hook crash exits 0 (allow).
  *
+ * v2.2.0 — Fix Cursor peer inbox & post-compact restore loss: mark Cursor `beforeSubmitPrompt`
+ *          and `afterFileEdit` with `svs_can_deliver_context: false` (Cursor schema has no
+ *          `additional_context` on those events) so hooks never drain & discard queued messages;
+ *          deliver via Cursor `postToolUse` / `postToolUseFailure` (with O(1) pure-Node fast-path
+ *          for non-edit tools when no inbox/compact restore is pending).
  * v2.1.0 — Use fast TS runner (`svs-run.mjs`: bun → direct tsx → npx tsx) to eliminate
  *          `npx` cold-start timeouts under load across all targets.
  * v2.0.0 — Add native Codex CLI (`.codex/hooks.json`) and Cursor (`.cursor/hooks.json`)
@@ -23,12 +28,38 @@
  * v1.5.0 — PreToolUse: pass hookSpecificOutput.updatedInput (grok-spawn-pin).
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runTsHookSync } from './svs-run.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/** Keep in sync with EDIT_TOOL_RE in `_state.ts`. */
+const EDIT_TOOL_RE =
+  /^(Edit|Write|MultiEdit|NotebookEdit|WriteFile|StrReplaceFile|StrReplace|EditFile|DeleteFile|Delete|ApplyPatch|apply_patch|search_replace|write_file|edit_file|create_file|write)$/i;
+
+/** Keep in sync with safeSessionFileId in `_state.ts`. */
+function safeSessionFileId(sessionId) {
+  return String(sessionId || '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 200) || 'unknown';
+}
+
+function cursorHasPendingDelivery(projectDir, sessionId) {
+  if (!sessionId) return false;
+  const safeId = safeSessionFileId(sessionId);
+  const stateDir = join(projectDir, '.claude', 'state');
+  if (existsSync(join(stateDir, 'inbox', `${safeId}.jsonl`))) return true;
+  const sessionPath = join(stateDir, 'sessions', `${safeId}.json`);
+  if (existsSync(sessionPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(sessionPath, 'utf8'));
+      if (parsed && parsed.needsPostCompactReinject === true) return true;
+    } catch {
+      /* ignore corrupt session file */
+    }
+  }
+  return false;
+}
 
 const TOOL_ALIASES = {
   run_terminal_command: 'Bash',
@@ -161,7 +192,7 @@ function pickSessionId(raw) {
 
 function toClaudePayload(raw, forcedEvent) {
   const rawEvent = String(raw.hook_event_name || raw.hookEventName || '');
-  const isCursorAfterEdit = /^afterfileedit$/i.test(rawEvent);
+  const isCursorAfterEdit = /^after_?file_?edit$/i.test(rawEvent);
   const rawToolName = raw.tool_name || raw.toolName || (isCursorAfterEdit ? 'Edit' : '');
   const toolName = normalizeToolName(rawToolName);
   const event = normalizeEventName(rawEvent) || forcedEvent || '';
@@ -255,8 +286,9 @@ function contextText(result) {
   return '';
 }
 
-function emitForTarget(target, result, eventName) {
+function emitForTarget(target, result, eventName, opts = {}) {
   const event = normalizeEventName(eventName) || '';
+  const isCursorAfterEdit = Boolean(opts.isCursorAfterEdit);
 
   if (target === 'grok') {
     if (event === 'PreToolUse') {
@@ -367,7 +399,12 @@ function emitForTarget(target, result, eventName) {
       process.exit(0);
     }
 
-    if (event === 'PostToolUse') {
+    if (event === 'PostToolUse' || event === 'PostToolUseFailure') {
+      if (isCursorAfterEdit) {
+        // Cursor afterFileEdit is observe-only (no additional_context in schema).
+        process.stdout.write('{}\n');
+        process.exit(0);
+      }
       const ctx = contextText(result);
       process.stdout.write(
         JSON.stringify(ctx ? { additional_context: ctx } : {}) + '\n'
@@ -547,11 +584,35 @@ async function main() {
     }[hookBase] || '';
 
   const payload = toClaudePayload(raw, forcedEvent);
+  const rawEvent = String(raw.hook_event_name || raw.hookEventName || '');
+  const isCursorAfterEdit = target === 'cursor' && /^after_?file_?edit$/i.test(rawEvent);
+  // Cursor `beforeSubmitPrompt` only supports { continue, user_message } and `afterFileEdit`
+  // is observe-only — neither injects `additional_context` into the agent conversation.
+  // Tell downstream hooks not to drain inbox messages or clear one-shot compact restore flags.
+  const canDeliverContext = !(
+    target === 'cursor' &&
+    (payload.hook_event_name === 'UserPromptSubmit' || isCursorAfterEdit)
+  );
   payload.svs_target = target;
+  payload.svs_can_deliver_context = canDeliverContext;
   if (payload.cwd && typeof payload.cwd === 'string') {
     projectDir = payload.cwd;
     process.env.CLAUDE_PROJECT_DIR = projectDir;
   }
+
+  // O(1) pure-Node fast-path for Cursor non-edit postToolUse / postToolUseFailure:
+  // skip spawning the TS runtime when no inbox message or post-compact restore is pending.
+  if (
+    target === 'cursor' &&
+    hookBase === 'post-tool-use' &&
+    !isCursorAfterEdit &&
+    !EDIT_TOOL_RE.test(payload.tool_name || '') &&
+    !cursorHasPendingDelivery(projectDir, payload.session_id)
+  ) {
+    process.stdout.write('{}\n');
+    process.exit(0);
+  }
+
   // stop-validator uses SessionEnd when that event fires (archive only).
   if (hookBase === 'stop-validator') {
     const ev = normalizeEventName(raw.hook_event_name || raw.hookEventName || '');
@@ -589,7 +650,7 @@ async function main() {
   }
 
   const parsed = parseHookJson(result.stdout);
-  emitForTarget(target, parsed, payload.hook_event_name);
+  emitForTarget(target, parsed, payload.hook_event_name, { isCursorAfterEdit });
 }
 
 main().catch(() => process.exit(0));

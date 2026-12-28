@@ -285,6 +285,19 @@ test('exportHooksToTargets writes .codex/hooks.json and merges .cursor/hooks.jso
       cursorHooks.hooks.afterFileEdit.some((h: { command: string }) => h.command.includes('svs-bridge.mjs cursor post-tool-use')),
       'must append SVS bridge entry',
     );
+    assert.ok(
+      cursorHooks.hooks.postToolUse.some(
+        (h: { command: string; matcher?: string }) =>
+          h.command.includes('svs-bridge.mjs cursor post-tool-use') && !h.matcher,
+      ),
+      'Cursor postToolUse must be unscoped (no matcher) so non-edit tools deliver queued peer inbox via additional_context',
+    );
+    assert.ok(
+      cursorHooks.hooks.postToolUseFailure.some((h: { command: string }) =>
+        h.command.includes('svs-bridge.mjs cursor post-tool-use'),
+      ),
+      'Cursor postToolUseFailure must wire SVS post-tool-use bridge',
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

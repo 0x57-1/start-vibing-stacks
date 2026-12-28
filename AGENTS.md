@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-28 · main · v3.19.2
+Fixed Cursor bridge silent peer-inbox & post-compact restore loss: `svs-bridge.mjs` (v2.2.0) marks Cursor `beforeSubmitPrompt` and `afterFileEdit` with `svs_can_deliver_context: false` so `user-prompt-submit.ts` (v1.41.0) and `post-tool-use.ts` (v2.2.0) never drain & drop queued messages on non-delivering Cursor events, and delivers inbox + `needsPostCompactReinject` on any `postToolUse` / `postToolUseFailure` tool call (with an O(1) pure-Node fast-path for non-edit tools when empty); `hooks-export.ts` (`2.2.0`) unscoped Cursor `postToolUse` and wired `postToolUseFailure`.
+
 ### 2026-12-28 · main · v3.19.1
 Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `semver` manifest floor `^7.6.0` → `^7.8.6` (`CVE-2026-137201`), upgraded `inquirer` → `^14.3.2`, `ora` → `^9.4.1`, `chalk` → `^5.6.2` (removing 42 legacy transitive packages: `color-convert`, `color-name`, `bl`, `ansi-regex@5`, `ora@5`, `chalk@4`, `rxjs`); added regression checks in `test/package-security.test.ts`.
 
@@ -56,9 +59,6 @@ Fixed runaway multi-phase Claude Code `ultracode` Workflow loops (1M+ tokens bur
 
 ### 2026-12-17 · main · v3.14.0
 Upgraded Claude Code `ultracode` workflow to Sonnet-5.5-first execution backed by Opus 5.5 advisor: set `advisorModel: "claude-opus-5-5"` in `setup.ts` and idempotent backfill in `migrate.ts` (inherited automatically by Sonnet 5.5 subagents); rewrote `model-split.md` (v2.0.0 — Sonnet `low` for reads, Sonnet `medium`/`high` + Opus advisor for simple-to-complex coding, Opus `high` without advisor reserved for frontier/security VETO); updated `plan-gate.ts` (v1.6.0), `user-prompt-submit.ts` (v1.37.0), `session-speed.md` (v1.4.0), and `tester.md` (v1.9.0 → `claude-sonnet-5-5`).
-
-### 2026-12-16 · main · v3.13.1
-Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx tsx` cold-start overhead under load: shipped zero-dep `stacks/_shared/hooks/svs-run.mjs` (v1.0.0 — prefers `bun` → direct `tsx` → `npx tsx`, ~10× faster); updated `svs-bridge.mjs` (v2.1.0), `src/setup.ts`, and `src/migrate.ts` (`patchSettings()` upgrades legacy `npx tsx` hooks and raises timeouts to 25s / 15s / 60s idempotently).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

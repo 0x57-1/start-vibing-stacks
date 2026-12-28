@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
 
-export const HOOKS_EXPORT_VERSION = '2.1.0';
+export const HOOKS_EXPORT_VERSION = '2.2.0';
 export const GROK_HOOKS_REL = '.grok/hooks/svs.json';
 export const CODEX_HOOKS_REL = '.codex/hooks.json';
 export const CURSOR_HOOKS_REL = '.cursor/hooks.json';
@@ -204,13 +204,12 @@ function cursorSvsHookEntries(): Record<string, CursorHookItem[]> {
         timeout: 10,
       },
     ],
-    postToolUse: [
-      {
-        command: bridgeCmd('cursor', 'post-tool-use'),
-        matcher: CURSOR_EDIT_MATCHER,
-        timeout: 10,
-      },
-    ],
+    // Unscoped matcher so queued peer inbox messages & post-compact restore deliver on
+    // the very first tool call (Read/Shell/Grep/Edit/MCP) via `additional_context` —
+    // Cursor's `beforeSubmitPrompt` and `afterFileEdit` cannot inject agent context.
+    // Non-edit calls with no pending inbox/restore short-circuit in svs-bridge.mjs (~1ms).
+    postToolUse: [{ command: bridgeCmd('cursor', 'post-tool-use'), timeout: 10 }],
+    postToolUseFailure: [{ command: bridgeCmd('cursor', 'post-tool-use'), timeout: 10 }],
     afterFileEdit: [{ command: bridgeCmd('cursor', 'post-tool-use'), timeout: 10 }],
     preCompact: [{ command: bridgeCmd('cursor', 'pre-compact'), timeout: 10 }],
     sessionEnd: [{ command: bridgeCmd('cursor', 'stop-validator'), timeout: 15 }],
