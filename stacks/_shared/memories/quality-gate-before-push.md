@@ -1,11 +1,11 @@
 ---
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Memory: Quality Gate Before Push (Test Veto)
 
 > **ALWAYS LOAD** — Do not `git push` (or claim ready to ship) when the session’s
-> stack tests last failed. Red PHPUnit / Vitest / pytest is a **hard veto**.
+> stack tests last failed. Red PHPUnit / Vitest / pytest / Cargo tests are a **hard veto**.
 
 ---
 
@@ -19,7 +19,7 @@ user pastes red output. This memory makes “tests red → no push” always-on.
 ## Protocol (before push)
 
 1. Identify the project’s test command from `.claude/config/quality-gates.json`
-   or stack defaults (`vendor/bin/phpunit`, `bun run test`, `pytest`, …).
+   (or `active-project.json#commands.test`) or stack defaults (`vendor/bin/phpunit`, `bun run test`, `pytest`, `node scripts/rust-dev.mjs gate`, …).
 2. If this session edited source under test paths (or any source when unsure),
    **run the test command** (or the focused suite covering the change).
 3. **VETO push** if the run exits non-zero or prints `FAILURES!` / failed asserts.

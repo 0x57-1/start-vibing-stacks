@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.39.0
+// @sv-version: 1.40.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -113,11 +113,13 @@ const ACTIVE_PROJECT = join(PROJECT_DIR, '.claude', 'config', 'active-project.js
 const STANDARDS_REVIEW = join(PROJECT_DIR, '.claude', 'config', 'standards-review.json');
 
 let stackName = 'Unknown';
+let frontendName = '';
 let qualityCmd = 'Run quality gates';
 try {
   if (existsSync(ACTIVE_PROJECT)) {
     const config = JSON.parse(readFileSync(ACTIVE_PROJECT, 'utf8'));
     stackName = config.stack || 'Unknown';
+    frontendName = config.frontend || '';
     const stackConfig = join(PROJECT_DIR, '.claude', 'config', 'quality-gates.json');
     if (existsSync(stackConfig)) {
       const gates = JSON.parse(readFileSync(stackConfig, 'utf8'));
@@ -584,7 +586,7 @@ async function main(): Promise<void> {
   // Zero-latency local prompt router: negation-aware ship/status + conditional memories/skills.
   let decision: RouteDecision | null = null;
   try {
-    decision = routePrompt(prompt, stackName);
+    decision = routePrompt(prompt, stackName, frontendName);
   } catch {
     decision = null;
   }

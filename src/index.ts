@@ -109,7 +109,7 @@ if (FLAGS.help) {
     🐘 PHP 8.3+       Laravel 13 + Precompiled React SPA + Axios API / Octane
     📦 Node.js/TS     Next.js 16, Fastify, tRPC, Tailwind v4
     🐍 Python 3.13+   FastAPI, Django 6, Local Scripts
-    🦀 Rust Native    Cargo Workspace, Tokio, Axum, rusqlite + sqlite-vec / SQLx, xtask
+    🦀 Rust Native    Cargo Workspace, Tokio, Axum, Tauri v2, Ratatui, SQLite/SQLx, xtask
     📱 Expo SDK 58    React Native 0.88, Expo Router, sqlite-vec
     📲 iOS Native     SwiftUI, UIKit, Simulator, App Attest, Secure Enclave, APNs
     🤖 Android Native Kotlin 2.1+, Jetpack Compose M3, Room/SQLDelight, Play Integrity, StrongBox

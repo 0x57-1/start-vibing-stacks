@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
  * Final Check — executable validator with VETO.
  *
@@ -32,8 +32,9 @@ const STACK_EXTENSIONS: Record<string, Set<string>> = {
   php: new Set(['.php', '.blade.php']),
   nodejs: new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs']),
   python: new Set(['.py']),
+  rust: new Set(['.rs']),
 };
-const sourceExt = STACK_EXTENSIONS[stackId] || new Set(['.ts', '.js', '.php', '.py']);
+const sourceExt = STACK_EXTENSIONS[stackId] || new Set(['.ts', '.js', '.php', '.py', '.rs']);
 
 interface Finding {
   severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
@@ -51,7 +52,7 @@ function git(...args: string[]): string {
 }
 
 // Paths that are always skipped (validator itself, generated, vendored, etc.)
-const SKIP_PATH_RE = /(^|\/)(\.claude\/hooks|\.claude\/scripts|node_modules|dist|build|coverage|vendor|\.next|\.nuxt|venv|\.venv|stacks\/_shared\/hooks)\//;
+const SKIP_PATH_RE = /(^|\/)(\.claude\/hooks|\.claude\/scripts|node_modules|dist|build|coverage|vendor|target|\.next|\.nuxt|venv|\.venv|stacks\/_shared\/hooks)\//;
 
 function listFiles(): string[] {
   const staged = git('diff', '--name-only', '--cached', '--diff-filter=ACMR').split('\n');
@@ -81,6 +82,7 @@ interface Rule {
 const isTest = (p: string) => /\.(test|spec)\.[tj]sx?$|tests?\//i.test(p);
 const isPhp = (p: string) => p.endsWith('.php');
 const isPy = (p: string) => p.endsWith('.py');
+const isRs = (p: string) => p.endsWith('.rs');
 const isJs = (p: string) => /\.(t|j)sx?$|\.mjs$/.test(p);
 
 // Build dangerous-function regex via parts to avoid trivial lexical scans
@@ -95,12 +97,18 @@ const RULES: Rule[] = [
     appliesTo: isPhp },
   { re: /^[^#]*\bprint\s*\(/m, rule: 'Python print() (use logger)', severity: 'LOW',
     appliesTo: p => isPy(p) && !isTest(p) },
+  { re: /\bdbg!\s*\(/, rule: 'Rust dbg!() debug macro', severity: 'MEDIUM',
+    appliesTo: p => isRs(p) && !isTest(p) },
+  { re: /\b(?:todo|unimplemented)!\s*\(/, rule: 'Rust todo!/unimplemented! placeholder panic', severity: 'MEDIUM',
+    appliesTo: p => isRs(p) && !isTest(p) },
 
   // Tests
   { re: /\b(it|test|describe)\.(only|skip)\s*\(/, rule: '.only / .skip in test', severity: 'HIGH',
     appliesTo: p => /\.(test|spec)\./i.test(p) },
   { re: /@pytest\.mark\.skip\b/, rule: 'pytest skip marker', severity: 'MEDIUM',
     appliesTo: isPy },
+  { re: /#\[ignore(?:\s*=|\s*\])/, rule: 'Rust #[ignore] skipped test', severity: 'MEDIUM',
+    appliesTo: isRs },
 
   // TypeScript any
   { re: /:\s*any\b(?!\s*\/\*\s*ok)/, rule: 'explicit any (use unknown or proper type)', severity: 'MEDIUM',

@@ -25,6 +25,7 @@ import * as semver from 'semver';
 import { GROK_SPAWN_RECIPE_MD } from './grok-agents.js';
 import { CORPUS_SKILL_NAMES, OPTIONAL_PRELINE_SKILLS, shouldSkipCorpusWrite } from './skill-corpus.js';
 import { wantsPrelineMoon } from './project-ui.js';
+import { detectTauriWebSkillsDir } from '../detector.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -205,14 +206,17 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
   const activeCfgPath = join(projectDir, '.claude', 'config', 'active-project.json');
   let stack = '';
   let frontend = '';
+  let frontendSkillsDir = '';
   if (existsSync(activeCfgPath)) {
     try {
       const cfg = JSON.parse(readFileSync(activeCfgPath, 'utf8')) as {
         stack?: string;
         frontend?: string;
+        frontendSkillsDir?: string;
       };
       stack = cfg.stack || '';
       frontend = cfg.frontend || '';
+      frontendSkillsDir = cfg.frontendSkillsDir || '';
     } catch {}
   }
 
@@ -239,20 +243,23 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
       }
     }
     if (frontend && frontend !== 'none' && frontend !== 'native' && !isTerminalUi) {
-      for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', frontend, 'skills'))) {
+      const resolvedFe =
+        frontend === 'tauri-v2'
+          ? frontendSkillsDir || detectTauriWebSkillsDir(projectDir)
+          : frontendSkillsDir || frontend;
+      for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', resolvedFe, 'skills'))) {
         out.add(s);
       }
       if (
-        frontend === 'react-api' ||
-        frontend === 'react-inertia' ||
-        frontend === 'react-tailwind' ||
-        frontend === 'react' ||
-        frontend === 'tauri-v2'
+        resolvedFe === 'react-api' ||
+        resolvedFe === 'react-inertia' ||
+        resolvedFe === 'react-tailwind' ||
+        resolvedFe === 'react'
       ) {
         for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', 'react', 'skills'))) {
           out.add(s);
         }
-      } else if (frontend === 'angular' || frontend === 'vue' || frontend === 'svelte') {
+      } else if (resolvedFe === 'angular' || resolvedFe === 'vue' || resolvedFe === 'svelte') {
         out.add('tailwind-patterns');
         out.delete('react-theme-apply');
         out.delete('preline-moon');

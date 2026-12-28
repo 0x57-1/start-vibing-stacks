@@ -79,7 +79,7 @@ export async function reopenMenu(opts: {
   bypass?: boolean;
 }): Promise<'reconfig' | 'exit'> {
   const copy = messages(opts.lang);
-  let existing: { name?: string; stack?: string; framework?: string; database?: string } = {};
+  let existing: { name?: string; stack?: string; framework?: string; database?: string; frontend?: string } = {};
   try {
     existing = JSON.parse(
       readFileSync(join(opts.projectDir, '.claude', 'config', 'active-project.json'), 'utf8')
@@ -93,9 +93,10 @@ export async function reopenMenu(opts: {
     return KNOWN[id] || id;
   };
   const projectLabel = existing.name || opts.projectName;
-  const summary = [labelOf(existing.stack), labelOf(existing.framework), labelOf(existing.database)]
-    .filter(Boolean)
-    .join(' · ');
+  const summaryParts = [labelOf(existing.stack), labelOf(existing.framework), labelOf(existing.database)];
+  const feLabel = labelOf(existing.frontend);
+  if (feLabel && !summaryParts.includes(feLabel)) summaryParts.push(feLabel);
+  const summary = summaryParts.filter(Boolean).join(' · ');
 
   const receiptLines = (quiet: QuietMigrateResult): string[] => {
     const lines = [...quiet.lines];

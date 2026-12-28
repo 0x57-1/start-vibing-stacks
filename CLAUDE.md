@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-28 · main · v3.19.0
+Closed all Round 3 4-model audit gaps (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7, Claude Sonnet 5.6) for turnkey Rust execution across all 5 targets: shipped `stacks/rust/config/quality-gates.json` + `active-project.json#commands` (`setup.ts`/`migrate.ts`/`quality-gate`/`commit-manager`/`tester`/`documenter`/`final-check.ts`); upgraded `rust-dev.mjs` (v2.0.0 — subdir root discovery, `init [--scaffold]`, `check-workspace`, `verify -p`, `fix -p`, Tauri `run`) & `check-rust-security.mjs` (v1.3.0 — `SecretString` CWE-532 fix, `[lints]`, `sqlx::raw_sql`); fixed Tauri v2 Vue/Svelte/Angular/React parity, MCP web-only gating, `.cursor/cli.json`, frontend-aware `prompt-router.ts` (v2.14.0), and live `scripts/check-rust-snippets.mjs` (`cargo fmt --check` + `clippy -D warnings` + `cargo test` + `xtask check-deps` + negative tests) + CI job.
+
 ### 2026-12-27 · main · v3.18.1
 Closed the remaining P1/P2 findings from Claude Opus 5.6's empirical Round 2 Rust compilation audit (`cargo clippy`/`cargo deny`): added conditional Linux Tauri v2 system libraries (`libwebkit2gtk-4.1-dev`, etc.) when `src-tauri/Cargo.toml` exists in `stacks/rust/workflows/ci.yml`, granted `checks: write` in `stacks/rust/workflows/security.yml` for `rustsec/audit-check`, allowed `CC0-1.0` (`rhai`/`tiny-keccak`) in `rust-security` `deny.toml` (v1.2.1), switched `rust-persistence` (v1.1.1) to `#[expect(unsafe_code, reason = ...)]`, updated `toml = "1.2"` in `rust-workspace` (v1.2.1), refined `rust-code-organization` (v1.0.1 — `TenantSlug` `TryFrom`, `cargo-vet` wording, `M-SMALLER-CRATES` note), and widened `prompt-router.ts` (v2.13.1) for natural EN/PT module/crate refactor phrases.
 
@@ -36,9 +39,6 @@ Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx ts
 
 ### 2026-12-15 · main · v3.13.0
 Added anti-AI-slop design craft across all web, mobile, and macOS stacks: shipped `stacks/frontend/_shared/skills/frontend-design-craft/SKILL.md` (v1.0.0 — synthesizing Google Gemini Frontend Design, Impeccable Brand-vs-Product mode, and Google Stitch `DESIGN.md` discipline; wired into `setup.ts`, `migrate.ts`, `grok-skills.ts`, and `prompt-router.ts` v2.10.0 for all web stacks with frontend while staying off native/API-only projects); upgraded `macos-ui-hig` (v1.1.0 — zero-card desktop craft, two-layer Liquid Glass, `safeAreaBar`, Reduce Transparency), `ios-ui-hig` (v1.1.0 — two-layer iOS 26 Liquid Glass, modifier order, concentric geometry), `android-ui-compose` (v1.1.0 — Material 3 Expressive tonal hierarchy, spring `MotionScheme`, shape morphing), `react-native-theme` (v1.3.0 — mobile anti-AI-slop ergonomics), `project-ui-standard` (v1.3.0), and `ui-ux-audit` (v2.1.0).
-
-### 2026-12-13 · main · v3.12.3
-Auto-derive meaningful titles for Claude Code auto-branched (`... (Branch)`) sessions in `src/sessions.ts`: when Claude Code creates a `derived-from` (`via: "branch"`) session and overwrites its title with `<prompt snippet> (Branch)` or `Branched session (Branch)`, `resolveClaudeBranchedTitle()` walks the parent session chain and derives the parent's name updated with the branch date (`pubweb-backend_2026-10-01` → `pubweb-backend_2026-12-13` or `Topic (2026-12-13)`), while preserving manual `/rename` titles untouched; added unit & chained-branch tests in `test/sessions-ui.test.ts`.
 
 ---
 

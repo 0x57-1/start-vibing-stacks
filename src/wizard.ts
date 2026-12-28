@@ -14,6 +14,7 @@ import {
   detectReactNativeFramework,
   detectRustFramework,
   detectFrontend,
+  detectTauriWebSkillsDir,
 } from './detector.js';
 import { autoInstall, installComposer, installClaudeCode } from './installer.js';
 import { loadStackConfig, setupProject } from './setup.js';
@@ -26,7 +27,7 @@ const STACKS = [
   { id: 'php', name: 'PHP 8.3+ (Laravel SPA + API)', icon: '🐘' },
   { id: 'nodejs', name: 'Node.js / TypeScript (Next.js 16, Fastify)', icon: '📦' },
   { id: 'python', name: 'Python 3.13+ (FastAPI, Django 6, Scripts)', icon: '🐍' },
-  { id: 'rust', name: 'Rust Native (Cargo Workspace, Tokio, Axum, SQLite/SQLx)', icon: '🦀' },
+  { id: 'rust', name: 'Rust Native (Cargo Workspace, Tokio, Axum, Tauri v2, Ratatui)', icon: '🦀' },
   { id: 'react-native', name: 'React Native / Expo SDK 58', icon: '📱' },
   { id: 'ios', name: 'iOS Native (SwiftUI + UIKit + Simulator + App Attest)', icon: '📲' },
   { id: 'android', name: 'Android Native (Kotlin + Jetpack Compose + Play Integrity)', icon: '🤖' },
@@ -215,6 +216,7 @@ export async function runWizard(opts: {
       const picked = await selectMcpServers(stackId, database, {
         message: copy.mcpAsk,
         back: copy.back,
+        frontend,
       });
       if (picked === 'skip') {
         selectedMcps = [];
@@ -256,6 +258,10 @@ export async function runWizard(opts: {
 
     const selectedFramework = stackConfig.frameworks.find((f) => f.id === framework);
     const selectedFrontend = stackConfig.frontendOptions.find((f) => f.id === frontend);
+    const resolvedFrontendSkillsDir =
+      stackId === 'rust' && frontend === 'tauri-v2'
+        ? detectTauriWebSkillsDir(opts.projectDir)
+        : selectedFrontend?.skillsDir;
     const config: ProjectConfig = {
       name: opts.projectName,
       stack: stackId,
@@ -263,13 +269,14 @@ export async function runWizard(opts: {
       database,
       frontend,
       prelineMoon,
-      frontendSkillsDir: selectedFrontend?.skillsDir,
+      frontendSkillsDir: resolvedFrontendSkillsDir,
       frontendBaseSkillsDir: selectedFrontend?.baseSkillsDir,
       deploy: 'github',
       path: opts.projectDir,
       createdAt: new Date().toISOString(),
       skills: [...stackConfig.skills, ...(selectedFramework?.skills ?? [])],
-      qualityGates: `stacks/${stackId}/config/quality-gates.json`,
+      commands: stackConfig.commands,
+      qualityGates: '.claude/config/quality-gates.json',
       cursorRules: detection.hasCursorRules,
       domains: {},
       standardsReview,

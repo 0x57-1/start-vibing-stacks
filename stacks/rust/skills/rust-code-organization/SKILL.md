@@ -1,7 +1,7 @@
 ---
 name: rust-code-organization
-version: 1.0.1
-description: Idiomatic Rust code organization inside crates and workspaces — function vs module vs crate boundaries, src/ layout, pub(crate) visibility, type-driven design (newtypes, TryFrom, enums over bools), error flow, config wiring, and curated project-organization crates. Synthesizes Microsoft Pragmatic Rust Guidelines (MIT) and Rust API Guidelines. Use when structuring, refactoring, or adding modules, types, errors, or config in Rust.
+version: 1.1.0
+description: Idiomatic Rust code organization inside crates and workspaces — function vs module vs crate boundaries, src/ layout, pub(crate) visibility, type-driven design (newtypes, TryFrom, enums over bools), error flow, async Send/borrow-checker anti-thrashing fixes, config wiring, and curated project-organization crates. Synthesizes Microsoft Pragmatic Rust Guidelines (MIT) and Rust API Guidelines. Use when structuring, refactoring, or fixing borrow-checker/Send/lifetime issues in Rust.
 ---
 
 # Rust Code Organization & Pragmatic Project Hygiene
@@ -12,7 +12,7 @@ description: Idiomatic Rust code organization inside crates and workspaces — f
 
 1. **Right-size boundaries (function → module → crate):** do NOT create a new crate for every feature or dump unrelated code into `utils.rs`/`helpers.rs`. Deliberately stricter than `M-SMALLER-CRATES` ("split when in doubt"): split a new crate ONLY when it owns a distinct dependency boundary (e.g. zero-IO `*-proto`, isolated FFI `*-store`), compilation unit, or binary target.
 2. **Thin `lib.rs` facade & `pub(crate)` by default:** keep `src/lib.rs` as module declarations, crate-level lints/docs, and curated re-exports — put logic in domain modules (`src/session.rs`, `src/store/sqlite.rs`). Default every item to private or `pub(crate)`; expose `pub` only at the crate's intentional API surface.
-3. **Modern module style (no `mod.rs` sprawl):** use Rust 2018+ sibling files (`src/store.rs` + `src/store/migrations.rs`) consistently across the repo instead of `src/store/mod.rs`. Avoid glob re-exports (`pub use foo::*`).
+3. **Modern module style (no `mod.rs` sprawl):** use Rust 2018+ sibling files (`src/store.rs` + `src/store/migrations.rs`) consistently across the repo instead of `src/store/mod.rs`. **One exception:** shared integration test helpers under `tests/common/mod.rs` MUST keep `mod.rs` so Cargo does not compile `common.rs` as an empty test binary. Avoid glob re-exports (`pub use foo::*`).
 4. **Parse, don't validate (`M-STRONG-TYPES-GUARD`):** wrap domain IDs and validated invariants in newtypes (`pub struct TurnId(Uuid)` / `NonEmptyString`) parsed via `TryFrom` at system boundaries; prefer two-variant `enum`s over obscure `bool` parameters.
 5. **Single config load in `apps/*/src/main.rs`:** load and validate config once at process startup and pass typed config structs down via constructors. Library crates (`crates/*`) NEVER read `std::env::var` or global statics directly.
 6. **Structured logs, never `println!` (`M-LOG-NOT-PRINT`):** library crates emit `tracing::{debug,info,warn,error}!`; reserve stdout/stderr writing for CLI presentation layers in `apps/*`.
@@ -53,13 +53,19 @@ pub struct SessionId(Uuid);
 
 impl SessionId {
     #[must_use]
-    pub fn new() -> Self { Self(Uuid::now_v7()) }
+    pub fn new() -> Self {
+        Self(Uuid::now_v7())
+    }
     #[must_use]
-    pub fn as_uuid(self) -> Uuid { self.0 }
+    pub fn as_uuid(self) -> Uuid {
+        self.0
+    }
 }
 
 impl Default for SessionId {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -67,7 +73,9 @@ pub struct TenantSlug(String);
 
 impl TenantSlug {
     #[must_use]
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl TryFrom<String> for TenantSlug {
@@ -76,8 +84,14 @@ impl TryFrom<String> for TenantSlug {
     fn try_from(raw: String) -> Result<Self, Self::Error> {
         let valid = !raw.is_empty()
             && raw.len() <= 64
-            && raw.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-        if valid { Ok(Self(raw)) } else { Err(DomainError::InvalidSlug(raw)) }
+            && raw
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        if valid {
+            Ok(Self(raw))
+        } else {
+            Err(DomainError::InvalidSlug(raw))
+        }
     }
 }
 
@@ -93,8 +107,21 @@ pub enum DomainError {
 ```
 
 - **Library crates (`crates/*`):** return typed `DomainError` (`thiserror`); preserve root causes with `#[source]`, never stringify errors into `String`.
-- **Edge crates (`apps/*`):** map `DomainError` → HTTP `ApiError` (`IntoResponse` in Axum) or serializable Tauri command error, redacting internal SQL/OS strings before returning to clients.
+- **HTTP/IPC adapter crates (`crates/*-api`, `src-tauri`):** own `build_router` and `ApiError` (with `impl From<DomainError> for ApiError`) so `crates/*-api/tests/` can test routes in-process with `tower::ServiceExt::oneshot`, while **`apps/*`** stays pure startup wiring (config load, tracing init, `TcpListener`, graceful shutdown).
 - **DTO separation:** keep HTTP/JSON wire structs (`CreateItemRequest`, `ItemResponse`) separate from persistence rows and domain entities so schema changes never leak across layers.
+
+## Async `Send`, Borrow-Checker & Error Anti-Thrashing Guide
+
+When `node scripts/rust-dev.mjs verify -p <crate>` fails with the same error code twice, change the ownership/type design using this table instead of patching with `.clone()` or `#[allow]`:
+
+| Symptom / Compiler Error | Root Cause | Canonical Fix |
+|---|---|---|
+| `future cannot be sent between threads safely` (`!Send`) | Holding `Rc`, `RefCell`, `MutexGuard`, `DashMap` `Ref`, or `rusqlite::Connection` across `.await` | Drop the guard in a tight `{ ... }` block before `.await`; replace `Rc` with `Arc`; offload `rusqlite` to `spawn_blocking` |
+| `E0502` / `E0499` (mutable + immutable borrow conflict) | Calling `&mut self` while holding a slice/ref borrowed from `self` | Split `self` into distinct field borrows (`fn helper(&mut self.items, &self.config)`), return an owned key/index, or finish reading before mutating |
+| `E0597` / `borrowed value does not live long enough` in `tokio::spawn` | `tokio::spawn` requires `'static` futures, not `&self` references | Clone an `Arc<T>` handle (`let state = Arc::clone(&state);`) before `async move { ... }` |
+| `clippy::unwrap_used` inside `tests/*.rs` helper | `allow-unwrap-in-tests` only covers `#[test]` / `#[cfg(test)]`, not plain helpers in `tests/` | Return `Result<(), Box<dyn std::error::Error>>` with `?` from integration tests/helpers (or `#![allow(clippy::unwrap_used, clippy::expect_used)]` at file top) |
+| `Box<dyn Error>` fails `Send + Sync` bound | Missing trait object bounds in async/Tokio context | Use `Box<dyn std::error::Error + Send + Sync>` or typed `thiserror::Error` |
+| `trait bound ...: Handler<_, _> is not satisfied` (Axum) | Extractor order wrong (`State`/`Path` must precede body `Json`) or non-`IntoResponse` return type | Put `Json<T>`/`Bytes` **last** in handler args; ensure error implements `IntoResponse`; check with `#[axum::debug_handler]` |
 
 ## Curated Packages & Tools for Rust Project Organization
 

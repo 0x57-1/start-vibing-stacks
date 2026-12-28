@@ -314,13 +314,15 @@ export function detectFrontend(projectDir: string, stack?: string): string | nul
   if (stack === 'react-native') return 'native';
   if (stack === 'macos' || stack === 'ios' || stack === 'android') return 'none';
   if (stack === 'rust') {
-    if (
+    const cargoText = readRustManifests(projectDir).toLowerCase();
+    const isTauri =
       existsSync(join(projectDir, 'src-tauri', 'tauri.conf.json')) ||
-      existsSync(join(projectDir, 'src-tauri', 'Cargo.toml'))
-    ) {
+      existsSync(join(projectDir, 'src-tauri', 'Cargo.toml')) ||
+      existsSync(join(projectDir, 'tauri.conf.json')) ||
+      /\btauri\b/.test(cargoText);
+    if (isTauri) {
       return 'tauri-v2';
     }
-    const cargoText = readRustManifests(projectDir).toLowerCase();
     if (/\bratatui\b/.test(cargoText)) return 'ratatui';
     if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
     const pkgPath = join(projectDir, 'package.json');
@@ -441,6 +443,30 @@ function readRustManifests(projectDir: string): string {
   return tomls.join('\n');
 }
 
+/** Detect which web UI framework skills directory backs a Tauri v2 frontend (defaults to react). */
+export function detectTauriWebSkillsDir(projectDir: string): string {
+  if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
+  if (existsSync(join(projectDir, 'nuxt.config.ts')) || existsSync(join(projectDir, 'nuxt.config.js'))) return 'vue';
+  if (existsSync(join(projectDir, 'svelte.config.js')) || existsSync(join(projectDir, 'svelte.config.ts'))) return 'svelte';
+  const pkgPath = join(projectDir, 'package.json');
+  if (existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+      if (deps['@angular/core']) return 'angular';
+      if (deps['vue'] || deps['nuxt']) return 'vue';
+      if (deps['svelte'] || deps['@sveltejs/kit']) return 'svelte';
+      if (deps['react']) return 'react';
+    } catch {
+      /* ignore */
+    }
+  }
+  return 'react';
+}
+
 /** Detect framework / workspace architecture within a Rust project. */
 export function detectRustFramework(projectDir: string): string | null {
   const rootCargo = join(projectDir, 'Cargo.toml');
@@ -453,6 +479,14 @@ export function detectRustFramework(projectDir: string): string | null {
     }
   }
   const combined = readRustManifests(projectDir).toLowerCase();
+  if (
+    existsSync(join(projectDir, 'src-tauri', 'tauri.conf.json')) ||
+    existsSync(join(projectDir, 'src-tauri', 'Cargo.toml')) ||
+    existsSync(join(projectDir, 'tauri.conf.json')) ||
+    /\btauri\b/.test(combined)
+  ) {
+    return 'tauri-v2';
+  }
   if (/\baxum\b/.test(combined)) return 'axum';
   if (/\bactix-web\b/.test(combined)) return 'actix';
   if (/\btonic\b/.test(combined)) return 'tonic';

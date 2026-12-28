@@ -1,7 +1,7 @@
 ---
 name: rust-async-axum
-version: 1.2.0
-description: Tokio async runtime hygiene, Axum 0.8 + tower-http 0.7 services (AppState, typed DTOs, ApiError, graceful shutdown), WebSockets/SSE, reqwest 0.13 (rustls), DashMap concurrency, Actix Web, Tonic gRPC, and utoipa/ts-rs contracts. Use when building Rust HTTP/WS/gRPC APIs, daemons, or async workers.
+version: 1.3.0
+description: Tokio async runtime hygiene, Axum 0.8 + tower-http 0.7 services (AppState, typed DTOs, ApiError, From<DomainError>, graceful shutdown), WebSockets/SSE, reqwest 0.13 (rustls), DashMap concurrency, Actix Web, Tonic gRPC, and utoipa/ts-rs contracts. Use when building Rust HTTP/WS/gRPC APIs, daemons, or async workers.
 ---
 
 # Rust Async, Tokio & HTTP/RPC Frameworks (Axum / Actix / Tonic / Reqwest)
@@ -16,24 +16,20 @@ description: Tokio async runtime hygiene, Axum 0.8 + tower-http 0.7 services (Ap
 
 ## Axum 0.8 Router, Typed Error & Graceful Shutdown Baseline
 
-> **Axum 0.8 note:** path parameters use brace syntax `/{id}` and `{*rest}` (NOT legacy `/:id` or `/*rest`).
+> **Axum 0.8 & `tower-http` note:** path parameters use brace syntax `/{id}` and `{*rest}` (NOT legacy `/:id` or `/*rest`). Enable exact `tower-http` features in `Cargo.toml`: `tower-http = { version = "0.6", features = ["limit", "timeout", "trace"] }` (add `"cors"` only when needed). Place `build_router` and `ApiError` in `crates/*-api` so integration tests can call `oneshot` directly, and implement `From<DomainError> for ApiError` to redact internal causes (`Conflict` → 409, `Internal` → 500).
 
 ```rust
 use axum::{
+    Json, Router,
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::get,
-    Json, Router,
 };
 use serde::Serialize;
 use std::{sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
-use tower_http::{
-    limit::RequestBodyLimitLayer,
-    timeout::TimeoutLayer,
-    trace::TraceLayer,
-};
+use tower_http::{limit::RequestBodyLimitLayer, timeout::TimeoutLayer, trace::TraceLayer};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -52,6 +48,10 @@ pub enum ApiError {
     NotFound,
     #[error("invalid id")]
     BadRequest,
+    #[error("resource conflict")]
+    Conflict,
+    #[error("internal server error")]
+    Internal,
 }
 
 impl IntoResponse for ApiError {
@@ -59,8 +59,14 @@ impl IntoResponse for ApiError {
         let status = match self {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::BadRequest => StatusCode::BAD_REQUEST,
+            Self::Conflict => StatusCode::CONFLICT,
+            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
-        (status, Json(serde_json::json!({ "error": self.to_string() }))).into_response()
+        (
+            status,
+            Json(serde_json::json!({ "error": self.to_string() })),
+        )
+            .into_response()
     }
 }
 

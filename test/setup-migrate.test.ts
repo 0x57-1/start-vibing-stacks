@@ -16,7 +16,13 @@ import {
 } from '../src/targets/grok-skills.ts';
 import { exportKimiAgents } from '../src/targets/kimi-agents.ts';
 import { exportKimiSkills } from '../src/targets/kimi-skills.ts';
-import { detectFrontend, detectNodeFramework, detectProject, detectRustFramework } from '../src/detector.ts';
+import {
+  detectFrontend,
+  detectNodeFramework,
+  detectProject,
+  detectRustFramework,
+  detectTauriWebSkillsDir,
+} from '../src/detector.ts';
 import { filterServersForExport } from '../src/targets/mcp-export.ts';
 import { setupProject } from '../src/setup.ts';
 import { patchSettings } from '../src/migrate.ts';
@@ -1257,6 +1263,70 @@ await test('v3.18.0: Rust Tauri v2 (src-tauri/) detection, multi-target React pa
       encoding: 'utf8',
     });
     assert.ok(cleanOut.includes('check-rust-security: OK'), cleanOut);
+
+    // D. v3.19.0: Rust quality-gates.json + active-project.json#commands + Tauri v2 framework/Vue parity + rust-dev.mjs init idempotency
+    const rustQgPath = join(tuiDir, '.claude/config/quality-gates.json');
+    assert.equal(existsSync(rustQgPath), true, 'Rust setup must install .claude/config/quality-gates.json');
+    const rustQg = JSON.parse(readFileSync(rustQgPath, 'utf8')) as { runAll?: string };
+    assert.equal(rustQg.runAll, 'node scripts/rust-dev.mjs gate');
+    const tuiActive = JSON.parse(readFileSync(join(tuiDir, '.claude/config/active-project.json'), 'utf8')) as {
+      qualityGates?: string;
+      commands?: Record<string, string>;
+    };
+    assert.equal(tuiActive.qualityGates, '.claude/config/quality-gates.json');
+    assert.equal(tuiActive.commands?.test, 'node scripts/rust-dev.mjs test');
+
+    // Pure Tauri v2 + Vue frontend detection & 5-target skill parity
+    const tauriVueDir = mkdtempSync(join(tmpdir(), 'svs-rust-tauri-vue-'));
+    try {
+      mkdirSync(join(tauriVueDir, 'src-tauri'), { recursive: true });
+      writeFileSync(
+        join(tauriVueDir, 'package.json'),
+        JSON.stringify({ name: 'desk-vue', dependencies: { vue: '^3.5.0' } }),
+      );
+      writeFileSync(
+        join(tauriVueDir, 'src-tauri/Cargo.toml'),
+        '[package]\nname = "desk-vue"\nversion = "0.1.0"\nedition = "2024"\n[dependencies]\ntauri = "2"\nclap = "4"\n',
+      );
+      writeFileSync(join(tauriVueDir, 'src-tauri/tauri.conf.json'), '{"productName":"desk-vue"}');
+      assert.equal(detectRustFramework(tauriVueDir), 'tauri-v2');
+      assert.equal(detectFrontend(tauriVueDir, 'rust'), 'tauri-v2');
+      assert.equal(detectTauriWebSkillsDir(tauriVueDir), 'vue');
+
+      const okTauriVue = await setupProject(
+        tauriVueDir,
+        {
+          name: 'desk-vue',
+          stack: 'rust',
+          framework: 'tauri-v2',
+          database: 'sqlite',
+          frontend: 'tauri-v2',
+          deploy: 'github',
+          mcps: [],
+          cursorRules: false,
+        },
+        { force: true, noClaude: true },
+      );
+      assert.equal(okTauriVue, true);
+      assert.equal(existsSync(join(tauriVueDir, '.claude/skills/vue-nuxt-standards/SKILL.md')), true);
+      assert.equal(existsSync(join(tauriVueDir, '.grok/skills/vue-nuxt-standards/SKILL.md')), true);
+      assert.equal(existsSync(join(tauriVueDir, '.kimi-code/skills/vue-nuxt-standards/SKILL.md')), true);
+      assert.equal(existsSync(join(tauriVueDir, '.claude/skills/react-standards/SKILL.md')), false);
+
+      // rust-dev.mjs init idempotency on root
+      const init1 = execFileSync('node', [join(tauriVueDir, 'scripts/rust-dev.mjs'), 'init'], {
+        cwd: tauriVueDir,
+        encoding: 'utf8',
+      });
+      assert.ok(init1.includes('clippy.toml'), init1);
+      const init2 = execFileSync('node', [join(tauriVueDir, 'scripts/rust-dev.mjs'), 'init'], {
+        cwd: tauriVueDir,
+        encoding: 'utf8',
+      });
+      assert.ok(!init2.includes('created'), `second init must not recreate files: ${init2}`);
+    } finally {
+      rmSync(tauriVueDir, { recursive: true, force: true });
+    }
   } finally {
     rmSync(tauriDir, { recursive: true, force: true });
     rmSync(tuiDir, { recursive: true, force: true });

@@ -46,7 +46,7 @@ import { fileURLToPath } from 'url';
 import { randomBytes } from 'crypto';
 import * as semver from 'semver';
 import * as ui from './ui.js';
-import { installMemoryOptimization } from './setup.js';
+import { ensureStackQualityGatesJson, installMemoryOptimization, loadStackConfig } from './setup.js';
 import {
   CORPUS_SKILL_NAMES,
   OPTIONAL_PRELINE_SKILLS,
@@ -446,7 +446,7 @@ export function planMigration(projectDir: string, opts: MigrateOptions): Migrate
       const target = join(projectDir, '.claude', 'skills', name, 'SKILL.md');
       if (
         OPTIONAL_PRELINE_SKILLS.has(name) &&
-        !wantsPrelineMoon(projectDir, config.prelineMoon) &&
+        !wantsPrelineMoon(projectDir, config.prelineMoon, config.frontend, config.stack) &&
         !existsSync(target)
       ) {
         continue;
@@ -1568,6 +1568,36 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
   }
 
   const projectCfg = loadProjectConfig(projectDir);
+  if (opts.apply && projectCfg?.stack) {
+    if (ensureStackQualityGatesJson(projectDir, projectCfg.stack, false)) {
+      ui.success('config: created .claude/config/quality-gates.json');
+    }
+    const activePath = join(projectDir, '.claude', 'config', 'active-project.json');
+    if (existsSync(activePath)) {
+      try {
+        const rawActive = JSON.parse(readFileSync(activePath, 'utf8')) as Record<string, unknown>;
+        const stackCfg = loadStackConfig(projectCfg.stack);
+        let activeChanged = false;
+        if (!rawActive.commands && stackCfg?.commands) {
+          rawActive.commands = stackCfg.commands;
+          activeChanged = true;
+        }
+        if (
+          typeof rawActive.qualityGates === 'string' &&
+          rawActive.qualityGates.startsWith('stacks/')
+        ) {
+          rawActive.qualityGates = '.claude/config/quality-gates.json';
+          activeChanged = true;
+        }
+        if (activeChanged) {
+          writeFileSync(activePath, JSON.stringify(rawActive, null, 2));
+          ui.success('config: backfilled commands & qualityGates in active-project.json');
+        }
+      } catch {
+        /* ignore corrupt active-project.json */
+      }
+    }
+  }
   const uiState = ensureProjectUi(projectDir, {
     frontend: projectCfg?.frontend,
     stack: projectCfg?.stack,

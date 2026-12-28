@@ -31,8 +31,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Static Rust security heuristic gate
-        run: node scripts/check-rust-security.mjs
+      - name: Static Rust security heuristic gate (strict)
+        run: node scripts/check-rust-security.mjs --strict
 
       - name: Resolve Cargo working directory
         id: cargo-dir
@@ -43,8 +43,11 @@ jobs:
           else echo "No Cargo.toml found" >&2; exit 1
           fi
 
+      - name: Workspace lint inheritance & pure-crate check
+        run: node scripts/rust-dev.mjs check-workspace
+
       - name: Install Tauri v2 Linux system libraries
-        if: hashFiles('src-tauri/Cargo.toml') != ''
+        if: hashFiles('src-tauri/Cargo.toml', 'apps/*/src-tauri/Cargo.toml') != ''
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
@@ -68,6 +71,6 @@ jobs:
           cargo test --workspace $LOCKED
 
       - name: Verify crate dependency graph (xtask)
-        if: hashFiles('xtask/Cargo.toml') != ''
+        if: hashFiles('xtask/Cargo.toml', 'src-tauri/xtask/Cargo.toml') != ''
         working-directory: ${{ steps.cargo-dir.outputs.dir }}
         run: cargo run -p xtask -- check-deps

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.2.1
+// @sv-version: 1.3.0
 /**
  * check-rust-security.mjs — fast offline static security heuristic gate for Rust projects.
  * Complements Clippy (-D warnings), `cargo audit`, `cargo deny check`, and manual security review.
@@ -132,11 +132,11 @@ function scanRustFile(full, rel) {
     }
 
     // 2. SQL injection via format! (single-line, multi-line statement, or function-local formatted SQL var — CWE-89)
-    if (/\.(?:execute|execute_batch|prepare|query|query_row)\s*\(|sqlx::query(?:_as|_scalar)?\s*\(/.test(line)) {
+    if (/\.(?:execute|execute_batch|prepare|query|query_row)\s*\(|sqlx::(?:query(?:_as|_scalar)?|raw_sql)\s*\(/.test(line)) {
       const stmt = extractStatement(lines, i, 4);
       if (
         /\.(?:execute|execute_batch|prepare|query|query_row)\s*\(\s*&?\s*format!\s*\(/.test(stmt) ||
-        /sqlx::query(?:_as|_scalar)?\s*\(\s*&?\s*format!\s*\(/.test(stmt)
+        /sqlx::(?:query(?:_as|_scalar)?|raw_sql)\s*\(\s*&?\s*format!\s*\(/.test(stmt)
       ) {
         findings.push(`${rel}:${lineNo} [HIGH CWE-89] SQL constructed with format! — use parameterized bindings`);
       } else if (formattedSqlVars.size > 0) {
@@ -173,19 +173,35 @@ function scanRustFile(full, rel) {
     }
   }
 
-  // 6. Protocol crates should forbid unsafe_code
-  if (/(?:^|\/)[^/]*-proto\/src\/lib\.rs$/.test(rel) && !/#!\[forbid\(unsafe_code\)\]/.test(content)) {
-    warnings.push(`${rel}:1 [WARN] Protocol crate missing \`#![forbid(unsafe_code)]\``);
+  // 6. Protocol / pure-types crates should actively forbid unsafe_code (strip comments first)
+  const strippedContent = content.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  if (
+    /(?:^|\/)[^/]*-(?:proto|types)\/src\/lib\.rs$/.test(rel) &&
+    !/#!\[forbid\(\s*unsafe_code\s*\)\]/.test(strippedContent)
+  ) {
+    warnings.push(`${rel}:1 [WARN] Pure protocol/types crate missing active \`#![forbid(unsafe_code)]\``);
   }
 
-  // 7. Warn on #[derive(...Debug...)] over structs holding secret/password/key fields (CWE-532)
+  // 7. Warn on #[derive(...Debug...)] over structs holding unwrapped secret/password/key fields (CWE-532)
+  // Fields wrapped in secrecy::SecretString / SecretBox / Secret / zeroize::Zeroizing redact Debug safely.
   if (!inTest) {
     const deriveStructRe = /#\[derive\([^\]]*\bDebug\b[^\]]*\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?struct\s+(\w+)\s*\{([\s\S]*?)\}/g;
+    const secretFieldRe = /\b(?:password|secret|private_key|master_key|api_key|access_token|refresh_token)\s*:\s*([^,\n}]+)/gi;
+    const safeWrapperRe = /\b(?:SecretString|SecretBox|Secret|Zeroizing)\b/;
     let m;
     while ((m = deriveStructRe.exec(content)) !== null) {
-      if (/\b(?:password|secret|private_key|master_key|api_key|access_token|refresh_token)\s*:/i.test(m[2])) {
+      let hasUnwrappedSecret = false;
+      secretFieldRe.lastIndex = 0;
+      let fm;
+      while ((fm = secretFieldRe.exec(m[2])) !== null) {
+        if (!safeWrapperRe.test(fm[1])) {
+          hasUnwrappedSecret = true;
+          break;
+        }
+      }
+      if (hasUnwrappedSecret) {
         const lineNo = content.slice(0, m.index).split('\n').length;
-        warnings.push(`${rel}:${lineNo} [WARN CWE-532] Struct \`${m[1]}\` derives Debug with sensitive fields — use secrecy::SecretString or redacted Debug`);
+        warnings.push(`${rel}:${lineNo} [WARN CWE-532] Struct \`${m[1]}\` derives Debug with unwrapped sensitive fields — use secrecy::SecretString or redacted Debug`);
       }
     }
   }
@@ -239,9 +255,22 @@ function scanCargoLock(full, rel) {
   }
 }
 
+const rootCargoText = existsSync(join(ROOT, 'Cargo.toml'))
+  ? readFileSync(join(ROOT, 'Cargo.toml'), 'utf8')
+  : '';
+const rootHasWorkspaceLints = /\[workspace\.lints(?:\.|\])/.test(rootCargoText);
+
 function scanCargoToml(full, rel) {
   const locked = owningLockedSet(rel);
   const content = readFileSync(full, 'utf8');
+  if (
+    rootHasWorkspaceLints &&
+    rel !== 'Cargo.toml' &&
+    /\[package\]/.test(content) &&
+    !/\[lints\]\s*\n(?:[^\[]*\n)*?\s*workspace\s*=\s*true\b/.test(content)
+  ) {
+    warnings.push(`${rel}:1 [WARN] Workspace member missing \`[lints]\\nworkspace = true\` — workspace lints are not enforced`);
+  }
   const lines = content.split('\n');
   let inDeps = false;
 

@@ -1,0 +1,42 @@
+{
+  "$sv-version": "1.0.0",
+  "gates": {
+    "workspaceCheck": {
+      "command": "node scripts/rust-dev.mjs check-workspace",
+      "description": "Verify [lints] workspace = true inheritance and zero-IO #![forbid(unsafe_code)] on *-proto/*-types crates",
+      "required": true,
+      "order": 1
+    },
+    "rustSecurity": {
+      "command": "node scripts/check-rust-security.mjs",
+      "description": "Static Rust security heuristic (TLS bypass, format! SQLi, shell injection, weak crypto, Cargo floors, Tauri capabilities, deny.toml)",
+      "required": true,
+      "order": 2
+    },
+    "rustFmt": {
+      "command": "node scripts/rust-dev.mjs fmt-check",
+      "description": "Verify formatting via cargo fmt --all -- --check",
+      "required": true,
+      "order": 3
+    },
+    "rustClippy": {
+      "command": "node scripts/rust-dev.mjs lint",
+      "description": "Run cargo clippy --workspace --all-targets -- -D warnings",
+      "required": true,
+      "order": 4
+    },
+    "rustTest": {
+      "command": "node scripts/rust-dev.mjs test",
+      "description": "Run workspace unit, integration, and doc tests (cargo nextest or cargo test)",
+      "required": true,
+      "order": 5
+    },
+    "cargoAuditDeny": {
+      "command": "node scripts/rust-dev.mjs audit",
+      "description": "Run cargo audit and cargo deny check (strict under --strict or CI=true)",
+      "required": false,
+      "order": 6
+    }
+  },
+  "runAll": "node scripts/rust-dev.mjs gate"
+}

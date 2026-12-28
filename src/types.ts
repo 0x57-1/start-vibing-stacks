@@ -95,6 +95,7 @@ export interface ProjectConfig {
   path: string;
   createdAt: string;
   skills: string[];
+  commands?: Record<string, string>;
   qualityGates: string;
   cursorRules: boolean;
   domains: Record<string, { patterns: string[] }>;

@@ -1,7 +1,7 @@
 ---
 name: quality-gate
-version: 1.1.0
-description: Run stack quality checks (typecheck → lint → test → build) before commit. Invoke after dead-code hygiene and before commit-manager. Blocks on required gate failures. React Native: tsc, lint, npm test, optional expo-doctor.
+version: 1.2.0
+description: Run stack quality checks (typecheck → lint → test → build) before commit. Invoke after dead-code hygiene and before commit-manager. Blocks on required gate failures. Supports PHP, Node.js, Python, Rust Native (`rust-dev.mjs gate`), and React Native.
 ---
 
 # Quality Gate — Verification System
@@ -46,6 +46,18 @@ bun run build                              # Build verification (must come AFTER
 > deploy with `command not found / exit 127`. `check-build-scripts.mjs`
 > catches this statically — see `nextjs-app-router` skill, section
 > "Build Script Hygiene".
+
+### Rust Native Gates
+```bash
+node scripts/rust-dev.mjs check-workspace  # [lints] workspace = true + pure *-proto/*-types check
+node scripts/check-rust-security.mjs       # static security heuristic (--strict in CI)
+node scripts/rust-dev.mjs fmt-check        # cargo fmt --all -- --check
+node scripts/rust-dev.mjs lint             # cargo clippy --workspace --all-targets -- -D warnings
+node scripts/rust-dev.mjs test             # cargo nextest + doctests (or cargo test)
+node scripts/rust-dev.mjs audit            # cargo audit + cargo deny (--strict in CI)
+# Or run all steps in sequence:
+node scripts/rust-dev.mjs gate
+```
 
 ### React Native / Expo
 ```bash

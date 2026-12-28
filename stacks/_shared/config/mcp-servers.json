@@ -1,5 +1,5 @@
 {
-  "$sv-version": "1.1.4",
+  "$sv-version": "1.1.5",
   "$comment": "MCP Server Registry — available servers for all stacks. Vercel/Next DevTools = nodejs only. Never ship Claude.ai Gmail/Calendar/Drive connectors (Claude-only auth).",
   "servers": {
     "context7": {
@@ -35,7 +35,7 @@
       "description": "Browser automation & E2E testing",
       "icon": "🎭",
       "tier": "core",
-      "stacks": ["php", "nodejs", "python"],
+      "stacks": ["php", "nodejs", "python", "rust"],
       "install": "npx -y @playwright/mcp@latest",
       "config": {
         "command": "npx",
@@ -168,7 +168,7 @@
       "description": "Design-to-code workflows",
       "icon": "🎨",
       "tier": "productivity",
-      "stacks": ["php", "nodejs", "react-native", "ios", "android", "macos"],
+      "stacks": ["php", "nodejs", "rust", "react-native", "ios", "android", "macos"],
       "install": null,
       "config": {
         "url": "https://mcp.figma.com/mcp"

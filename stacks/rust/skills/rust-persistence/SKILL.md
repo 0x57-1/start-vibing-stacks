@@ -1,7 +1,7 @@
 ---
 name: rust-persistence
-version: 1.1.1
-description: Rust persistence patterns — SQLite with rusqlite (>= 0.41 bundled) + optional sqlite-vec + WAL + versioned SQL migrations, and PostgreSQL with SQLx/SeaORM/Diesel. Use when designing schemas, migrations, vector search, or DB access in Rust.
+version: 1.2.0
+description: Rust persistence patterns — SQLite with rusqlite (>= 0.41 bundled) + opt-in sqlite-vec + WAL + BEGIN IMMEDIATE versioned SQL migrations, and PostgreSQL with SQLx/SeaORM/Diesel. Use when designing schemas, migrations, vector search, or DB access in Rust.
 ---
 
 # Rust Persistence (SQLite + sqlite-vec & PostgreSQL / SQLx)
@@ -20,12 +20,12 @@ description: Rust persistence patterns — SQLite with rusqlite (>= 0.41 bundled
 5. **Isolate SQLite files when lifecycles diverge (optional pattern):** single-DB apps use one `migrations/` folder; daemons with distinct write/retention workloads can split into separate SQLite files (e.g. `state.db`, `memory.db`, `traffic.db` with `migrations/<db>/0001_init.sql`) to eliminate write-lock contention.
 6. **`rusqlite` + `sqlx` compatibility note:** when a workspace uses BOTH `rusqlite` and `sqlx` 0.9+ (even for Postgres-only), pin `rusqlite` `0.41–0.43` (or keep them in separate workspaces), because `rusqlite 0.44` conflicts with `sqlx 0.9`'s `libsqlite3-sys` resolution.
 
-## `rusqlite` (>= 0.41, `bundled`) + `sqlite-vec` Setup (Clippy-Clean & Checked)
+## `rusqlite` (>= 0.41, `bundled`) + Opt-In `sqlite-vec` & Migrations (Clippy-Clean)
 
-Keep `sqlite3_auto_extension` FFI isolated in ONE leaf persistence crate (never in `*-proto`), check the return code, and document the ABI invariant:
+Keep plain SQLite (`open_wal_db`) free of FFI; call `open_wal_db_with_vec` only in crates that enable vector search (`sqlite-vec`), isolating `sqlite3_auto_extension` FFI in ONE leaf persistence crate (never in `*-proto`):
 
 ```rust
-use rusqlite::{ffi, Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior, ffi, params};
 use std::{
     ffi::{c_char, c_int},
     path::Path,
@@ -51,13 +51,16 @@ pub fn register_sqlite_vec() -> rusqlite::Result<()> {
             );
             ffi::sqlite3_auto_extension(Some(init_fn))
         };
-        if rc == ffi::SQLITE_OK { Ok(()) } else { Err(rc) }
+        if rc == ffi::SQLITE_OK {
+            Ok(())
+        } else {
+            Err(rc)
+        }
     });
     status.map_err(|rc| rusqlite::Error::SqliteFailure(ffi::Error::new(rc), None))
 }
 
 pub fn open_wal_db(path: &Path) -> rusqlite::Result<Connection> {
-    register_sqlite_vec()?;
     let conn = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE,
@@ -70,6 +73,36 @@ pub fn open_wal_db(path: &Path) -> rusqlite::Result<Connection> {
          PRAGMA temp_store = MEMORY;",
     )?;
     Ok(conn)
+}
+
+pub fn open_wal_db_with_vec(path: &Path) -> rusqlite::Result<Connection> {
+    register_sqlite_vec()?;
+    open_wal_db(path)
+}
+
+pub fn run_migrations(conn: &mut Connection, migrations: &[(&str, &str)]) -> rusqlite::Result<()> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS _migrations (
+             version TEXT PRIMARY KEY,
+             applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+         );",
+    )?;
+    for (version, sql) in migrations {
+        let applied: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM _migrations WHERE version = ?1",
+            params![version],
+            |row| row.get(0),
+        )?;
+        if applied == 0 {
+            tx.execute_batch(sql)?;
+            tx.execute(
+                "INSERT INTO _migrations (version) VALUES (?1)",
+                params![version],
+            )?;
+        }
+    }
+    tx.commit()
 }
 ```
 

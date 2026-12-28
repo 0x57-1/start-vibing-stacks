@@ -15,7 +15,7 @@ Initial Rust Native setup with `start-vibing-stacks`.
 
 ## 30 Seconds Overview
 
-{{PROJECT_DESCRIPTION}}
+Rust Native project (`{{FRAMEWORK}}` / `{{DATABASE}}`) scaffolded with `start-vibing-stacks`. Update this section with your domain summary and service boundaries.
 
 ---
 
@@ -44,7 +44,7 @@ Initial Rust Native setup with `start-vibing-stacks`.
 ├── apps/                       # Executables / daemons / CLI / TUI (or src-tauri/ for Tauri v2)
 ├── xtask/                      # Optional workspace automation (`cargo xtask check-deps`)
 └── scripts/
-    ├── rust-dev.mjs            # doctor | check | build | fmt-check | lint | test | doc | machete | xtask | audit | gate
+    ├── rust-dev.mjs            # doctor | init | check-workspace | verify | fix | fmt-check | lint | test | run | doc | machete | xtask | audit | gate
     └── check-rust-security.mjs # Offline static Rust security heuristic gate
 ```
 
@@ -53,8 +53,10 @@ Initial Rust Native setup with `start-vibing-stacks`.
 ## Quality Gates
 
 ```bash
-node scripts/rust-dev.mjs doctor        # Verify rustc, cargo, cc/clang/cl, rustfmt, clippy, audit, deny, nextest, machete
-node scripts/rust-dev.mjs gate          # Full local CI gate (security -> fmt -> clippy -> test+doc -> xtask -> audit)
+node scripts/rust-dev.mjs doctor              # Verify rustc, cargo, cc/clang/cl, rustfmt, clippy, audit, deny, nextest, machete
+node scripts/rust-dev.mjs init                # Idempotently seed clippy.toml, rustfmt.toml, deny.toml, .cargo/config.toml (add --scaffold on greenfield)
+node scripts/rust-dev.mjs verify -p <crate>   # Fast edit loop (short check + auto-expanded E0382/E0502/E0277 diagnostics + crate tests)
+node scripts/rust-dev.mjs gate --strict       # Full local CI gate (workspace -> security -> fmt -> clippy -> test+doc -> xtask -> audit)
 ```
 
 ---

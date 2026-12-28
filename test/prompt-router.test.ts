@@ -370,6 +370,25 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
   const rustTuiOut = renderRouteDirective(rustTuiNoWeb, 'claude');
   assert.ok(rustTuiOut.includes('.claude/skills/rust-ui-tui-tauri/SKILL.md'), rustTuiOut);
   assert.ok(!rustTuiOut.includes('frontend-design-craft'), rustTuiOut);
+
+  // v3.19.0: frontend-aware Rust non-web suppression & missing high-signal triggers
+  const rustRatatuiFrontendNoWeb = routePrompt('redesign dark mode layout with better typography', 'rust', 'ratatui')!;
+  assert.ok(!renderRouteDirective(rustRatatuiFrontendNoWeb, 'claude').includes('frontend-design-craft'));
+
+  const rustBorrowSend = routePrompt('fix future cannot be sent between threads safely and borrow checker error', 'rust')!;
+  const rustBorrowOut = renderRouteDirective(rustBorrowSend, 'claude');
+  assert.ok(rustBorrowOut.includes('.claude/skills/rust-async-axum/SKILL.md'), rustBorrowOut);
+  assert.ok(rustBorrowOut.includes('.claude/skills/rust-code-organization/SKILL.md'), rustBorrowOut);
+
+  const rustProtoDaemon = routePrompt('scaffold a zero-io proto crate and daemon with TenantSlug validation', 'rust')!;
+  const rustProtoOut = renderRouteDirective(rustProtoDaemon, 'claude');
+  assert.ok(rustProtoOut.includes('.claude/skills/rust-workspace/SKILL.md'), rustProtoOut);
+  assert.ok(rustProtoOut.includes('.claude/skills/rust-code-organization/SKILL.md'), rustProtoOut);
+
+  const rustTauriFile = routePrompt('add a tauri command to read a file path safely', 'rust', 'tauri-v2')!;
+  const rustTauriFileOut = renderRouteDirective(rustTauriFile, 'claude');
+  assert.ok(rustTauriFileOut.includes('.claude/skills/rust-ui-tui-tauri/SKILL.md'), rustTauriFileOut);
+  assert.ok(rustTauriFileOut.includes('.claude/skills/rust-security/SKILL.md'), rustTauriFileOut);
 });
 
 if (failed > 0) {

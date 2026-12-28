@@ -18,38 +18,45 @@
   },
   "qualityGates": [
     {
+      "name": "RustWorkspace",
+      "command": "node scripts/rust-dev.mjs check-workspace",
+      "required": true,
+      "order": 1,
+      "description": "Enforces [lints] workspace = true inheritance and #![forbid(unsafe_code)] + zero std IO in *-proto/*-types crates."
+    },
+    {
       "name": "RustSecurity",
       "command": "node scripts/check-rust-security.mjs",
       "required": true,
-      "order": 1,
-      "description": "Static Rust security check (TLS bypass, format! SQLi, shell injection, weak crypto, hickory-proto floor, unannotated unsafe, deny.toml)."
+      "order": 2,
+      "description": "Static Rust security check (TLS bypass, format! SQLi, shell injection, weak crypto, hickory-proto/resolver floor, unannotated unsafe, Tauri capabilities, deny.toml)."
     },
     {
       "name": "RustFmt",
       "command": "node scripts/rust-dev.mjs fmt-check",
       "required": true,
-      "order": 2,
+      "order": 3,
       "description": "Verifies workspace formatting via cargo fmt --all -- --check."
     },
     {
       "name": "RustClippy",
       "command": "node scripts/rust-dev.mjs lint",
       "required": true,
-      "order": 3,
+      "order": 4,
       "description": "Runs cargo clippy --workspace --all-targets -- -D warnings."
     },
     {
       "name": "RustTest",
       "command": "node scripts/rust-dev.mjs test",
       "required": true,
-      "order": 4,
-      "description": "Runs workspace unit/integration/snapshot tests (cargo nextest or cargo test)."
+      "order": 5,
+      "description": "Runs workspace unit/integration/doc tests (cargo nextest or cargo test)."
     },
     {
       "name": "CargoAuditDeny",
       "command": "node scripts/rust-dev.mjs audit",
       "required": false,
-      "order": 5,
+      "order": 6,
       "description": "Runs cargo audit and cargo deny check when installed (CI security.yml enforces strictly)."
     }
   ],
@@ -126,6 +133,21 @@
         "rust-security",
         "rust-testing"
       ]
+    },
+    {
+      "id": "tauri-v2",
+      "name": "Tauri v2 Desktop (Rust IPC + Webview)",
+      "icon": "🪟",
+      "detectFiles": ["src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "tauri.conf.json"],
+      "skills": [
+        "rust-workspace",
+        "rust-code-organization",
+        "rust-ui-tui-tauri",
+        "rust-async-axum",
+        "rust-persistence",
+        "rust-security",
+        "rust-testing"
+      ]
     }
   ],
   "databases": [
@@ -162,5 +184,30 @@
     "dead-code-hygiene",
     "security-assessment-ops"
   ],
-  "requirements": []
+  "requirements": [
+    {
+      "name": "rustc",
+      "command": "rustc",
+      "versionFlag": "--version",
+      "minVersion": "1.89.0",
+      "installCommand": {
+        "macos": "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh",
+        "linux": "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh",
+        "windows": "winget install Rustlang.Rustup"
+      },
+      "versionRegex": "rustc\\s+(\\d+\\.\\d+\\.\\d+)"
+    },
+    {
+      "name": "cargo",
+      "command": "cargo",
+      "versionFlag": "--version",
+      "minVersion": "1.89.0",
+      "installCommand": {
+        "macos": "Installed with rustup",
+        "linux": "Installed with rustup",
+        "windows": "Installed with rustup"
+      },
+      "versionRegex": "cargo\\s+(\\d+\\.\\d+\\.\\d+)"
+    }
+  ]
 }

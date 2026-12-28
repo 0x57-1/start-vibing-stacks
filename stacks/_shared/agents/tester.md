@@ -1,7 +1,7 @@
 ---
 name: tester
-version: 1.10.0
-description: "AUTOMATICALLY invoke AFTER implementing any function or utility. Picks the stack from active-project.json and runs that stack's check. PHP or React UI: boots 127.0.0.1 headless (artisan + Vite) without asking. Rust runs cargo test / nextest via rust-dev.mjs (+ xtask check-deps). Expo is Jest. iOS/macOS is xcodebuild (iPhone Simulator on iOS). Android is Gradle via android-dev.mjs (JUnit 5 + Compose UI tests on Android Emulator). Podman only when a test needs a database."
+version: 1.11.0
+description: "AUTOMATICALLY invoke AFTER implementing any function or utility. Picks the stack from active-project.json and runs that stack's check. PHP, Node, Python, or Rust Tauri/Web UI: boots 127.0.0.1 headless without asking. Rust runs cargo test / nextest via `node scripts/rust-dev.mjs test` (and `gate` for xtask check-deps). Expo is Jest. iOS/macOS is xcodebuild (iPhone Simulator on iOS). Android is Gradle via android-dev.mjs (JUnit 5 + Compose UI tests on Android Emulator). Podman only when a test needs a database."
 model: claude-sonnet-5-5
 tools: Read, Write, Edit, Bash, Grep, Glob
 skills: test-coverage, playwright-automation
@@ -24,7 +24,7 @@ This tells you which framework to use:
 | `php` | `vendor/bin/phpunit` | Page or React change: headless on `127.0.0.1`. Inertia or `resources/js`: `artisan serve` on 8000 **and** `npm run dev` on 5173. Open 8000. `react-api`: open 5173. |
 | `nodejs` | `bun run test` or `npm test` | `dev` on `127.0.0.1`. Headless Playwright on the URL it prints. |
 | `python` | `pytest` | Web UI: `uvicorn` or `runserver` on `127.0.0.1`, then the same headless walk. |
-| `rust` | `node scripts/rust-dev.mjs test` (`cargo nextest` / `cargo test` + `xtask check-deps`) | API/Daemon/CLI: in-process `oneshot` / isolated temp SQLite tests. Web UI (if present): headless Playwright on `127.0.0.1`. |
+| `rust` | `node scripts/rust-dev.mjs test` (`cargo nextest` + doctests; run `node scripts/rust-dev.mjs gate` before ship for `check-workspace` + `xtask check-deps`) | API/Daemon/CLI/Ratatui: in-process `oneshot` / isolated temp SQLite / `TestBackend` tests (no Playwright). Tauri v2 / Web UI: headless Playwright on `127.0.0.1:5173` (Vite dev) or Vitest with `@tauri-apps/api/mocks` `mockIPC`. |
 | `react-native` | Jest + RNTL | One simulator after the tests, when a screen changed. No Playwright. |
 | `macos` | `xcodebuild test` | No Playwright. No Vite. The macOS app / Xcode Preview is the check. |
 | `ios` | `node scripts/ios-dev.mjs test` (`device-test` / `device-run --console` / `device-screenshot` on connected physical iPhone) | No Playwright. No Vite. iPhone Simulator (`XCUITest` / `#Preview`) or connected physical iPhone via `xcrun devicectl` is the check. |
@@ -39,6 +39,7 @@ Load the appropriate skill from `.claude/skills/` **only if** there is no neighb
 - PHP → `phpunit-testing/SKILL.md`
 - Node → `vitest-testing/SKILL.md`
 - Python → `pytest-testing/SKILL.md` (or `test-coverage` isolation rules)
+- Rust → `rust-testing/SKILL.md`
 - React Native → `expo-testing/SKILL.md`. Do **not** load `vitest-testing`. `test-coverage` isolation / no-skip only.
 
 ## Step 3: Create Tests
@@ -63,7 +64,7 @@ On `react-native`, after `npm test` is green: if the change is a screen the user
 
 ## Step 2b: PHP or React page — decide headless, do not ask
 
-If the diff touches a page, a React component, a Blade view, or `vite.config.*` on `php`, `nodejs`, or a Python app with a web UI, the check is headless Chromium on `127.0.0.1`. Do not ask the user to choose Playwright, a headed browser, or to start the server.
+If the diff touches a page, a React/Vue/Svelte/Angular component, a Blade view, or `vite.config.*` on `php`, `nodejs`, `python`, or `rust` with a web frontend (`tauri-v2`/SPA — never `ratatui` or `none`), the check is headless Chromium on `127.0.0.1`. Do not ask the user to choose Playwright, a headed browser, or to start the server.
 
 1. `composer harness` when `scripts/harness-serve.sh` exists. Otherwise start the row in the table above.
 2. A Laravel page with `resources/js` and no `public/build/manifest.json` needs Vite. `artisan serve` alone leaves the React page blank. A JS or CSS diff needs Vite even when the manifest exists.
@@ -100,6 +101,10 @@ bun run test
 
 # Python
 pytest
+
+# Rust
+node scripts/rust-dev.mjs test
+# Before ship / full CI parity: node scripts/rust-dev.mjs gate
 
 # React Native / Expo
 npm test

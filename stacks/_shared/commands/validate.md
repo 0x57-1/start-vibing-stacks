@@ -1,19 +1,19 @@
 ---
 name: validate
-description: Run the full quality gate (typecheck → lint → test → build) using THIS project's `active-project.json#qualityGates`. Per-stack reference is below.
-version: 1.1.0
+description: Run the full quality gate (typecheck → lint → test → build) using THIS project's `.claude/config/quality-gates.json` (or `active-project.json`). Per-stack reference is below.
+version: 1.2.0
 ---
 
 # /validate — Run Full Validation
 
 ## How it works (canonical — always use this)
 
-1. **Read the gates from `.claude/config/active-project.json#qualityGates`.** This is the **only** source of truth — it was populated at install time from the active stack and reflects this project's actual tooling.
-2. Run each gate in `order` ascending; stop at the first failure that has `required: true`.
+1. **Read the gates from `.claude/config/quality-gates.json`** (preferred — contains `gates` + `runAll`). If `active-project.json#qualityGates` is an inline array, use that.
+2. Run `runAll` directly (or each gate in `order` ascending); stop at the first failure that has `required: true`.
 3. If a gate has `appliesTo: ["nextjs", ...]`, only run it when `framework` in `active-project.json` matches.
 
 ```bash
-jq -r '.qualityGates | sort_by(.order) | .[] | "\(.order). \(.name) (required=\(.required)): \(.command)"' .claude/config/active-project.json
+jq -r '.gates | to_entries | sort_by(.value.order) | .[] | "\(.value.order). \(.key) (required=\(.value.required)): \(.value.command)"' .claude/config/quality-gates.json
 ```
 
 `commit-manager` refuses to commit while `/validate` is failing.
@@ -88,6 +88,19 @@ This block exists so the model has a stack-aware fallback. **Do not pick from he
       "viteManifest": "node scripts/check-vite-manifest.mjs"
     },
     "_runOrder": ["static", "test", "typecheck", "lint", "viteManifest"]
+  },
+
+  "rust": {
+    "_default": {
+      "workspace": "node scripts/rust-dev.mjs check-workspace",
+      "security":  "node scripts/check-rust-security.mjs",
+      "format":    "node scripts/rust-dev.mjs fmt-check",
+      "lint":      "node scripts/rust-dev.mjs lint",
+      "test":      "node scripts/rust-dev.mjs test",
+      "audit":     "node scripts/rust-dev.mjs audit",
+      "runAll":    "node scripts/rust-dev.mjs gate"
+    },
+    "_runOrder": ["workspace", "security", "format", "lint", "test", "audit"]
   }
 }
 ```

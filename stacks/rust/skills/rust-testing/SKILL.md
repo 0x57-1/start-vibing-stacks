@@ -1,6 +1,6 @@
 ---
 name: rust-testing
-version: 1.1.0
+version: 1.1.1
 description: Rust testing strategy — cargo test, cargo nextest + doctests, snapshot tests (insta), property-based testing (proptest), parameterized tests (rstest), deterministic Tokio tests, Axum oneshot HTTP tests, isolated SQLite fixtures, and xtask graph tests. Use when writing or debugging Rust tests.
 ---
 
@@ -18,7 +18,10 @@ description: Rust testing strategy — cargo test, cargo nextest + doctests, sna
 ## Complete Axum `oneshot` Integration Test
 
 ```rust
-use axum::{body::Body, http::{Request, StatusCode}};
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
 use tower::ServiceExt; // for `oneshot`
 
 #[tokio::test]
@@ -27,7 +30,12 @@ async fn healthz_returns_ok() {
         service_name: std::sync::Arc::from("test"),
     });
     let resp = app
-        .oneshot(Request::builder().uri("/healthz").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri("/healthz")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::OK);

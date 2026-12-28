@@ -18,6 +18,7 @@ import {
 import { ensureProjectUi, wantsPrelineMoon } from './targets/project-ui.js';
 import { memoryFilesForStack } from './memories-canon.js';
 import { seedReactNativeApp } from './react-native-seed.js';
+import { detectTauriWebSkillsDir } from './detector.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -36,6 +37,55 @@ export function loadStackConfig(stackId: string): StackConfig | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Ensure `.claude/config/quality-gates.json` exists for the active stack so
+ * hooks (`user-prompt-submit.ts`), `/validate`, `quality-gate`, and `commit-manager`
+ * share one authoritative gate contract across Claude, Codex, Cursor, Grok, and Kimi.
+ */
+export function ensureStackQualityGatesJson(
+  projectDir: string,
+  stackId: string,
+  force = false
+): boolean {
+  const dest = join(projectDir, '.claude', 'config', 'quality-gates.json');
+  if (existsSync(dest) && !force) return false;
+
+  const bundled = join(PACKAGE_ROOT, 'stacks', stackId, 'config', 'quality-gates.json');
+  mkdirSync(dirname(dest), { recursive: true });
+  if (existsSync(bundled)) {
+    writeFileSync(dest, readFileSync(bundled, 'utf8'));
+    return true;
+  }
+
+  const stackCfg = loadStackConfig(stackId);
+  if (!stackCfg || !Array.isArray(stackCfg.qualityGates) || stackCfg.qualityGates.length === 0) {
+    return false;
+  }
+
+  const sorted = [...stackCfg.qualityGates].sort((a, b) => a.order - b.order);
+  const gates: Record<string, { command: string; description: string; required: boolean; order: number }> = {};
+  for (const g of sorted) {
+    const key = g.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase();
+    gates[key] = {
+      command: g.command,
+      description: g.name,
+      required: g.required,
+      order: g.order,
+    };
+  }
+  const requiredCmds = sorted.filter((g) => g.required).map((g) => g.command);
+  const runAll =
+    stackId === 'rust'
+      ? 'node scripts/rust-dev.mjs gate'
+      : requiredCmds.join(' && ') || sorted[0].command;
+
+  writeFileSync(
+    dest,
+    JSON.stringify({ '$sv-version': '1.0.0', gates, runAll }, null, 2) + '\n'
+  );
+  return true;
 }
 
 /**
@@ -213,7 +263,7 @@ export async function setupProject(
 
       const frontendId =
         config.frontendSkillsDir ||
-        (config.frontend === 'tauri-v2' ? 'react' : config.frontend);
+        (config.frontend === 'tauri-v2' ? detectTauriWebSkillsDir(projectDir) : config.frontend);
       const frontendDir = frontendId ? join(PACKAGE_ROOT, 'stacks', 'frontend', frontendId) : '';
       if (frontendDir && existsSync(frontendDir)) {
         feSkillCount += copyDirRecursive(
@@ -239,11 +289,18 @@ export async function setupProject(
       spinner.text = `Loaded ${feSkillCount} frontend skills`;
     }
 
-    // 9. Write active-project.json
+    // 9. Write active-project.json + .claude/config/quality-gates.json
+    const stackMetaForConfig = loadStackConfig(config.stack);
+    const enrichedConfig: ProjectConfig = {
+      ...config,
+      commands: config.commands ?? stackMetaForConfig?.commands,
+      qualityGates: '.claude/config/quality-gates.json',
+    };
     writeFileSync(
       join(claudeDir, 'config', 'active-project.json'),
-      JSON.stringify(config, null, 2)
+      JSON.stringify(enrichedConfig, null, 2)
     );
+    ensureStackQualityGatesJson(projectDir, config.stack, Boolean(options.force));
 
     // 10. Write/merge CLAUDE.md from template
     const claudeMdTemplate = join(PACKAGE_ROOT, 'templates', `CLAUDE-${config.stack}.md`);

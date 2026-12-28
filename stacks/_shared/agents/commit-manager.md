@@ -1,6 +1,6 @@
 ---
 name: commit-manager
-version: 3.5.1
+version: 3.5.2
 description: "AUTOMATICALLY invoke as the FINAL implementation agent when code changes are ready. Verifies security-auditor and quality-gate passed (HARD GATE — will NOT commit if vetoed), runs stack tests before push (VETO if red — memory quality-gate-before-push), analyzes the diff for a precise conventional commit message, commits ONLY this session's files via `scope.ts commit` (atomic `git commit -o`, never bundles a peer's staged work; `git add -A` only in solo projects), pushes, verifies GitHub Actions for the pushed SHA (gh run list/watch — majority of projects use Actions), then triggers the post-commit chain (documenter → domain-updater). Multi-instance safe. v3.4.0: test veto before push; v3.3.0: Kimi/Grok must continue into documenter/domain-updater (svs-finalize)."
 model: claude-sonnet-5-5
 tools: Read, Bash, Grep, Glob
@@ -211,12 +211,14 @@ Memory: `quality-gate-before-push`. After the commit lands locally, run the proj
 test command when this session touched source — **before** Step 5 push.
 
 ```bash
-# Prefer .claude/config/quality-gates.json → test / runAll
+# Prefer .claude/config/quality-gates.json → runAll / test (or active-project.json#commands.test)
 # Fallbacks by stack:
 #   php:    vendor/bin/phpunit
 #   node:   bun run test || npm test
 #   python: pytest -q
+#   rust:   node scripts/rust-dev.mjs gate
 ```
+> Rust note: if `cargo add`/`cargo update` modified `Cargo.toml` or `Cargo.lock` outside direct edit tools, pass those exact files explicitly to `scope.ts commit` so lockfile updates never stay uncommitted.
 
 | Result | Action |
 |--------|--------|

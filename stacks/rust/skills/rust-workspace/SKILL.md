@@ -1,7 +1,7 @@
 ---
 name: rust-workspace
-version: 1.2.1
-description: Pure modular Rust Cargo Workspace architecture, resolver 3, [lints] workspace = true inheritance, clippy.toml, transitive xtask check-deps (cargo_metadata), error boundaries, and phased dependency adoption. Use when designing or modifying Cargo.toml workspaces, xtask automation, or Rust crate boundaries.
+version: 1.3.0
+description: Pure modular Rust Cargo Workspace architecture, resolver 3, [lints] workspace = true inheritance, clippy.toml, rustfmt.toml, .cargo/config.toml, transitive xtask check-deps (cargo_metadata), error boundaries, and phased dependency adoption. Use when designing or modifying Cargo.toml workspaces, xtask automation, or Rust crate boundaries.
 ---
 
 # Rust Cargo Workspace & Pure Modular Architecture
@@ -73,9 +73,9 @@ thiserror.workspace = true
 uuid.workspace = true
 ```
 
-## Root `clippy.toml` & `rust-toolchain.toml`
+## Root `clippy.toml`, `rustfmt.toml`, `.cargo/config.toml` & `rust-toolchain.toml`
 
-`allow-unwrap-in-tests` covers `#[test]` functions and `#[cfg(test)]` modules; for helper functions in `tests/*.rs` integration files, add `#![allow(clippy::unwrap_used, clippy::expect_used)]` at the top of the integration test file.
+Run `node scripts/rust-dev.mjs init` to create missing baseline files idempotently (or `init --scaffold` on an empty repo). `allow-unwrap-in-tests` covers `#[test]` functions and `#[cfg(test)]` modules; for helper functions in `tests/*.rs` integration files, add `#![allow(clippy::unwrap_used, clippy::expect_used)]` at the top of the integration test file. Note: `await-holding-invalid-types` does not always catch wrapped `Option<Ref<...>>`, so always drop DashMap guards inside a tight `{ ... }` scope before `.await`.
 
 ```toml
 # clippy.toml
@@ -84,7 +84,22 @@ allow-expect-in-tests = true
 await-holding-invalid-types = [
   "dashmap::mapref::one::Ref",
   "dashmap::mapref::one::RefMut",
+  "dashmap::mapref::multiple::RefMulti",
+  "dashmap::mapref::multiple::RefMutMulti",
+  "dashmap::mapref::entry::Entry",
 ]
+```
+
+```toml
+# rustfmt.toml
+style_edition = "2024"
+newline_style = "Unix"
+```
+
+```toml
+# .cargo/config.toml
+[alias]
+xtask = "run --package xtask --"
 ```
 
 ```toml
@@ -96,7 +111,7 @@ components = ["rustfmt", "clippy"]
 
 ## Transitive `xtask check-deps` (`cargo_metadata`)
 
-Add `.cargo/config.toml` (`[alias] xtask = "run --package xtask --"`). Pass `--filter-platform` (via `rustc --print host-tuple`) so unrelated wasm/target-specific edges (e.g. `uuid → js-sys → tokio`) do not false-fail, and filter out `Development`-only edges so test harnesses don't false-positive:
+In `xtask/Cargo.toml`, depend on `anyhow.workspace = true` and `cargo_metadata = "0.19"` (with `[lints] workspace = true`). Pass `--filter-platform` (via `rustc --print host-tuple`) so unrelated wasm/target-specific edges (e.g. `uuid → js-sys → tokio`) do not false-fail, and filter out `Development`-only edges so test harnesses don't false-positive:
 
 ```rust
 use anyhow::{Context, Result, bail};
@@ -105,18 +120,32 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::process::Command;
 
 const FORBIDDEN_IN_PROTO: &[&str] = &[
-    "tokio", "rusqlite", "sqlx", "reqwest", "axum", "actix-web", "tonic",
+    "tokio",
+    "rusqlite",
+    "sqlx",
+    "reqwest",
+    "axum",
+    "actix-web",
+    "tonic",
 ];
 
 pub fn check_deps() -> Result<()> {
-    let host_out = Command::new("rustc").args(["--print", "host-tuple"]).output()?;
+    let host_out = Command::new("rustc")
+        .args(["--print", "host-tuple"])
+        .output()?;
     let host = String::from_utf8(host_out.stdout)?.trim().to_owned();
     let meta = MetadataCommand::new()
         .other_options(vec!["--filter-platform".into(), host])
         .exec()?;
-    let resolve = meta.resolve.as_ref().context("missing resolved dependency graph")?;
-    let pkg_names: HashMap<&PackageId, &str> =
-        meta.packages.iter().map(|p| (&p.id, p.name.as_str())).collect();
+    let resolve = meta
+        .resolve
+        .as_ref()
+        .context("missing resolved dependency graph")?;
+    let pkg_names: HashMap<&PackageId, &str> = meta
+        .packages
+        .iter()
+        .map(|p| (&p.id, p.name.as_str()))
+        .collect();
     let edges: HashMap<&PackageId, Vec<&PackageId>> = resolve
         .nodes
         .iter()
@@ -124,7 +153,11 @@ pub fn check_deps() -> Result<()> {
             let deps = n
                 .deps
                 .iter()
-                .filter(|d| d.dep_kinds.iter().any(|k| k.kind != DependencyKind::Development))
+                .filter(|d| {
+                    d.dep_kinds
+                        .iter()
+                        .any(|k| k.kind != DependencyKind::Development)
+                })
                 .map(|d| &d.pkg)
                 .collect();
             (&n.id, deps)
@@ -139,10 +172,16 @@ pub fn check_deps() -> Result<()> {
         let mut queue = VecDeque::from([&pkg.id]);
         while let Some(cur) = queue.pop_front() {
             for dep in edges.get(cur).into_iter().flatten() {
-                if !seen.insert(*dep) { continue; }
+                if !seen.insert(*dep) {
+                    continue;
+                }
                 let dep_name = pkg_names.get(dep).copied().unwrap_or("");
                 if FORBIDDEN_IN_PROTO.contains(&dep_name) {
-                    bail!("{} transitively depends on forbidden IO crate `{}`", pkg.name, dep_name);
+                    bail!(
+                        "{} transitively depends on forbidden IO crate `{}`",
+                        pkg.name,
+                        dep_name
+                    );
                 }
                 queue.push_back(dep);
             }

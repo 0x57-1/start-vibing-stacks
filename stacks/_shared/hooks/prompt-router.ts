@@ -1,4 +1,4 @@
-// @sv-version: 2.13.1
+// @sv-version: 2.14.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -227,11 +227,16 @@ export function isSecurityPrompt(prompt: string): boolean {
   return classifySecurityContext(stripFilePaths(prompt)).lane !== 'not_security';
 }
 
-export function routePrompt(prompt: string, stack: string = ''): RouteDecision | null {
+export function routePrompt(
+  prompt: string,
+  stack: string = '',
+  frontend: string = ''
+): RouteDecision | null {
   if (isSystemOrTrivialPrompt(prompt)) return null;
 
   const clean = stripFilePaths(prompt);
   const stackNorm = stack.toLowerCase();
+  const frontendNorm = frontend.toLowerCase();
   const isNativeStack =
     stackNorm === 'macos' ||
     stackNorm === 'ios' ||
@@ -344,11 +349,14 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     /\b(svelte\s*5?|sveltekit|\$state\b|\$derived\b|\$effect\b|\$props\b|\+page\.server|\+layout\.server|form\s+actions?)\b/i.test(
       clean
     );
-  const isRustTui =
-    stackNorm === 'rust' && /\b(ratatui|crossterm|\btui\b|terminal\s+ui)\b/i.test(clean);
+  const isRustNonWebUi =
+    stackNorm === 'rust' &&
+    (frontendNorm === 'ratatui' ||
+      frontendNorm === 'none' ||
+      /\b(ratatui|crossterm|\btui\b|terminal\s+ui)\b/i.test(clean));
   const visualUi =
     !isNativeStack &&
-    !isRustTui &&
+    !isRustNonWebUi &&
     !mentionsAngular &&
     !mentionsVue &&
     !mentionsSvelte &&
@@ -466,7 +474,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
   // 4c-rust. Rust Native (Cargo Workspace / Code Organization / Tokio / Axum / SQLite+sqlite-vec / SQLx / Security / Testing)
   if (
     stackNorm === 'rust' &&
-    /\b(cargo\.toml|workspace|xtask|check[- ]deps|cargo_metadata|clippy|clippy\.toml|rustfmt|thiserror|anyhow|tracing|clap\b|uuid\b|blake3|crates\/|forbid\(unsafe_code\)|rust-dev)\b/i.test(
+    /\b(cargo\.toml|workspace|xtask|check[- ]deps|check[- ]workspace|cargo_metadata|clippy|clippy\.toml|rustfmt|thiserror|anyhow|tracing|clap\b|uuid\b|blake3|crates\/|forbid\(unsafe_code\)|rust-dev|proto\s+crate|zero[- ]io|scaffold|daemon)\b/i.test(
       clean
     )
   ) {
@@ -479,7 +487,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   if (
     stackNorm === 'rust' &&
-    (/(?:module\s+layout|code\s+organiz\w*|project\s+structure|organiza[cç][aã]o|estrutura\s+de\s+(?:pastas|m[oó]dulos|crates)|mod\.rs|lib\.rs|pub\(crate\)|newtype|tryfrom|figment|secrecy|camino|etcetera|nutype|derive_more|cargo[- ]machete|cargo[- ]hakari|cargo[- ]semver[- ]checks|cargo[- ]vet|cargo[- ]auditable|\b(?:split|divid\w*|refactor\w*|refator\w*|organizar)\s+(?:\S+\s+){0,2}(?:crates?|modules?|m[oó]dulos?))/i.test(
+    (/(?:module\s+layout|code\s+organiz\w*|project\s+structure|organiza[cç][aã]o|estrutura\s+de\s+(?:pastas|m[oó]dulos|crates)|mod\.rs|lib\.rs|pub\(crate\)|newtype|tryfrom|figment|secrecy|camino|etcetera|nutype|derive_more|cargo[- ]machete|cargo[- ]hakari|cargo[- ]semver[- ]checks|cargo[- ]vet|cargo[- ]auditable|borrow\s+checker|lifetime|cannot\s+be\s+sent|await_holding|[A-Z]\w*Slug|\b(?:validation|valida[cç][aã]o)\b|\b(?:split|divid\w*|refactor\w*|refator\w*|organizar)\s+(?:\S+\s+){0,2}(?:crates?|modules?|m[oó]dulos?))/i.test(
       clean
     ))
   ) {
@@ -492,7 +500,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   if (
     stackNorm === 'rust' &&
-    /\b(tokio|axum|tower[- ]http|tungstenite|reqwest|actix|tonic|grpc|vsock|dashmap|spawn_blocking|cancellationtoken|utoipa|ts[- ]rs|websocket|daemon|async|api\b|rota|endpoint)\b/i.test(
+    /\b(tokio|axum|tower[- ]http|tungstenite|reqwest|actix|tonic|grpc|vsock|dashmap|spawn_blocking|cancellationtoken|utoipa|ts[- ]rs|websocket|daemon|async|cannot\s+be\s+sent|await_holding_lock|api\b|rota|endpoint)\b/i.test(
       clean
     )
   ) {
@@ -518,9 +526,10 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   if (
     stackNorm === 'rust' &&
-    /\b(cargo[- ]audit|cargo[- ]deny|deny\.toml|unsafe\b|rustls|aws[- ]lc[- ]rs|cap[- ]std|hickory|smoltcp|gotatun|hudsucker|p256|opaque[- ]ke|keyring|zeroize|egress|mtls|vault|sandbox|seguran[cç]a|security)\b/i.test(
+    (/\b(cargo[- ]audit|cargo[- ]deny|deny\.toml|unsafe\b|rustls|aws[- ]lc[- ]rs|cap[- ]std|hickory|smoltcp|gotatun|hudsucker|p256|opaque[- ]ke|keyring|zeroize|egress|mtls|vault|sandbox|seguran[cç]a|security)\b/i.test(
       clean
-    )
+    ) ||
+      (/\btauri\b/i.test(clean) && /\b(file|arquivo|path|caminho|read|ler|write|fs)\b/i.test(clean)))
   ) {
     addMatch({
       domain: 'rust-security',

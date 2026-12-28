@@ -42,13 +42,16 @@ function loadRegistry(): McpRegistry {
   return JSON.parse(readFileSync(registryPath, 'utf8'));
 }
 
+const RUST_WEB_FRONTENDS = new Set(['tauri-v2', 'react', 'vue', 'svelte', 'angular']);
+
 /**
- * Get servers compatible with a stack + database
+ * Get servers compatible with a stack + database (+ optional frontend track)
  */
-function getCompatibleServers(
+export function getCompatibleServers(
   registry: McpRegistry,
   stackId: string,
-  database: string
+  database: string,
+  frontend?: string
 ): { id: string; server: McpServer; recommended: boolean }[] {
   const results: { id: string; server: McpServer; recommended: boolean }[] = [];
 
@@ -60,6 +63,10 @@ function getCompatibleServers(
     if (id === 'mysql' && database !== 'mysql') continue;
     if (id === 'postgres' && database !== 'postgresql' && database !== 'both') continue;
     if (id === 'nextjs-devtools' && stackId !== 'nodejs') continue;
+    // Rust only needs browser/design MCPs when a webview/web frontend is active (never on none/ratatui)
+    if (stackId === 'rust' && (id === 'playwright' || id === 'figma')) {
+      if (!frontend || !RUST_WEB_FRONTENDS.has(frontend)) continue;
+    }
 
     const recommended = server.tier === 'core' || 
       (id === 'mongodb' && database === 'mongodb') ||
@@ -86,10 +93,10 @@ function getCompatibleServers(
 export async function selectMcpServers(
   stackId: string,
   database: string,
-  opts?: { message: string; back: string }
+  opts?: { message: string; back: string; frontend?: string }
 ): Promise<string[] | null | 'skip'> {
   const registry = loadRegistry();
-  const compatible = getCompatibleServers(registry, stackId, database);
+  const compatible = getCompatibleServers(registry, stackId, database, opts?.frontend);
 
   if (compatible.length === 0) return 'skip';
 

@@ -27,6 +27,8 @@ import {
 import { exportAgentsSkills } from '../src/targets/agents-skills.js';
 import { exportHooksToTargets } from '../src/targets/hooks-export.js';
 import { runDoctor } from '../src/doctor.js';
+import { getCompatibleServers } from '../src/mcp.js';
+import { exportCursorRules } from '../src/targets/cursor-rules.js';
 import { syncCustomSkillAcrossTargets } from '../stacks/_shared/hooks/skill-sync.js';
 import {
   extractTargetFiles,
@@ -679,6 +681,32 @@ test('runDoctor recognizes the SVS source tree without circular generated-instal
     assert.ok(!report.checks.some((check) => check.id === skipped), `source mode should skip ${skipped}`);
   }
   assert.equal(report.counts.fail, 0, JSON.stringify(report.checks));
+});
+
+test('v3.19.0: Cursor cli.json allows cargo/rustc/rustup and Rust MCP gating scopes playwright/figma to web frontends', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svs-cursor-rust-'));
+  try {
+    exportCursorRules(dir, 'rust-app', false);
+    const cli = JSON.parse(fs.readFileSync(path.join(dir, '.cursor', 'cli.json'), 'utf8')) as {
+      permissions?: { allow?: string[] };
+    };
+    const allow = cli.permissions?.allow ?? [];
+    assert.ok(allow.includes('Shell(cargo:*)'), 'missing Shell(cargo:*)');
+    assert.ok(allow.includes('Shell(rustc:*)'), 'missing Shell(rustc:*)');
+    assert.ok(allow.includes('Shell(rustup:*)'), 'missing Shell(rustup:*)');
+
+    const registry = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'stacks', '_shared', 'config', 'mcp-servers.json'), 'utf8')
+    );
+    const tauriServers = getCompatibleServers(registry, 'rust', 'sqlite', 'tauri-v2').map((s) => s.id);
+    const tuiServers = getCompatibleServers(registry, 'rust', 'sqlite', 'ratatui').map((s) => s.id);
+    const noneServers = getCompatibleServers(registry, 'rust', 'sqlite', 'none').map((s) => s.id);
+    assert.ok(tauriServers.includes('playwright') && tauriServers.includes('figma'), tauriServers.join(','));
+    assert.ok(!tuiServers.includes('playwright') && !tuiServers.includes('figma'), tuiServers.join(','));
+    assert.ok(!noneServers.includes('playwright') && !noneServers.includes('figma'), noneServers.join(','));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 console.log(`\n${passed} passed`);

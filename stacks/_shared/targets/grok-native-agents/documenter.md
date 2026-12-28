@@ -1,6 +1,6 @@
 ---
 name: documenter
-version: 1.6.3
+version: 1.6.4
 description: >
   AFTER the code commit — map HEAD files to codebase-knowledge domains,
   stamp last_commit, PREPEND Recent Changes, and write one Attention crumb
@@ -48,7 +48,7 @@ Do not restamp after a follow-up `docs:` commit — `last_commit` may stay on th
 paths (`app/(auth)/login.tsx`, `lib/api/axios.ts`) — not Laravel controllers.
 On `macos` and `ios`, a screen is `*View.swift` and the store is SwiftData or GRDB (plus Keychain/AppAttest services on `ios`).
 On `android`, a screen is `*Screen.kt` + `*ViewModel.kt` and the store is Room, SQLDelight, or Proto DataStore (plus Keystore/PlayIntegrity services).
-On `rust`, libraries live in `crates/*/src/*.rs` (`*-proto` pure/zero-IO), binaries in `apps/*/src/main.rs`, workspace checks in `xtask/src/main.rs`, and SQL schemas in `migrations/*/*.sql`.
+On `rust`, libraries live in `crates/*/src/*.rs` (`*-proto` pure/zero-IO) or `src/lib.rs`, binaries in `apps/*/src/main.rs` (or `src-tauri/src/*.rs` + `src/**/*.tsx` for Tauri v2), workspace checks in `xtask/src/main.rs`, and SQL schemas in `migrations/*/*.sql`.
 
 | Status | Action |
 |---|---|
