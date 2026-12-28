@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-28 · main · v3.19.1
+Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `semver` manifest floor `^7.6.0` → `^7.8.6` (`CVE-2026-137201`), upgraded `inquirer` → `^14.3.2`, `ora` → `^9.4.1`, `chalk` → `^5.6.2` (removing 42 legacy transitive packages: `color-convert`, `color-name`, `bl`, `ansi-regex@5`, `ora@5`, `chalk@4`, `rxjs`); added regression checks in `test/package-security.test.ts`.
+
 ### 2026-12-28 · main · v3.19.0
 Closed every Round 3 4-model audit finding (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7, Claude Sonnet 5.6) for turnkey Rust consistency across all 5 targets: shipped `stacks/rust/config/quality-gates.json` + `active-project.json#commands` (`setup.ts`/`migrate.ts`/`quality-gate`/`commit-manager`/`tester`/`documenter`/`final-check.ts`); upgraded `rust-dev.mjs` (v2.0.0 — subdir root discovery, idempotent `init [--scaffold]`, `check-workspace`, `verify -p`, `fix -p`, Tauri `run`) & `check-rust-security.mjs` (v1.3.0 — `SecretString` CWE-532 fix, `[lints]` check, `sqlx::raw_sql`); fixed Tauri v2 Vue/Svelte/Angular/React parity, MCP web-only gating, `.cursor/cli.json`, frontend-aware `prompt-router.ts` (v2.14.0), and live `scripts/check-rust-snippets.mjs` (`cargo fmt --check` + `clippy -D warnings` + `cargo test` + `xtask check-deps` + negative tests) + CI job.
 
@@ -56,9 +59,6 @@ Upgraded Claude Code `ultracode` workflow to Sonnet-5.5-first execution backed b
 
 ### 2026-12-16 · main · v3.13.1
 Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx tsx` cold-start overhead under load: shipped zero-dep `stacks/_shared/hooks/svs-run.mjs` (v1.0.0 — prefers `bun` → direct `tsx` → `npx tsx`, ~10× faster); updated `svs-bridge.mjs` (v2.1.0), `src/setup.ts`, and `src/migrate.ts` (`patchSettings()` upgrades legacy `npx tsx` hooks and raises timeouts to 25s / 15s / 60s idempotently).
-
-### 2026-12-15 · main · v3.13.0
-Added anti-AI-slop design craft across all web, mobile, and macOS stacks: shipped `stacks/frontend/_shared/skills/frontend-design-craft/SKILL.md` (v1.0.0 — Brand vs Product mode, non-split heroes, strict typography/color discipline, `DESIGN.md` alignment, wired across `setup.ts`, `migrate.ts`, `grok-skills.ts`, and `prompt-router.ts` v2.10.0 for web stacks only); upgraded `macos-ui-hig` (v1.1.0), `ios-ui-hig` (v1.1.0), `android-ui-compose` (v1.1.0), `react-native-theme` (v1.3.0), `project-ui-standard` (v1.3.0), and `ui-ux-audit` (v2.1.0).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

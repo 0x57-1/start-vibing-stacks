@@ -74,12 +74,12 @@ export async function runWizard(opts: {
     allowBack: boolean,
     def?: string
   ): Promise<string> => {
-    const full: unknown[] = allowBack
+    const full: Array<{ name: string; value: string } | InstanceType<typeof inquirer.Separator>> = allowBack
       ? [...choices, new inquirer.Separator(), { name: `↩  ${chalk.dim(copy.back)}`, value: BACK }]
       : choices;
     const { value } = await inquirer.prompt([
       {
-        type: 'list',
+        type: 'select',
         name: 'value',
         message,
         default: def,

@@ -1,6 +1,6 @@
 {
   "name": "start-vibing-stacks",
-  "version": "3.19.0",
+  "version": "3.19.1",
   "description": "One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok. Agents, .agents/skills, MCP sync, hooks, post-quantum security, and multi-instance coordination for PHP, Node.js, Python, Rust Native, Expo, iOS Native, Android Native, and macOS.",
   "type": "module",
   "bin": {
@@ -56,7 +56,7 @@
   "x": "https://x.com/0x57_1",
   "license": "MIT",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.17.0"
   },
   "files": [
     "dist/",
@@ -67,13 +67,12 @@
     "CHANGELOG.md"
   ],
   "dependencies": {
-    "chalk": "^5.3.0",
-    "inquirer": "^9.2.0",
-    "ora": "^7.0.0",
-    "semver": "^7.6.0"
+    "chalk": "^5.6.2",
+    "inquirer": "^14.3.2",
+    "ora": "^9.4.1",
+    "semver": "^7.8.6"
   },
   "devDependencies": {
-    "@types/inquirer": "^9.0.9",
     "@types/node": "^20.19.35",
     "@types/semver": "^7.7.1",
     "tsx": "^4.7.0",

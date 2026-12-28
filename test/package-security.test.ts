@@ -3,11 +3,13 @@ import { spawnSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import * as semver from 'semver';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SCRIPT = join(ROOT, 'scripts', 'check-npm-package.mjs');
@@ -89,5 +91,27 @@ assert.equal(live.status, 0, live.stdout || live.stderr);
 const liveReport = JSON.parse(live.stdout) as { ok: boolean; entries: number };
 assert.equal(liveReport.ok, true);
 assert.ok(liveReport.entries > 400);
+
+// v3.19.1: Runtime dependency CVE hardening (CVE-2026-137201 / transitive legacy cleanup)
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+  dependencies: Record<string, string>;
+};
+const semverFloor = semver.coerce(pkg.dependencies.semver);
+assert.ok(
+  semverFloor && semver.gte(semverFloor, '7.8.6'),
+  `semver manifest floor must be >= 7.8.6 (CVE-2026-137201), got ${pkg.dependencies.semver}`,
+);
+const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')) as {
+  packages: Record<string, { version?: string; dev?: boolean }>;
+};
+const bannedRuntime = new Set(['color-convert', 'color-name', 'bl']);
+for (const [pkgPath, meta] of Object.entries(lock.packages || {})) {
+  if (!pkgPath || meta.dev) continue;
+  const name = pkgPath.split('node_modules/').pop() ?? '';
+  assert.ok(!bannedRuntime.has(name), `legacy transitive runtime package must not be present: ${pkgPath}`);
+  if (name === 'ansi-regex' && meta.version) {
+    assert.ok(semver.gte(meta.version, '6.0.1'), `ansi-regex must be >= 6.0.1, got ${meta.version}`);
+  }
+}
 
 console.log('package-security: all passed');

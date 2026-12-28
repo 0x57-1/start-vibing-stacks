@@ -182,7 +182,7 @@ export async function reopenMenu(opts: {
       value: 'migrate',
     };
 
-    const menuChoices: unknown[] = [
+    const menuChoices: Array<{ name: string; value: string } | InstanceType<typeof inquirer.Separator>> = [
       ...(pendingTotal > 0 ? [updateChoice, new inquirer.Separator()] : []),
       ...launchChoices,
       ...(launchChoices.length > 0 ? [new inquirer.Separator(), bypassToggleChoice] : []),
@@ -193,7 +193,7 @@ export async function reopenMenu(opts: {
 
     const { action } = await inquirer.prompt([
       {
-        type: 'list',
+        type: 'select',
         name: 'action',
         message: copy.ask,
         loop: false,
@@ -233,7 +233,7 @@ export async function reopenMenu(opts: {
     if (cliFresh.stale && cliFresh.latest && !opts.skipUpdate) {
       const { go } = await inquirer.prompt([
         {
-          type: 'list',
+          type: 'select',
           name: 'go',
           message: copy.staleAsk,
           loop: false,
@@ -287,7 +287,7 @@ export async function reopenMenu(opts: {
     );
     if (changed.length > 0) ui.receipt(copy.updatedTitle, changed);
 
-    const sessionChoices: unknown[] = [
+    const sessionChoices: Array<{ name: string; value: string } | InstanceType<typeof inquirer.Separator>> = [
       {
         name: `${chalk.hex('#68D391').bold('＋')}  ${chalk.bold.white(copy.newSession)}  ${chalk.dim(`(${copy.sessionNow})`)}`,
         value: '',
@@ -316,7 +316,7 @@ export async function reopenMenu(opts: {
     const maxPage = Math.max(10, Math.min(sessionChoices.length, (process.stdout.rows || 28) - 9));
     const { session } = await inquirer.prompt([
       {
-        type: 'list',
+        type: 'select',
         name: 'session',
         message: copy.sessions,
         loop: false,

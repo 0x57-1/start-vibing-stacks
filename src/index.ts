@@ -206,6 +206,9 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
+  if (err && typeof err === 'object' && 'name' in err && err.name === 'ExitPromptError') {
+    process.exit(0);
+  }
   ui.error(`Unexpected error: ${err}`);
   process.exit(1);
 });

@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-28 · main · v3.19.1
+Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `package.json` `semver` floor from `^7.6.0` → `^7.8.6` (directly closes `CVE-2026-137201` ReDoS in range parsing + `CVE-2022-25883` / `CVE-2015-8855` at the manifest level), upgraded `inquirer` `^9.2.0` → `^14.3.2` (migrated `type: 'list'` → `type: 'select'` in `wizard.ts`/`reopen.ts`, dropped `@types/inquirer`, clean `ExitPromptError` exit in `index.ts`), `ora` `^7.0.0` → `^9.4.1`, and `chalk` `^5.3.0` → `^5.6.2` — removing 42 legacy transitive packages including `color-convert` (`CVE-2025-59162`), `color-name` (`CVE-2025-59145`), `bl` (`CVE-2020-8244`), and `ansi-regex@5` (`CVE-2021-3807`); added runtime dependency floor assertions in `test/package-security.test.ts`.
+
 ### 2026-12-28 · main · v3.19.0
 Closed all Round 3 4-model audit gaps (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7, Claude Sonnet 5.6) for turnkey Rust execution across all 5 targets: shipped `stacks/rust/config/quality-gates.json` + `active-project.json#commands` (`setup.ts`/`migrate.ts`/`quality-gate`/`commit-manager`/`tester`/`documenter`/`final-check.ts`); upgraded `rust-dev.mjs` (v2.0.0 — subdir root discovery, `init [--scaffold]`, `check-workspace`, `verify -p`, `fix -p`, Tauri `run`) & `check-rust-security.mjs` (v1.3.0 — `SecretString` CWE-532 fix, `[lints]`, `sqlx::raw_sql`); fixed Tauri v2 Vue/Svelte/Angular/React parity, MCP web-only gating, `.cursor/cli.json`, frontend-aware `prompt-router.ts` (v2.14.0), and live `scripts/check-rust-snippets.mjs` (`cargo fmt --check` + `clippy -D warnings` + `cargo test` + `xtask check-deps` + negative tests) + CI job.
 
@@ -36,9 +39,6 @@ Upgraded Claude Code `ultracode` workflow to Sonnet-5.5-first execution backed b
 
 ### 2026-12-16 · main · v3.13.1
 Eliminated 10s `UserPromptSubmit` / `PreToolUse` hook timeouts caused by `npx tsx` cold-start overhead under load: shipped zero-dep `stacks/_shared/hooks/svs-run.mjs` (v1.0.0 — filesystem-only lookup preferring `bun` → direct `tsx` → `npx tsx`, ~10× faster than `npx tsx` with automatic fallback and fail-open behavior); wired `svs-bridge.mjs` (v2.1.0), `src/setup.ts`, and `src/migrate.ts` (`patchSettings()` idempotently upgrades legacy `npx tsx` hook entries and raises Claude timeouts to 25s / 15s / 60s while preserving user custom hooks); added e2e & idempotency tests in `test/setup-migrate.test.ts`.
-
-### 2026-12-15 · main · v3.13.0
-Added anti-AI-slop design craft across all web, mobile, and macOS stacks: shipped `stacks/frontend/_shared/skills/frontend-design-craft/SKILL.md` (v1.0.0 — synthesizing Google Gemini Frontend Design, Impeccable Brand-vs-Product mode, and Google Stitch `DESIGN.md` discipline; wired into `setup.ts`, `migrate.ts`, `grok-skills.ts`, and `prompt-router.ts` v2.10.0 for all web stacks with frontend while staying off native/API-only projects); upgraded `macos-ui-hig` (v1.1.0 — zero-card desktop craft, two-layer Liquid Glass, `safeAreaBar`, Reduce Transparency), `ios-ui-hig` (v1.1.0 — two-layer iOS 26 Liquid Glass, modifier order, concentric geometry), `android-ui-compose` (v1.1.0 — Material 3 Expressive tonal hierarchy, spring `MotionScheme`, shape morphing), `react-native-theme` (v1.3.0 — mobile anti-AI-slop ergonomics), `project-ui-standard` (v1.3.0), and `ui-ux-audit` (v2.1.0).
 
 ---
 
