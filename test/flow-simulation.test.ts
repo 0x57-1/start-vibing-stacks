@@ -1678,8 +1678,25 @@ process.exit(0);
 
         const claudeMcp = JSON.parse(fs.readFileSync(path.join(dir, '.mcp.json'), 'utf8'));
         assert.equal(claudeMcp.mcpServers['svs-peers']?.command, 'node');
+        // Claude Code `.mcp.json` does NOT expand ${CLAUDE_PROJECT_DIR} (only hooks do)
+        assert.equal(claudeMcp.mcpServers['svs-peers'].args[0], '.claude/hooks/svs-mcp.mjs');
+        assert.ok(!JSON.stringify(claudeMcp.mcpServers['svs-peers']).includes('CLAUDE_PROJECT_DIR'));
         assert.ok(claudeMcp.mcpServers['svs-peers'].args.includes('--target'));
         assert.ok(claudeMcp.mcpServers['svs-peers'].args.includes('claude'));
+
+        // Live-spawn Claude's exact `.mcp.json` command + args from project root
+        const liveProbe = spawnSync(
+          claudeMcp.mcpServers['svs-peers'].command,
+          claudeMcp.mcpServers['svs-peers'].args,
+          {
+            cwd: dir,
+            input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'claude-code', version: '2.1' } } }) + '\n',
+            encoding: 'utf8',
+            timeout: 8000,
+          },
+        );
+        assert.equal(liveProbe.status, 0, `Claude .mcp.json entry failed to start: ${liveProbe.stderr}`);
+        assert.equal(JSON.parse(liveProbe.stdout.trim()).result?.serverInfo?.name, 'svs-peers');
 
         const cursorMcp = JSON.parse(fs.readFileSync(path.join(dir, '.cursor', 'mcp.json'), 'utf8'));
         assert.equal(cursorMcp.mcpServers['svs-peers']?.type, 'stdio');

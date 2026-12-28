@@ -15,7 +15,7 @@ import { homedir } from 'os';
 import { dirname, join, resolve } from 'path';
 
 /** Bump when export shape / source merge changes (manifest freshness). */
-export const MCP_EXPORT_VERSION = '2.2.0';
+export const MCP_EXPORT_VERSION = '2.2.1';
 export const GROK_RULES_VERSION = '1.4.0';
 export const SVS_PEERS_MCP_ID = 'svs-peers';
 
@@ -455,18 +455,14 @@ export function isSvsPeersMcp(name: string, cfg: Record<string, unknown>): boole
 export function buildSvsPeersMcpEntry(
   target: 'claude' | 'kimi' | 'grok' | 'codex' | 'cursor'
 ): Record<string, unknown> {
-  if (target === 'claude') {
-    return {
-      command: 'node',
-      args: ['${CLAUDE_PROJECT_DIR}/.claude/hooks/svs-mcp.mjs', '--target', 'claude'],
-    };
-  }
   if (target === 'cursor') {
     return {
       command: 'node',
       args: ['${workspaceFolder}/.claude/hooks/svs-mcp.mjs', '--target', 'cursor'],
     };
   }
+  // Claude Code, Codex, Grok, and Kimi all spawn project MCP servers with cwd = project root.
+  // Note: Claude Code does NOT expand ${CLAUDE_PROJECT_DIR} inside `.mcp.json` (only in hooks).
   return {
     command: 'node',
     args: ['.claude/hooks/svs-mcp.mjs', '--target', target],

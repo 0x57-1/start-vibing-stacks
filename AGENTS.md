@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-28 · main · v3.21.1
+Fixed Claude Code `.mcp.json` `CONNECTION_CLOSED` on `svs-peers`: Claude Code does not expand `${CLAUDE_PROJECT_DIR}` inside `.mcp.json` (only in hooks) and spawns project MCPs with `cwd = project root`, so `buildSvsPeersMcpEntry('claude')` now emits `.claude/hooks/svs-mcp.mjs` (`MCP_EXPORT_VERSION = 2.2.1`); added `doctor --wake` detection and live spawn regression test.
+
 ### 2026-12-28 · main · v3.21.0
 Upgraded the cross-model peer bus to full two-way team coordination: shipped persistent `0o600` `.claude/state/threads.jsonl` history (`_state.ts` v2.6.0, `_wake.ts` v1.1.0), `peers ask [--wait 60s]`, `peers reply <threadId>`, `peers history`, and `@role` addressing (`peers role <slug>` + `SVS_ROLE`, with instant `queued_no_wake` fast-fail on Cursor local IDE); added zero-dep stdio MCP server `svs-mcp.mjs` (`svs-peers`, 7 tools) + `svs mcp` CLI command auto-wired across all 5 targets (`mcp-export.ts` v2.2.0); added passive `svs doctor --wake` diagnostics across all 5 harnesses.
 
@@ -56,9 +59,6 @@ Upgraded the `rust` stack to a generic pure-modular architecture with dedicated 
 
 ### 2026-12-27 · main · v3.16.0
 Added dedicated 8th stack `rust` (Rust Native — Cargo Workspace, Tokio, Axum/Actix/Tonic, SQLite+`sqlite-vec`/SQLx): shipped `stacks/rust/` (`stack.json`, `rust-native.md`, 5 skills, `rust-dev.mjs` doctor/gate/xtask runner, `check-rust-security.mjs` static gate, `ci.yml`/`security.yml`), `templates/CLAUDE-rust.md`, and `docs/assets/stack-rust.svg`; wired `rust` across all 5 targets, `detector.ts`, `wizard.ts`, `reopen.ts`, `memories-canon.ts`, `migrate.ts`, `doctor.ts`, `prompt-router.ts` (v2.11.0), `domain-mapping.json` (v1.4.0), `security-auditor`, `tester`, `documenter`, and `policy-pack` (v2.13.0).
-
-### 2026-12-20 · main · v3.15.1
-Upgraded `workflow-guard.ts` (v1.1.0) to hybrid intelligent mode: keeps `ultracode: false` and blocks `Workflow` on Q&A, guides, short acks, `.md`/plan-only updates, and explicit negations, while automatically allowing 1 lean ≤ 2-phase `Workflow` with explicit `model: 'claude-sonnet-5-5'` (+ inherited Opus 5.5 advisor) on complex multi-module coding, post-plan approvals (`ExitPlanMode`), explicit opt-in, or `/effort ultracode` / `.claude/settings.local.json`; updated `_state.ts` (v2.4.0), `user-prompt-submit.ts` (v1.39.0), `plan-gate.ts` (v1.8.0), `model-split.md` (v2.2.0), and `session-speed.md` (v1.6.0).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

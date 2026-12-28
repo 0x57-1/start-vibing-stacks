@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-28 · main · v3.21.1
+Fixed Claude Code `.mcp.json` `CONNECTION_CLOSED` on `svs-peers`: Claude Code only defines `CLAUDE_PROJECT_DIR` for hooks, not `.mcp.json` (which spawns project stdio servers with `cwd = project root`), so `buildSvsPeersMcpEntry('claude')` now emits `.claude/hooks/svs-mcp.mjs` (`MCP_EXPORT_VERSION = 2.2.1` so `migrate --apply` auto-upgrades existing `3.21.0` `.mcp.json`); added `doctor --wake` check for unexpanded `${CLAUDE_PROJECT_DIR}` in `.mcp.json` and live spawn regression in `test/flow-simulation.test.ts`.
+
 ### 2026-12-28 · main · v3.21.0
 Upgraded the peer bus into full two-way team coordination: persistent `0o600` `.claude/state/threads.jsonl` (`_state.ts` v2.6.0, `_wake.ts` v1.1.0), `peers ask [--wait 60s]`, `peers reply <threadId>`, `peers history`, and `@role` addressing (`peers role` / `SVS_ROLE`, fast-fail `queued_no_wake` on Cursor local IDE); zero-dep stdio MCP server `svs-mcp.mjs` (`v1.0.0`, 7 tools) + `svs mcp`, auto-wired across all 5 targets (`mcp-export.ts` v2.2.0); and passive `svs doctor --wake` diagnostics (`src/doctor.ts`) with full E2E tests.
 
@@ -36,9 +39,6 @@ Upgraded the `rust` stack to a generic pure-modular architecture with dedicated 
 
 ### 2026-12-27 · main · v3.16.0
 Added dedicated 8th stack `rust` (Rust Native — Cargo Workspace, Tokio, Axum/Actix/Tonic, SQLite+`sqlite-vec`/SQLx): shipped `stacks/rust/` (`stack.json`, `rust-native.md`, 5 skills `rust-workspace`/`rust-async-axum`/`rust-persistence`/`rust-security`/`rust-testing`, `rust-dev.mjs` doctor/gate/xtask runner, `check-rust-security.mjs` static gate, `ci.yml`/`security.yml`), `templates/CLAUDE-rust.md`, and `docs/assets/stack-rust.svg`; wired `rust` across `detector.ts` (`Cargo.toml` + `detectRustFramework`), `wizard.ts`, `reopen.ts`, `index.ts`, `memories-canon.ts`, `migrate.ts`, `doctor.ts`, `grok-skills.ts`, `prompt-router.ts` (v2.11.0), `domain-mapping.json` (v1.4.0), `security-auditor` (v2.11.0 / Grok v2.4.0), `tester` (v1.10.0), `documenter`, `policy-pack` (v2.13.0), `README.md`, and offline tests.
-
-### 2026-12-20 · main · v3.15.1
-Upgraded `workflow-guard.ts` (v1.1.0) to hybrid intelligent mode: keeps `ultracode: false` by default and blocks `Workflow` on Q&A, guides/how-tos, short acknowledgments, `.md`/plan-only updates, and explicit negations, while automatically allowing 1 lean ≤ 2-phase `Workflow` with explicit `model: 'claude-sonnet-5-5'` (backed by inherited Opus 5.5 advisor) on genuinely complex multi-module coding tasks, post-plan approvals (`ExitPlanMode` / plan approval), explicit user opt-in, or `/effort ultracode` / `.claude/settings.local.json`; updated `_state.ts` (v2.4.0), `user-prompt-submit.ts` (v1.39.0), `plan-gate.ts` (v1.8.0), `model-split.md` (v2.2.0), `session-speed.md` (v1.6.0), and hybrid E2E tests in `test/setup-migrate.test.ts`.
 
 ---
 

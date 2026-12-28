@@ -943,6 +943,19 @@ export function checkWakeChannels(
         missingTargets.push(label);
       }
     }
+    const claudeMcpPath = join(projectDir, '.mcp.json');
+    if (
+      existsSync(claudeMcpPath) &&
+      /\$\{?CLAUDE_PROJECT_DIR\}?\/\.claude\/hooks\/svs-mcp\.mjs/.test(readFileSync(claudeMcpPath, 'utf8'))
+    ) {
+      checks.push({
+        id: 'wake.claude-mcp-path',
+        category: 'Wake',
+        severity: 'warn',
+        message: '.mcp.json uses unexpanded ${CLAUDE_PROJECT_DIR} for svs-peers (Claude Code only expands it in hooks, causing CONNECTION_CLOSED)',
+        fix: 'Run `npx --yes start-vibing-stacks@latest migrate --apply` to switch `.mcp.json` to `.claude/hooks/svs-mcp.mjs`.',
+      });
+    }
     const tomlChecks: Array<[string, string]> = [
       ['codex', join(projectDir, '.codex', 'config.toml')],
       ['grok', join(projectDir, '.grok', 'config.toml')],
