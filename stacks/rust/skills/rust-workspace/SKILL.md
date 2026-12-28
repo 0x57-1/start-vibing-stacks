@@ -1,6 +1,6 @@
 ---
 name: rust-workspace
-version: 1.2.0
+version: 1.2.1
 description: Pure modular Rust Cargo Workspace architecture, resolver 3, [lints] workspace = true inheritance, clippy.toml, transitive xtask check-deps (cargo_metadata), error boundaries, and phased dependency adoption. Use when designing or modifying Cargo.toml workspaces, xtask automation, or Rust crate boundaries.
 ---
 
@@ -44,7 +44,7 @@ await_holding_lock = "deny"
 tokio = { version = "1", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = "0.8"
+toml = "1.2"
 clap = { version = "4", features = ["derive", "env"] }
 uuid = { version = "1", features = ["v7", "serde"] }
 thiserror = "2"

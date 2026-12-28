@@ -1,6 +1,6 @@
 ---
 name: rust-persistence
-version: 1.1.0
+version: 1.1.1
 description: Rust persistence patterns — SQLite with rusqlite (>= 0.41 bundled) + optional sqlite-vec + WAL + versioned SQL migrations, and PostgreSQL with SQLx/SeaORM/Diesel. Use when designing schemas, migrations, vector search, or DB access in Rust.
 ---
 
@@ -40,7 +40,7 @@ type AutoExtFn = unsafe extern "C" fn(
 
 static SQLITE_VEC_INIT: OnceLock<Result<(), c_int>> = OnceLock::new();
 
-#[allow(unsafe_code)]
+#[expect(unsafe_code, reason = "sqlite3_auto_extension FFI registration")]
 pub fn register_sqlite_vec() -> rusqlite::Result<()> {
     let status = *SQLITE_VEC_INIT.get_or_init(|| {
         // SAFETY: `sqlite_vec::sqlite3_vec_init` exports SQLite's auto-extension C ABI

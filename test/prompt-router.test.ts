@@ -358,6 +358,9 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
   const rustOrg = routePrompt('improve code organization in lib.rs using pub(crate) and cargo-machete', 'rust')!;
   assert.ok(renderRouteDirective(rustOrg, 'claude').includes('.claude/skills/rust-code-organization/SKILL.md'));
 
+  const rustRefactorPhrase = routePrompt('refactor this module and split this into crates', 'rust')!;
+  assert.ok(renderRouteDirective(rustRefactorPhrase, 'claude').includes('.claude/skills/rust-code-organization/SKILL.md'));
+
   const rustDenyFile = routePrompt('update deny.toml and clippy.toml', 'rust')!;
   const rustDenyOut = renderRouteDirective(rustDenyFile, 'claude');
   assert.ok(rustDenyOut.includes('.claude/skills/rust-security/SKILL.md'), rustDenyOut);

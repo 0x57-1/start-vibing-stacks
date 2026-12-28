@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-27 · main · v3.18.1
+Closed the remaining P1/P2 findings from Claude Opus 5.6's empirical Round 2 Rust compilation audit (`cargo clippy`/`cargo deny`): added conditional Linux Tauri v2 system libraries (`libwebkit2gtk-4.1-dev`, etc.) in `stacks/rust/workflows/ci.yml`, added `checks: write` in `stacks/rust/workflows/security.yml`, allowed `CC0-1.0` (`rhai`/`tiny-keccak`) in `rust-security` `deny.toml` (v1.2.1), switched `rust-persistence` (v1.1.1) to `#[expect(unsafe_code, reason = ...)]`, updated `toml = "1.2"` in `rust-workspace` (v1.2.1), refined `rust-code-organization` (v1.0.1 — `TenantSlug` `TryFrom`, `cargo-vet` wording, `M-SMALLER-CRATES` note), and widened `prompt-router.ts` (v2.13.1) for natural EN/PT module/crate refactor phrases.
+
 ### 2026-12-27 · main · v3.18.0
 Hardened the `rust` stack after a 2-round multi-model audit (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7) with live `rustc`/`clippy`/`cargo-deny` verification: shipped `rust-code-organization` (v1.0.0 — Microsoft Pragmatic Rust Guidelines + Rust API Guidelines + `cargo-machete`/`cargo-hakari`/`cargo-semver-checks`/`cargo-vet`/`secrecy`/`camino`/`etcetera`/`figment`/`bon`/`rstest`); fixed `xtask check-deps` (`--filter-platform` host-tuple + `.as_ref()`), `clippy.toml`, `[lints] workspace = true`, `undocumented_unsafe_blocks`, `TimeoutLayer::with_status_code`, `reqwest 0.13` `rustls`, `sqlite-vec` `rc == SQLITE_OK`, Tauri `State<'_, Arc<...>>`, and `deny.toml`; upgraded `rust-dev.mjs` (v1.2.1), `check-rust-security.mjs` (v1.2.1), `ci.yml`/`security.yml` (`--strict`, `src-tauri/`), `detector.ts`, `doctor.ts`, `ratatui` non-web isolation, `tauri-v2` 5-target React parity, `prompt-router.ts` (v2.13.0), `security-auditor` (v2.12.0), and `policy-pack` (v2.15.0).
 
@@ -56,9 +59,6 @@ Added anti-AI-slop design craft across all web, mobile, and macOS stacks: shippe
 
 ### 2026-12-13 · main · v3.12.3
 Auto-derive meaningful titles for Claude Code auto-branched (`... (Branch)`) sessions in `src/sessions.ts`: walks `derived-from` (`via: "branch"`) parent chains and derives the parent's name with the branch date (`YYYY-MM-DD`), while preserving manual `/rename` titles; added unit tests in `test/sessions-ui.test.ts`.
-
-### 2026-12-13 · main · v3.12.2
-Added turnkey macOS (Apple Silicon) Android bootstrap, environment preflight (`doctor`), live `screenshot`/`logcat`, and Dec-2026 AGP 9 / Jetpack guidance to `stacks/android/`: expanded `android-dev.mjs` (v1.1.0) with OS-default SDK auto-detection (`~/Library/Android/sdk`), `doctor`, `screenshot`, and `logcat`; updated `android-native.md` (v1.1.0), `kotlin-android` (v1.1.0), `android-app` (v1.1.0 — AGP 9 built-in Kotlin, Navigation 3, 16 KB page compliance), `android-persistence` (v1.1.0 — Room 3 & `datastore-tink`), `android-security-integrity` (v1.1.0 — `EncryptedSharedPreferences` deprecation, Tink 1.24 X-Wing PQC, Play Integrity emulator verdict), `android-testing` (v1.1.0 — Roborazzi + Robolectric + MockWebServer3), `CLAUDE-android.md`, and `prompt-router` (v2.9.0).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

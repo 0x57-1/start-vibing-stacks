@@ -1,6 +1,6 @@
 ---
 name: rust-code-organization
-version: 1.0.0
+version: 1.0.1
 description: Idiomatic Rust code organization inside crates and workspaces — function vs module vs crate boundaries, src/ layout, pub(crate) visibility, type-driven design (newtypes, TryFrom, enums over bools), error flow, config wiring, and curated project-organization crates. Synthesizes Microsoft Pragmatic Rust Guidelines (MIT) and Rust API Guidelines. Use when structuring, refactoring, or adding modules, types, errors, or config in Rust.
 ---
 
@@ -10,7 +10,7 @@ description: Idiomatic Rust code organization inside crates and workspaces — f
 
 ## Critical Rules (read first)
 
-1. **Right-size boundaries (function → module → crate):** do NOT create a new crate for every feature or dump unrelated code into `utils.rs`/`helpers.rs`. Split a new crate ONLY when it owns a distinct dependency boundary (e.g. zero-IO `*-proto`, isolated FFI `*-store`), compilation unit, or binary target.
+1. **Right-size boundaries (function → module → crate):** do NOT create a new crate for every feature or dump unrelated code into `utils.rs`/`helpers.rs`. Deliberately stricter than `M-SMALLER-CRATES` ("split when in doubt"): split a new crate ONLY when it owns a distinct dependency boundary (e.g. zero-IO `*-proto`, isolated FFI `*-store`), compilation unit, or binary target.
 2. **Thin `lib.rs` facade & `pub(crate)` by default:** keep `src/lib.rs` as module declarations, crate-level lints/docs, and curated re-exports — put logic in domain modules (`src/session.rs`, `src/store/sqlite.rs`). Default every item to private or `pub(crate)`; expose `pub` only at the crate's intentional API surface.
 3. **Modern module style (no `mod.rs` sprawl):** use Rust 2018+ sibling files (`src/store.rs` + `src/store/migrations.rs`) consistently across the repo instead of `src/store/mod.rs`. Avoid glob re-exports (`pub use foo::*`).
 4. **Parse, don't validate (`M-STRONG-TYPES-GUARD`):** wrap domain IDs and validated invariants in newtypes (`pub struct TurnId(Uuid)` / `NonEmptyString`) parsed via `TryFrom` at system boundaries; prefer two-variant `enum`s over obscure `bool` parameters.
@@ -62,6 +62,25 @@ impl Default for SessionId {
     fn default() -> Self { Self::new() }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TenantSlug(String);
+
+impl TenantSlug {
+    #[must_use]
+    pub fn as_str(&self) -> &str { &self.0 }
+}
+
+impl TryFrom<String> for TenantSlug {
+    type Error = DomainError;
+
+    fn try_from(raw: String) -> Result<Self, Self::Error> {
+        let valid = !raw.is_empty()
+            && raw.len() <= 64
+            && raw.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        if valid { Ok(Self(raw)) } else { Err(DomainError::InvalidSlug(raw)) }
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum DomainError {
     #[error("session not found: {0:?}")]
@@ -88,7 +107,7 @@ Start lean in Phase 0 and adopt optional crates only when the repo actually need
 | **Workspace hygiene** | `cargo-machete` | Fast detection of unused `Cargo.toml` dependencies (`node scripts/rust-dev.mjs machete`) |
 | **Large workspaces (10+ crates)** | `cargo-hakari` | Generates workspace-hack crate to unify features and cut rebuild time |
 | **Published libraries** | `cargo-semver-checks`, `cargo-hack` | Catches accidental breaking API changes and tests `--each-feature` matrices |
-| **Supply chain (prod)** | `cargo-audit`, `cargo-vet`, `cargo-auditable` | RUSTSEC checks, cryptographic audit trails, and embedded SBOM metadata in binaries |
+| **Supply chain (prod)** | `cargo-audit`, `cargo-vet`, `cargo-auditable` | RUSTSEC checks, recorded human dependency audits, and embedded SBOM metadata in binaries |
 | **On demand (domain)** | `secrecy` | `SecretString` / `SecretBox<T>` with automatic redacted `Debug` + `ZeroizeOnDrop` |
 | **On demand (domain)** | `camino`, `etcetera` | UTF-8 `Utf8PathBuf` and cross-platform XDG/macOS/Windows config/cache dirs |
 | **On demand (domain)** | `figment` | Layered config (defaults → TOML → env → CLI) when `toml` + `clap` outgrow simple files |

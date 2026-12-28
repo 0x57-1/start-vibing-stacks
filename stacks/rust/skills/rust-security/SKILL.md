@@ -1,6 +1,6 @@
 ---
 name: rust-security
-version: 1.2.0
+version: 1.2.1
 description: Defensive Rust security — #![forbid(unsafe_code)], cargo-audit, cargo-deny (working deny.toml), cargo-vet/cargo-auditable, rustls >= 0.23.23 + aws-lc-rs TLS/mTLS, 256-bit AEAD Vault (chacha20poly1305/aes-gcm-siv/argon2/secrecy/zeroize/keyring), cap-std sandboxing, DNS/SSRF (hickory-proto >= 0.26.2), and Tauri v2 hardening. Use when auditing or implementing Rust auth, crypto, network egress, FS access, or sandboxes.
 ---
 
@@ -45,6 +45,7 @@ allow = [
   "Zlib",
   "MPL-2.0",
   "CDLA-Permissive-2.0", # required by webpki-roots
+  "CC0-1.0",             # required by rhai (tiny-keccak)
 ]
 
 [bans]

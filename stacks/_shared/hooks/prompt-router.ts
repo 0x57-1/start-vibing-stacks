@@ -1,4 +1,4 @@
-// @sv-version: 2.13.0
+// @sv-version: 2.13.1
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -479,7 +479,7 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   if (
     stackNorm === 'rust' &&
-    (/(?:module\s+layout|code\s+organiz\w*|project\s+structure|organiza[cç][aã]o|estrutura\s+de\s+(?:pastas|m[oó]dulos|crates)|mod\.rs|lib\.rs|pub\(crate\)|newtype|tryfrom|figment|secrecy|camino|etcetera|nutype|derive_more|cargo[- ]machete|cargo[- ]hakari|cargo[- ]semver[- ]checks|cargo[- ]vet|cargo[- ]auditable|split\s+(?:into\s+)?crates?|refactor\w*\s+(?:crates?|m[oó]dulos?|modules?))/i.test(
+    (/(?:module\s+layout|code\s+organiz\w*|project\s+structure|organiza[cç][aã]o|estrutura\s+de\s+(?:pastas|m[oó]dulos|crates)|mod\.rs|lib\.rs|pub\(crate\)|newtype|tryfrom|figment|secrecy|camino|etcetera|nutype|derive_more|cargo[- ]machete|cargo[- ]hakari|cargo[- ]semver[- ]checks|cargo[- ]vet|cargo[- ]auditable|\b(?:split|divid\w*|refactor\w*|refator\w*|organizar)\s+(?:\S+\s+){0,2}(?:crates?|modules?|m[oó]dulos?))/i.test(
       clean
     ))
   ) {
