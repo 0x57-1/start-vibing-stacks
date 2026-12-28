@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 2.2.0
+// @sv-version: 2.3.0
 /**
  * PostToolUse Hook — Multi-Instance Coordination & Skill Sync (Claude / Grok / Kimi / Codex / Cursor)
  *
@@ -33,6 +33,7 @@ import {
   ensureStateDirs,
   extractTargetFiles,
   filterProjectPaths,
+  formatInboxLine,
   getGitBranch,
   getProjectDir,
   getStateDir,
@@ -142,10 +143,7 @@ async function main(): Promise<void> {
   }
   const inbox = drainInbox(stateDir, sessionId);
   if (inbox.length > 0) {
-    const lines = inbox.map((m) => {
-      const from = m.fromTitle ? `${shortId(m.fromSessionId)} "${m.fromTitle}"` : shortId(m.fromSessionId);
-      return `  [${m.ts}] from ${from}: ${m.message}`;
-    });
+    const lines = inbox.map((m) => formatInboxLine(m));
     messages.push(`PEER MESSAGE RECEIVED MID-TURN:\n${lines.join('\n')}`);
   }
   if (messages.length > 0) {

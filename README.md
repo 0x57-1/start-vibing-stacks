@@ -15,7 +15,7 @@ Auto-detects your stack and installs agents, `.agents/skills/`, native MCP/hooks
 
 <br />
 
-<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/demo.svg" alt="start-vibing-stacks v3.20.0 CLI demo showing 8-stack auto-detection, multi-agent setup, live session picker with active wake badges, and svs doctor health check" width="840" />
+<img src="https://raw.githubusercontent.com/0x57-1/start-vibing-stacks/main/docs/assets/demo.svg" alt="start-vibing-stacks v3.21.0 CLI demo showing 8-stack auto-detection, multi-agent setup, live session picker with active wake badges, and svs doctor health check" width="840" />
 
 <br />
 
@@ -58,11 +58,12 @@ npx --yes start-vibing-stacks@latest doctor
 
 ## ✨ What's New in v3.x
 
-`v3.x` (latest: **`v3.20.0`**) consolidates a ground-up multi-agent architecture across all 5 coding harnesses and 8 stacks — while keeping `migrate --apply` 100% idempotent for existing repositories.
+`v3.x` (latest: **`v3.21.0`**) consolidates a ground-up multi-agent architecture across all 5 coding harnesses and 8 stacks — while keeping `migrate --apply` 100% idempotent for existing repositories.
 
 | Pillar | Highlights |
 |---|---|
-| 🔔 **Active Cross-Session Peer Wake-Up (`v3.20.0`)** | Zero-dependency `_wake.ts` + `peers.ts v2.0.0`: `peers.ts notify` now wakes idle peers natively by default across **Claude Code** (Unix socket / named pipe NDJSON, `0o600` token), **Codex CLI** (`codex queue --thread` + `--resume`), **Grok Build** (`~/.grok/leader.sock` ACP interjection), **Kimi Code** (local KAP REST), and **Cursor Cloud Agents** (`POST /v1/agents/{id}/runs` + `409` steer) — with automatic lossless SVS inbox fallback (including Cursor local IDE) and `--queue-only` opt-out. |
+| 💬 **Two-Way Team Bus: `ask`/`reply`, `@role`, `svs-peers` MCP & `doctor --wake` (`v3.21.0`)** | Turns cross-tab pings into real two-way collaboration: persistent `0o600` `.claude/state/threads.jsonl` history (`peers ask --wait 60s`, `peers reply <threadId>`, `peers history`, instant `queued_no_wake` fast-fail on Cursor local IDE), free-form **`@role`** addressing (`peers role reviewer` / `SVS_ROLE`), a zero-dependency local stdio MCP server (`svs-mcp.mjs` / `svs mcp`, 7 native tools auto-wired across Claude, Cursor, Codex, Grok, and Kimi), and passive **`svs doctor --wake`** diagnostics. |
+| 🔔 **Active Cross-Session Peer Wake-Up (`v3.20.0`)** | Zero-dependency `_wake.ts` + `peers.ts v2.1.0`: `peers.ts notify` & `ask` wake idle peers natively by default across **Claude Code** (Unix socket / named pipe NDJSON, `0o600` token), **Codex CLI** (`codex queue --thread` + `--resume`), **Grok Build** (`~/.grok/leader.sock` ACP interjection), **Kimi Code** (local KAP REST), and **Cursor Cloud Agents** (`POST /v1/agents/{id}/runs` + `409` steer) — with automatic lossless SVS inbox fallback (including Cursor local IDE) and `--queue-only` opt-out. |
 | 🖱️ **Lossless Cursor Bridge (`v3.19.2`)** | `svs-bridge.mjs v2.2.0` + `hooks-export.ts v2.2.0` prevent queued peer messages and post-compact restores from being silently dropped on non-delivering Cursor events (`beforeSubmitPrompt` / `afterFileEdit`), delivering them reliably via `additional_context` on any `postToolUse` / `postToolUseFailure` tool call with an O(1) pure-Node fast path when empty. |
 | 🦀 **Turnkey Pure-Modular Rust Stack (`v3.16–v3.19`)** | Full 8th stack audited across 4 models with live `cargo clippy` / `cargo test` snippet CI: pure zero-IO `*-proto` crates, 8 skills (`rust-workspace`, `rust-code-organization`, `rust-async-axum`, `rust-systems-infra`, `rust-persistence`, `rust-security`, `rust-ui-tui-tauri`, `rust-testing`), **Ratatui TUI** & **Tauri v2 (`src-tauri/`)** parity across React/Vue/Svelte/Angular, `rust-dev.mjs` (`doctor\|init\|verify\|gate`), `check-rust-security.mjs`, and `Cargo.lock` CVE floors in `svs doctor`. |
 | 🛡️ **Hardened Runtime Dependencies (`v3.19.1`)** | Raised `semver` manifest floor to `^7.8.6` (closing `CVE-2026-137201`) and upgraded `inquirer ^14.3.2`, `ora ^9.4.1`, and `chalk ^5.6.2` — eliminating 42 legacy transitive packages (`color-convert`, `color-name`, `bl`, `ansi-regex@5`, `rxjs`), locked in by `test/package-security.test.ts`. |
@@ -146,10 +147,10 @@ your-project/
 │   ├── agents/                      # 7 specialist agents (security-auditor, tester, documenter, commit-manager, ...)
 │   ├── commands/                    # /spec · /feature · /fix · /research · /validate · /svs-peers · /commit-mine
 │   ├── config/                      # active-project.json, mcp-active.json, svs-manifest.json, stack configs
-│   ├── hooks/                       # _state.ts, _wake.ts, peers.ts, scope.ts, svs-bridge.mjs, svs-run.mjs, prompt-router.ts, skill-sync.ts, workflow-guard.ts, pre/post-tool-use.ts, pre/post-compact.ts, stop-validator.ts
+│   ├── hooks/                       # _state.ts, _wake.ts, peers.ts, scope.ts, svs-mcp.mjs, svs-bridge.mjs, svs-run.mjs, prompt-router.ts, skill-sync.ts, workflow-guard.ts, pre/post-tool-use.ts, pre/post-compact.ts, stop-validator.ts
 │   ├── memories/                    # Lean critical boot memories + on-demand routed memories (incl. skill-authoring-sync.md)
 │   ├── skills/                      # Clean engineering shared + stack + frontend skills (plus your custom project skills)
-│   └── state/                       # Runtime-only (gitignored): sessions/ (0o600), locks/, inbox/, handoffs.jsonl
+│   └── state/                       # Runtime-only (gitignored): sessions/ (0o600), locks/, inbox/, threads.jsonl (0o600), handoffs.jsonl
 ├── .codex/                          # config.toml (MCP) + hooks.json (cross-model leases & handoffs)
 ├── .cursor/                         # rules/svs-policy.mdc + mcp.json (normalized) + hooks.json + cli.json
 ├── .grok/                           # Stack-scoped skills, native agents, hooks, MCP config
@@ -182,18 +183,26 @@ Running multiple Claude Code, Codex CLI, Cursor, Grok, or Kimi sessions in the s
 Whenever a target's prerequisite is inactive (or `--queue-only` is passed), `peers.ts notify` automatically falls back to the lossless SVS inbox — **zero messages are ever lost**.
 
 ```bash
-# Inspect active peers, leased files, and live wake capability badges
+# Inspect active peers, @roles, leased files, and live wake capability badges
 npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" list
 
-# Wake an idle peer natively (falls back cleanly to lossless SVS inbox if unavailable)
-npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" notify <session-id> "Schema migrated; safe to rebase"
+# Assign a @role so teammates can address this session by function
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" role reviewer
 
-# Queue into the peer's inbox without waking it
-npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" notify <session-id> "FYI: updated types" --queue-only
+# Ask a tracked question (wakes @reviewer with reply instructions & waits up to 60s)
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" ask @reviewer "Verify CSRF rotation?" --wait 60s
+
+# Reply to a thread (persists to threads.jsonl & wakes requester) and inspect history
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" reply thr_a1b2c3d4 "Verified — safe to ship"
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" history --limit 20
+
+# Diagnose native wake channels across all 5 CLIs passively (zero messages sent)
+npx --yes start-vibing-stacks@latest doctor --wake
 ```
 
-- **Per-file leases (`.claude/state/locks/`):** `PreToolUse` blocks editing a file actively leased by a live peer session; leases auto-release once committed or stale.
-- **Peer handoffs:** `/svs-peers` surfaces active sessions, touched files, and cross-model notes from `.claude/state/handoffs.jsonl`.
+- **Native `svs-peers` MCP server (all 5 targets):** `setup` and `migrate --apply` automatically wire the zero-dep local stdio MCP server (`.claude/hooks/svs-mcp.mjs`, also runnable via `svs mcp`) into `.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml`, `.grok/config.toml`, and `.kimi-code/mcp.json`, exposing `list_peers`, `set_peer_role`, `notify_peer`, `ask_peer`, `reply_peer`, `peer_locks`, and `peer_history`.
+- **Per-file leases (`.claude/state/locks/`):** `PreToolUse` actively blocks editing a file leased or recently edited by a live peer session; leases auto-release once committed or stale.
+- **Persistent threads & handoffs:** conversations persist in `.claude/state/threads.jsonl` (`0o600`, capped at 300 entries) alongside `.claude/state/handoffs.jsonl`.
 - **Atomic scoped commits:** `scope.ts` commits **only the files your session touched**, leaving peers' uncommitted edits untouched.
 
 > [!WARNING]
@@ -221,6 +230,8 @@ npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" notify <session-id> "FYI: u
 |---|---|
 | `npx --yes start-vibing-stacks@latest` | Interactive setup (new repo) or Home launcher & live session picker (existing repo). |
 | `npx --yes start-vibing-stacks@latest doctor [--ci] [--strict] [--json]` | Offline repo health check: `CLAUDE.md` budget, `.agents/skills/` spec, Cursor/Codex/Kimi/Grok MCP schemas, multi-instance wake bus, and npm/Cargo/PyPI/Composer CVE floors (alias: `check`). |
+| `npx --yes start-vibing-stacks@latest doctor --wake [--json]` | Passive active-peer wake-up diagnostic across Claude Code, Codex CLI, Grok Build, Kimi Code, Cursor, and `svs-peers` MCP wiring. |
+| `npx --yes start-vibing-stacks@latest mcp [--project <dir>] [--target <id>]` | Start the zero-dependency local stdio MCP server (`svs-peers`) over JSON-RPC 2.0. |
 | `npx --yes start-vibing-stacks@latest migrate` | Dry-run diff comparing installed skills, hooks, agents, and targets against the latest release. |
 | `npx --yes start-vibing-stacks@latest migrate --apply` | Apply updates idempotently and open the launcher. |
 | `npx --yes start-vibing-stacks@latest migrate --apply --no-launch` | Apply updates and exit (ideal for scripts/CI). |

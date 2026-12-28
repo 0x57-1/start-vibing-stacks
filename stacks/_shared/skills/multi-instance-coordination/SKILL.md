@@ -1,14 +1,12 @@
 ---
 name: multi-instance-coordination
-version: 1.5.0
+version: 1.6.0
 description: >
   Coordination when multiple Claude / Codex / Cursor / Grok / Kimi sessions share a project folder.
-  Shared bus under `.claude/state/`, peer detection, active cross-session wake-up (`peers.ts notify`),
-  file-edit collision avoidance, `/svs-peers` CLI. Same cwd = one git HEAD — stay on main for ship/deploy (memory
-  multi-instance-main-only); use worktrees for parallel feature branches. Claude Code
-  ≥2.1.224 also has native cross-session messaging (ListAgents/SendMessage; native
-  /peers) — use that for Claude↔Claude text; SVS for locks + cross-target wake/notify. Memory:
-  claude-cross-session-messaging.
+  Shared bus under `.claude/state/`, `@role` addressing, active cross-session wake-up (`peers.ts notify|ask|reply`),
+  persistent thread history (`threads.jsonl`), zero-dep local `svs-peers` MCP server (`svs-mcp.mjs`),
+  file-edit collision avoidance, and `svs doctor --wake`. Same cwd = one git HEAD — stay on main for ship/deploy
+  (memory multi-instance-main-only); use worktrees for parallel feature branches.
 ---
 
 # Multi-Instance Coordination
@@ -117,17 +115,22 @@ echo '{"session_id":"smoke","cwd":"'$PWD'","hook_event_name":"SessionStart"}' \
 Correct form: `node .claude/hooks/svs-bridge.mjs <kimi|grok> <hook>`. Grok needs
 `/hooks-trust` and user `compat.claude.hooks=false`.
 
-## Talking to a peer (SVS bus)
+## Talking to a peer (SVS MCP & CLI)
 
-Always use the `peers.ts` CLI for the SVS inbox. NEVER write to `.claude/state/inbox/` by hand.
-Slash wrapper: **`/svs-peers`**.
+Prefer the zero-dep native **`svs-peers` MCP tools** (`list_peers`, `set_peer_role`, `notify_peer`, `ask_peer`, `reply_peer`, `peer_locks`, `peer_history`) auto-registered across Claude, Codex, Cursor, Grok, and Kimi. CLI fallback (`peers.ts`):
 
 ```bash
 npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" list
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" role reviewer
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" ask @reviewer "Check CSRF rotation?" --wait 60s
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" reply thr_a1b2c3d4 "Verified — safe to ship"
+npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" history --limit 20
 npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" notify a1b2c3d4 "I just committed auth changes"
 npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" locks --minutes 10
-npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" cleanup
+npx --yes start-vibing-stacks@latest doctor --wake
 ```
+
+All conversations persist in `.claude/state/threads.jsonl` (`0o600`, capped at 300 entries). `ask --wait` fast-fails with `queued_no_wake` when a target has no active wake channel (e.g. Cursor local IDE `inbox-only`) unless `--force-wait` is passed. NEVER write to `.claude/state/inbox/` or `threads.jsonl` by hand.
 
 Claude↔Claude findings: prefer native SendMessage when available (memory `claude-cross-session-messaging`).
 

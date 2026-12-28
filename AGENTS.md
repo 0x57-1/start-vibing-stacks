@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-28 · main · v3.21.0
+Upgraded the cross-model peer bus to full two-way team coordination: shipped persistent `0o600` `.claude/state/threads.jsonl` history (`_state.ts` v2.6.0, `_wake.ts` v1.1.0), `peers ask [--wait 60s]`, `peers reply <threadId>`, `peers history`, and `@role` addressing (`peers role <slug>` + `SVS_ROLE`, with instant `queued_no_wake` fast-fail on Cursor local IDE); added zero-dep stdio MCP server `svs-mcp.mjs` (`svs-peers`, 7 tools) + `svs mcp` CLI command auto-wired across all 5 targets (`mcp-export.ts` v2.2.0); added passive `svs doctor --wake` diagnostics across all 5 harnesses.
+
 ### 2026-12-28 · main · v3.20.0
 Shipped active cross-session peer wake-up across all 5 targets via `_wake.ts` (v1.0.0) and `peers.ts` (v2.0.0): `peers.ts notify` now wakes idle peers natively by default (with `--queue-only` opt-out and automatic lossless SVS inbox fallback) via Claude `CLAUDE_CODE_MESSAGING_SOCKET` (0o600, scrubbed on archive), Codex `codex queue --thread` (+ `--resume`), Grok `~/.grok/leader.sock` ACP `x.ai/session/interjection`, Kimi KAP `POST /api/v1/sessions/{id}/prompts`, and Cursor Cloud `POST /v1/agents/{id}/runs` (+ 409 `delivery: "steer"`); Cursor local IDE falls back cleanly to lossless SVS inbox; `peers.ts list` shows wake capability badges.
 
@@ -56,9 +59,6 @@ Added dedicated 8th stack `rust` (Rust Native — Cargo Workspace, Tokio, Axum/A
 
 ### 2026-12-20 · main · v3.15.1
 Upgraded `workflow-guard.ts` (v1.1.0) to hybrid intelligent mode: keeps `ultracode: false` and blocks `Workflow` on Q&A, guides, short acks, `.md`/plan-only updates, and explicit negations, while automatically allowing 1 lean ≤ 2-phase `Workflow` with explicit `model: 'claude-sonnet-5-5'` (+ inherited Opus 5.5 advisor) on complex multi-module coding, post-plan approvals (`ExitPlanMode`), explicit opt-in, or `/effort ultracode` / `.claude/settings.local.json`; updated `_state.ts` (v2.4.0), `user-prompt-submit.ts` (v1.39.0), `plan-gate.ts` (v1.8.0), `model-split.md` (v2.2.0), and `session-speed.md` (v1.6.0).
-
-### 2026-12-20 · main · v3.15.0
-Fixed runaway multi-phase Claude Code `ultracode` Workflow loops (1M+ tokens burned on simple Q&A, guides, and doc edits): flipped default `ultracode` from `true` → `false` in `setup.ts` and migrated legacy `ultracode: true` → `false` in `migrate.ts` (per-session `/effort ultracode` and `.claude/settings.local.json` stay supported); shipped `PreToolUse` `stacks/_shared/hooks/workflow-guard.ts` (v1.0.0, matcher `Workflow` — enforces opt-in-only Workflow, explicit `model:` on every `agent()`, ≤ 2 phases, and max 1 Workflow/turn); updated `_state.ts` (v2.3.0), `user-prompt-submit.ts` (v1.38.0), `plan-gate.ts` (v1.7.0), `model-split.md` (v2.1.0), and `session-speed.md` (v1.5.0).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

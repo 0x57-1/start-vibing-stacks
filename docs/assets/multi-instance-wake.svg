@@ -46,18 +46,18 @@
   <line x1="1" y1="44" x2="839" y2="44" stroke="#30363D" stroke-width="1"/>
 
   <circle cx="24" cy="23" r="5" fill="#9F7AEA" class="pulse"/>
-  <text x="38" y="27.5" class="title">Cross-Model Multi-Instance Bus &amp; Active Peer Wake-Up</text>
-  <text x="818" y="27" text-anchor="end" class="sub">v3.20.0 &#x00B7; zero-dep _wake.ts &#x00B7; lossless fallback</text>
+  <text x="38" y="27.5" class="title">Cross-Model Multi-Instance Bus, MCP &amp; Active Peer Wake-Up</text>
+  <text x="818" y="27" text-anchor="end" class="sub">v3.21.0 &#x00B7; svs-peers MCP &#x00B7; threads.jsonl</text>
 
   <!-- Left Top: Caller -->
   <rect x="20" y="60" width="230" height="122" rx="8" fill="#131922" stroke="#30363D" stroke-width="1"/>
-  <text x="32" y="79" class="sec violet">01 &#x00B7; ANY PEER SESSION</text>
-  <text x="32" y="96" class="hdr-sm">Notify, Lease &amp; Scope</text>
+  <text x="32" y="79" class="sec violet">01 &#x00B7; ANY PEER (MCP OR CLI)</text>
+  <text x="32" y="96" class="hdr-sm">Ask, Reply, @role &amp; Locks</text>
   <line x1="32" y1="104" x2="238" y2="104" stroke="#21262D" stroke-width="1"/>
-  <text x="32" y="122" class="mono"><tspan class="cyan">&#x276F;&#x00A0;</tspan>peers.ts notify &lt;id&gt; "msg"</text>
+  <text x="32" y="122" class="mono"><tspan class="cyan">&#x276F;&#x00A0;</tspan>ask_peer("@reviewer", "...")</text>
   <text x="32" y="140" class="mono"><tspan class="violet">&#x2022;&#x00A0;</tspan>PreToolUse per-file locks</text>
   <text x="32" y="158" class="mono"><tspan class="green">&#x2022;&#x00A0;</tspan>scope.ts atomic commit</text>
-  <text x="32" y="174" class="mono-xs">Active-first &#x00B7; --queue-only opt-out</text>
+  <text x="32" y="174" class="mono-xs">svs-peers MCP · svs doctor --wake</text>
 
   <!-- Connector Caller -> Bus -->
   <path d="M135 182 V204" class="flow-active"/>
@@ -66,10 +66,10 @@
   <!-- Left Bottom: Shared Bus -->
   <rect x="20" y="209" width="230" height="113" rx="8" fill="#131922" stroke="#38BDF8" stroke-width="1"/>
   <text x="32" y="228" class="sec cyan">02 &#x00B7; SVS STATE BUS</text>
-  <text x="32" y="245" class="hdr-sm">.claude/state/ + _wake.ts</text>
+  <text x="32" y="245" class="hdr-sm">.claude/state/ + svs-mcp.mjs</text>
   <line x1="32" y1="253" x2="238" y2="253" stroke="#21262D" stroke-width="1"/>
-  <text x="32" y="271" class="mono"><tspan class="cyan">&#x2022;&#x00A0;</tspan>sessions/*.json (0o600)</text>
-  <text x="32" y="289" class="mono"><tspan class="cyan">&#x2022;&#x00A0;</tspan>locks/ &amp; handoffs.jsonl</text>
+  <text x="32" y="271" class="mono"><tspan class="cyan">&#x2022;&#x00A0;</tspan>sessions/ &amp; @roles (0o600)</text>
+  <text x="32" y="289" class="mono"><tspan class="cyan">&#x2022;&#x00A0;</tspan>threads.jsonl &amp; locks/</text>
   <text x="32" y="307" class="mono"><tspan class="amber">&#x2022;&#x00A0;</tspan>inbox/*.jsonl (lossless)</text>
 
   <!-- Flow Arrows: BOTH originate from Card 02 (SVS State Bus + _wake.ts) -->

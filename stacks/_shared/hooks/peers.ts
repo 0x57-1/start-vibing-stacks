@@ -1,23 +1,28 @@
 #!/usr/bin/env node
-// @sv-version: 2.0.0
+// @sv-version: 2.1.0
 /**
  * `peers` — CLI for the multi-instance coordination layer (Claude / Codex / Cursor / Grok / Kimi).
  *
  * Usage:
- *   peers list                                                  List active + idle peer sessions & wake capability.
- *   peers notify [--queue-only] <id|title|target> "<msg>"       Actively wake & deliver to peer (starts a new turn if
- *                                                               idle on Claude/Codex/Grok-leader/Kimi-KAP/Cursor-Cloud),
- *                                                               with automatic lossless SVS inbox fallback.
- *   peers locks [--minutes 10]                                  Show active file leases + recent touches.
- *   peers claim <file...>                                       Acquire explicit file lease(s) before editing.
- *   peers release <file...|--all>                               Release file lease(s) immediately.
- *   peers handoff [--limit 10]                                  Show recent cross-model commits/handoffs.
- *   peers cleanup                                               Archive idle sessions, remove stale locks/sessions.
+ *   peers list [--json]                                                 List active + idle peer sessions, @roles & wake badges.
+ *   peers role <slug|--clear> [--session <id>] [--json]                 Declare/clear a session role for `@role` addressing.
+ *   peers notify [--queue-only] <id|@role|title|target> "<msg>"         Actively wake & deliver to peer (lossless SVS inbox fallback).
+ *   peers ask [--wait [60s]] [--force-wait] [--queue-only] <target> "<q>"
+ *                                                                       Start a tracked Q&A thread (threadId), wake peer with reply
+ *                                                                       instructions, and optionally wait for the reply.
+ *   peers reply [--no-wake] [--queue-only] <threadId> "<answer>"        Reply to a tracked thread (wakes/notifies the requester).
+ *   peers history [--thread <id>] [--limit 20] [--json]                 Read persistent conversation history (.claude/state/threads.jsonl).
+ *   peers locks [--minutes 10] [--json]                                 Show active file leases + recent touches.
+ *   peers claim <file...> [--json]                                      Acquire explicit file lease(s) before editing.
+ *   peers release <file...|--all> [--json]                              Release file lease(s) immediately.
+ *   peers handoff [--limit 10] [--json]                                 Show recent cross-model commits/handoffs.
+ *   peers cleanup [--json]                                              Archive idle sessions, remove stale locks/sessions.
  *
  * Exit codes:
  *   0  success (and at least one peer for `list`)
  *   1  argument / state error
  *   2  no peers found (for `list`) or lease conflict (for `claim`)
+ *   3  timeout waiting for reply (for `ask --wait`)
  *
  * Run:
  *   npx tsx .claude/hooks/peers.ts <command>
@@ -32,31 +37,90 @@ import {
   acquireFileLease,
   ageMs,
   appendInbox,
+  appendThreadEntry,
   classifyAge,
   ensureStateDirs,
+  findRepliesForThread,
+  findThreadLatest,
   formatPeer,
   getFileLease,
   getProjectDir,
   getStateDir,
+  getThreadsPath,
+  heartbeat,
   isFileDirtyInGit,
   listActiveLeases,
   listSessionFiles,
+  newMessageId,
+  newThreadId,
+  normalizeRole,
   nowIso,
   readJsonSafe,
   readRecentHandoffs,
+  readThreadEntries,
   releaseFileLease,
   releaseSessionLeases,
   shortId,
   tailFileTouches,
   toProjectRelativePath,
   type SessionRecord,
+  type SvsTarget,
+  type ThreadEntry,
 } from './_state.js';
 import { describeWakeCapability, wakePeerSession } from './_wake.js';
 
+interface CommonFlags {
+  json: boolean;
+  fromSession?: string;
+  targetHint?: SvsTarget;
+  rest: string[];
+}
+
+function extractCommonFlags(args: string[]): CommonFlags {
+  let json = false;
+  let fromSession: string | undefined;
+  let targetHint: SvsTarget | undefined;
+  const rest: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === '--json') {
+      json = true;
+    } else if (a === '--from' && args[i + 1]) {
+      fromSession = args[++i];
+    } else if (a.startsWith('--from=')) {
+      fromSession = a.slice('--from='.length);
+    } else if (a === '--target-hint' && args[i + 1]) {
+      targetHint = args[++i] as SvsTarget;
+    } else if (a.startsWith('--target-hint=')) {
+      targetHint = a.slice('--target-hint='.length) as SvsTarget;
+    } else {
+      rest.push(a);
+    }
+  }
+  return { json, fromSession, targetHint, rest };
+}
+
 function parseFlag(args: string[], flag: string, fallback?: string): string | undefined {
-  const i = args.indexOf(flag);
-  if (i === -1) return fallback;
-  return args[i + 1];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === flag) return args[i + 1];
+    if (a.startsWith(`${flag}=`)) return a.slice(flag.length + 1);
+  }
+  return fallback;
+}
+
+/** Parse durations like `60`, `60s`, `2m`, `500ms` into milliseconds. */
+export function parseDurationMs(raw: string | undefined, defaultMs = 60_000): number {
+  if (!raw) return defaultMs;
+  const s = raw.trim().toLowerCase();
+  const m = /^(\d+(?:\.\d+)?)(ms|s|m)?$/.exec(s);
+  if (!m) return NaN;
+  const val = Number(m[1]);
+  const unit = m[2] || 's';
+  if (!Number.isFinite(val) || val < 0) return NaN;
+  if (unit === 'ms') return Math.round(val);
+  if (unit === 'm') return Math.round(val * 60_000);
+  return Math.round(val * 1000);
 }
 
 function loadSessions(stateDir: string): SessionRecord[] {
@@ -68,22 +132,120 @@ function loadSessions(stateDir: string): SessionRecord[] {
   return out;
 }
 
-function findCurrentSessionId(stateDir: string): string | null {
+function findCurrentSessionId(
+  stateDir: string,
+  override?: string,
+  targetHint?: SvsTarget
+): string | null {
+  if (override) return override;
   const fromEnv = process.env['CLAUDE_SESSION_ID'] || process.env['SVS_SESSION_ID'];
   if (fromEnv) return fromEnv;
   const sessions = loadSessions(stateDir).filter((s) => ageMs(s.lastSeenAt) < ACTIVE_MS);
+  if (targetHint) {
+    const sameTarget = sessions
+      .filter((s) => (s.target || 'claude') === targetHint)
+      .sort((a, b) => ageMs(a.lastSeenAt) - ageMs(b.lastSeenAt));
+    if (sameTarget.length > 0) return sameTarget[0]!.sessionId;
+  }
   if (sessions.length === 1) return sessions[0]!.sessionId;
   return null;
 }
 
-function cmdList(stateDir: string): number {
+function formatFromLabel(fromSessionId: string, fromRec?: SessionRecord, fallbackTarget?: SvsTarget): string {
+  const tgt = fromRec?.target || fallbackTarget || 'cli';
+  const roleTag = fromRec?.role ? ` @${fromRec.role}` : '';
+  return fromRec?.title
+    ? `${shortId(fromSessionId)} [${tgt}${roleTag}] "${fromRec.title}"`
+    : `${shortId(fromSessionId)} [${tgt}${roleTag}]`;
+}
+
+function resolveTargetPeer(
+  stateDir: string,
+  rawTarget: string,
+  selfSessionId: string | null
+): { peer?: SessionRecord; error?: string; matches?: SessionRecord[] } {
+  const all = loadSessions(stateDir).filter((s) => ageMs(s.lastSeenAt) < STALE_MS);
+
+  // Explicit @role addressing (`@reviewer`, `@coder`, `@planner`, ...)
+  if (rawTarget.startsWith('@')) {
+    const wantedRole = normalizeRole(rawTarget);
+    if (!wantedRole) {
+      return { error: `Invalid role "${rawTarget}". Use alphanumeric/hyphen slugs like @reviewer or @coder.` };
+    }
+    let roleMatches = all.filter((s) => s.role === wantedRole);
+    if (selfSessionId && roleMatches.length > 1) {
+      const withoutSelf = roleMatches.filter((s) => s.sessionId !== selfSessionId);
+      if (withoutSelf.length > 0) roleMatches = withoutSelf;
+    }
+    if (roleMatches.length === 0) {
+      return {
+        error: `No peer session has role "@${wantedRole}". Assign one with \`peers role ${wantedRole}\` or run \`peers list\`.`,
+      };
+    }
+    if (roleMatches.length > 1) {
+      return {
+        error: `Ambiguous role "@${wantedRole}" — ${roleMatches.length} matches`,
+        matches: roleMatches,
+      };
+    }
+    return { peer: roleMatches[0]! };
+  }
+
+  const normalizedRole = normalizeRole(rawTarget);
+  let matches = all.filter((s) => {
+    if (s.sessionId.startsWith(rawTarget)) return true;
+    if (normalizedRole && s.role === normalizedRole) return true;
+    if (s.title && s.title.toLowerCase().includes(rawTarget.toLowerCase())) return true;
+    if (s.target && s.target.toLowerCase() === rawTarget.toLowerCase()) return true;
+    return false;
+  });
+
+  if (selfSessionId && matches.length > 1) {
+    const withoutSelf = matches.filter((s) => s.sessionId !== selfSessionId);
+    if (withoutSelf.length > 0) matches = withoutSelf;
+  }
+
+  if (matches.length === 0) {
+    return { error: `No peer session matches "${rawTarget}". Run \`peers list\`.` };
+  }
+  if (matches.length > 1) {
+    return { error: `Ambiguous target "${rawTarget}" — ${matches.length} matches`, matches };
+  }
+  return { peer: matches[0]! };
+}
+
+function printJson(obj: unknown): void {
+  console.log(JSON.stringify(obj, null, 2));
+}
+
+function cmdList(stateDir: string, common: CommonFlags): number {
   const all = loadSessions(stateDir);
   const fresh = all.filter((s) => ageMs(s.lastSeenAt) < IDLE_MS);
+  fresh.sort((a, b) => ageMs(a.lastSeenAt) - ageMs(b.lastSeenAt));
+
+  if (common.json) {
+    printJson({
+      projectDir: getProjectDir(),
+      peers: fresh.map((s) => ({
+        sessionId: s.sessionId,
+        shortId: shortId(s.sessionId),
+        target: s.target || 'claude',
+        role: s.role || null,
+        title: s.title,
+        gitBranch: s.gitBranch || null,
+        status: classifyAge(ageMs(s.lastSeenAt)),
+        idleSeconds: Math.round(ageMs(s.lastSeenAt) / 1000),
+        wakeCapability: describeWakeCapability(s),
+        filesTouched: s.filesTouched || [],
+      })),
+    });
+    return fresh.length === 0 ? 2 : 0;
+  }
+
   if (fresh.length === 0) {
     console.log('No peer sessions in this project.');
     return 2;
   }
-  fresh.sort((a, b) => ageMs(a.lastSeenAt) - ageMs(b.lastSeenAt));
   console.log(`Sessions registered for ${getProjectDir()}:`);
   for (const s of fresh) {
     console.log(`  ${formatPeer(s)} · ${describeWakeCapability(s)}`);
@@ -91,7 +253,79 @@ function cmdList(stateDir: string): number {
   return 0;
 }
 
-async function cmdNotify(stateDir: string, args: string[]): Promise<number> {
+function cmdRole(stateDir: string, args: string[], common: CommonFlags): number {
+  let clear = false;
+  let explicitSession: string | undefined;
+  const positional: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === '--clear' || a === '--unset') {
+      clear = true;
+    } else if (a === '--session' && args[i + 1]) {
+      explicitSession = args[++i];
+    } else if (a.startsWith('--session=')) {
+      explicitSession = a.slice('--session='.length);
+    } else {
+      positional.push(a);
+    }
+  }
+
+  if (!clear && positional.length === 0) {
+    const msg = 'Usage: peers role <slug|--clear> [--session <id>]';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  const sessionId = findCurrentSessionId(
+    stateDir,
+    explicitSession || common.fromSession,
+    common.targetHint
+  );
+  if (!sessionId) {
+    const msg = 'Cannot determine current session id. Pass --session <id> or set CLAUDE_SESSION_ID / SVS_SESSION_ID.';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  const rawRole = clear ? '' : positional[0]!;
+  const normalized = clear ? undefined : normalizeRole(rawRole);
+  if (!clear && !normalized) {
+    const msg = `Invalid role "${rawRole}". Use 1-32 lowercase alphanumeric/hyphen/underscore chars (e.g. reviewer, coder, planner).`;
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  const updated = heartbeat(stateDir, sessionId, clear ? 'peers:role:clear' : `peers:role:${normalized}`, {
+    role: clear ? '' : normalized,
+    ...(common.targetHint ? { target: common.targetHint } : {}),
+  });
+
+  if (common.json) {
+    printJson({
+      ok: true,
+      sessionId: updated.sessionId,
+      shortId: shortId(updated.sessionId),
+      role: updated.role || null,
+      target: updated.target || 'claude',
+      title: updated.title,
+    });
+    return 0;
+  }
+
+  if (clear) {
+    console.log(`Cleared role on session ${shortId(updated.sessionId)} [${updated.target || 'claude'}] "${updated.title}".`);
+  } else {
+    console.log(
+      `Assigned role @${updated.role} to session ${shortId(updated.sessionId)} [${updated.target || 'claude'}] "${updated.title}".`
+    );
+  }
+  return 0;
+}
+
+async function cmdNotify(stateDir: string, args: string[], common: CommonFlags): Promise<number> {
   let queueOnly = false;
   const positional: string[] = [];
   for (const a of args) {
@@ -105,89 +339,681 @@ async function cmdNotify(stateDir: string, args: string[]): Promise<number> {
   }
 
   if (positional.length < 2) {
-    console.error(
-      'Usage: peers notify [--queue-only] <id-prefix-or-title-substring-or-target> "<message>"'
-    );
+    const msg = 'Usage: peers notify [--queue-only] <id|@role|title|target> "<message>"';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
     return 1;
   }
-  const target = positional[0]!;
+  const targetArg = positional[0]!;
   const message = positional.slice(1).join(' ');
   if (!message.trim()) {
-    console.error('Empty message — nothing to send.');
+    const msg = 'Empty message — nothing to send.';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
     return 1;
   }
 
-  const all = loadSessions(stateDir).filter((s) => ageMs(s.lastSeenAt) < STALE_MS);
-  const matches = all.filter((s) => {
-    if (s.sessionId.startsWith(target)) return true;
-    if (s.title && s.title.toLowerCase().includes(target.toLowerCase())) return true;
-    if (s.target && s.target.toLowerCase() === target.toLowerCase()) return true;
-    return false;
-  });
-
-  if (matches.length === 0) {
-    console.error(`No peer session matches "${target}". Run \`peers list\`.`);
+  const fromSessionId = findCurrentSessionId(stateDir, common.fromSession, common.targetHint) || 'cli';
+  const resolved = resolveTargetPeer(stateDir, targetArg, fromSessionId === 'cli' ? null : fromSessionId);
+  if (!resolved.peer) {
+    if (common.json) {
+      printJson({
+        ok: false,
+        error: resolved.error,
+        matches: resolved.matches?.map((m) => formatPeer(m)),
+      });
+    } else {
+      console.error(resolved.error);
+      if (resolved.matches) {
+        for (const m of resolved.matches) console.error(`  - ${formatPeer(m)}`);
+        console.error('Use a longer id prefix to disambiguate.');
+      }
+    }
     return 1;
   }
 
-  if (matches.length > 1) {
-    console.error(`Ambiguous target "${target}" — ${matches.length} matches:`);
-    for (const m of matches) console.error(`  - ${formatPeer(m)}`);
-    console.error('Use a longer id prefix to disambiguate.');
-    return 1;
-  }
-
-  const target_ = matches[0]!;
-  const fromSessionId = findCurrentSessionId(stateDir) || 'cli';
+  const target_ = resolved.peer;
   const fromRec = loadSessions(stateDir).find((s) => s.sessionId === fromSessionId);
   const fromTitle = fromRec?.title;
-  const fromLabel = fromTitle
-    ? `${shortId(fromSessionId)} [${fromRec?.target || 'cli'}] "${fromTitle}"`
-    : `${shortId(fromSessionId)} [${fromRec?.target || 'cli'}]`;
+  const fromTarget = fromRec?.target || common.targetHint;
+  const fromRole = fromRec?.role;
+  const fromLabel = formatFromLabel(fromSessionId, fromRec, common.targetHint);
+  const threadId = newThreadId();
+  const ts = nowIso();
 
   if (!queueOnly) {
-    const wake = await wakePeerSession(target_, fromLabel, message);
+    const wake = await wakePeerSession(target_, fromLabel, message, {
+      meta: { kind: 'notify', threadId },
+    });
     if (wake.delivered) {
-      console.log(
-        `Woke & delivered to ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" via ${wake.transport} (${wake.detail}).`
-      );
+      appendThreadEntry(stateDir, {
+        id: newMessageId(),
+        threadId,
+        kind: 'notify',
+        ts,
+        fromSessionId,
+        fromTitle,
+        fromTarget,
+        fromRole,
+        toSessionId: target_.sessionId,
+        toTitle: target_.title,
+        toTarget: target_.target,
+        toRole: target_.role,
+        message,
+        delivery: 'woke',
+        transport: wake.transport,
+      });
+      if (common.json) {
+        printJson({
+          ok: true,
+          threadId,
+          delivery: 'woke',
+          transport: wake.transport,
+          detail: wake.detail,
+          to: {
+            sessionId: target_.sessionId,
+            shortId: shortId(target_.sessionId),
+            target: target_.target || 'claude',
+            role: target_.role || null,
+            title: target_.title,
+          },
+        });
+      } else {
+        console.log(
+          `Woke & delivered to ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" via ${wake.transport} (${wake.detail}).`
+        );
+      }
       return 0;
     }
+
     appendInbox(stateDir, target_.sessionId, {
-      ts: nowIso(),
+      ts,
       fromSessionId,
       fromTitle,
+      fromTarget,
+      fromRole,
       message,
+      kind: 'notify',
+      threadId,
     });
-    console.log(
-      `Active wake unavailable (${wake.detail}); queued in SVS inbox for ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" (delivered on next tool/prompt).`
-    );
+    appendThreadEntry(stateDir, {
+      id: newMessageId(),
+      threadId,
+      kind: 'notify',
+      ts,
+      fromSessionId,
+      fromTitle,
+      fromTarget,
+      fromRole,
+      toSessionId: target_.sessionId,
+      toTitle: target_.title,
+      toTarget: target_.target,
+      toRole: target_.role,
+      message,
+      delivery: 'queued',
+      transport: wake.transport,
+    });
+    if (common.json) {
+      printJson({
+        ok: true,
+        threadId,
+        delivery: 'queued',
+        transport: wake.transport,
+        detail: wake.detail,
+        to: {
+          sessionId: target_.sessionId,
+          shortId: shortId(target_.sessionId),
+          target: target_.target || 'claude',
+          role: target_.role || null,
+          title: target_.title,
+        },
+      });
+    } else {
+      console.log(
+        `Active wake unavailable (${wake.detail}); queued in SVS inbox for ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" (delivered on next tool/prompt).`
+      );
+    }
     return 0;
   }
 
   appendInbox(stateDir, target_.sessionId, {
-    ts: nowIso(),
+    ts,
     fromSessionId,
     fromTitle,
+    fromTarget,
+    fromRole,
     message,
+    kind: 'notify',
+    threadId,
   });
-  console.log(
-    `Queued message for ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" (delivered on next tool/prompt).`
-  );
+  appendThreadEntry(stateDir, {
+    id: newMessageId(),
+    threadId,
+    kind: 'notify',
+    ts,
+    fromSessionId,
+    fromTitle,
+    fromTarget,
+    fromRole,
+    toSessionId: target_.sessionId,
+    toTitle: target_.title,
+    toTarget: target_.target,
+    toRole: target_.role,
+    message,
+    delivery: 'queued',
+    transport: 'queue-only',
+  });
+  if (common.json) {
+    printJson({
+      ok: true,
+      threadId,
+      delivery: 'queued',
+      transport: 'queue-only',
+      to: {
+        sessionId: target_.sessionId,
+        shortId: shortId(target_.sessionId),
+        target: target_.target || 'claude',
+        role: target_.role || null,
+        title: target_.title,
+      },
+    });
+  } else {
+    console.log(
+      `Queued message for ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" (delivered on next tool/prompt).`
+    );
+  }
   return 0;
 }
 
-function cmdLocks(stateDir: string, args: string[]): number {
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForThreadReply(
+  stateDir: string,
+  threadId: string,
+  afterTsIso: string,
+  excludeSessionId: string,
+  waitMs: number
+): Promise<ThreadEntry | null> {
+  const deadline = Date.now() + waitMs;
+  const threadsPath = getThreadsPath(stateDir);
+  let lastSize = -1;
+  let lastMtimeMs = -1;
+
+  while (Date.now() <= deadline) {
+    try {
+      if (existsSync(threadsPath)) {
+        const st = statSync(threadsPath);
+        if (st.size !== lastSize || st.mtimeMs !== lastMtimeMs) {
+          lastSize = st.size;
+          lastMtimeMs = st.mtimeMs;
+          const replies = findRepliesForThread(stateDir, threadId, afterTsIso, excludeSessionId);
+          if (replies.length > 0) return replies[replies.length - 1]!;
+        }
+      }
+    } catch {}
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    await sleep(Math.min(150, remaining));
+  }
+  return null;
+}
+
+async function cmdAsk(stateDir: string, args: string[], common: CommonFlags): Promise<number> {
+  let queueOnly = false;
+  let forceWait = false;
+  let waitMs = 0;
+  let waitRequested = false;
+  const positional: string[] = [];
+
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === '--queue-only' || a === '--passive') {
+      queueOnly = true;
+    } else if (a === '--force-wait') {
+      forceWait = true;
+    } else if (a === '--wait') {
+      waitRequested = true;
+      const next = args[i + 1];
+      if (next && /^\d+(?:\.\d+)?(?:ms|s|m)?$/i.test(next)) {
+        waitMs = parseDurationMs(next, 60_000);
+        i++;
+      } else {
+        waitMs = 60_000;
+      }
+    } else if (a.startsWith('--wait=')) {
+      waitRequested = true;
+      waitMs = parseDurationMs(a.slice('--wait='.length), 60_000);
+    } else {
+      positional.push(a);
+    }
+  }
+
+  if (waitRequested && (!Number.isFinite(waitMs) || waitMs <= 0)) {
+    const msg = '--wait must be a positive duration like 30s, 60s, 2m, or 500ms.';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  if (positional.length < 2) {
+    const msg = 'Usage: peers ask [--wait [60s]] [--force-wait] [--queue-only] <id|@role|title|target> "<question>"';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  const targetArg = positional[0]!;
+  const question = positional.slice(1).join(' ');
+  if (!question.trim()) {
+    const msg = 'Empty question — nothing to send.';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  const fromSessionId = findCurrentSessionId(stateDir, common.fromSession, common.targetHint) || 'cli';
+  const resolved = resolveTargetPeer(stateDir, targetArg, fromSessionId === 'cli' ? null : fromSessionId);
+  if (!resolved.peer) {
+    if (common.json) {
+      printJson({ ok: false, error: resolved.error, matches: resolved.matches?.map((m) => formatPeer(m)) });
+    } else {
+      console.error(resolved.error);
+      if (resolved.matches) {
+        for (const m of resolved.matches) console.error(`  - ${formatPeer(m)}`);
+      }
+    }
+    return 1;
+  }
+
+  const target_ = resolved.peer;
+  const fromRec = loadSessions(stateDir).find((s) => s.sessionId === fromSessionId);
+  const fromTitle = fromRec?.title;
+  const fromTarget = fromRec?.target || common.targetHint;
+  const fromRole = fromRec?.role;
+  const fromLabel = formatFromLabel(fromSessionId, fromRec, common.targetHint);
+  const threadId = newThreadId();
+  const msgId = newMessageId();
+  const ts = nowIso();
+
+  let delivery: 'woke' | 'queued' = 'queued';
+  let transport = 'queue-only';
+  let detail = 'queued via --queue-only';
+
+  if (!queueOnly) {
+    const wake = await wakePeerSession(target_, fromLabel, question, {
+      meta: { kind: 'ask', threadId },
+    });
+    transport = wake.transport;
+    detail = wake.detail;
+    if (wake.delivered) {
+      delivery = 'woke';
+    } else {
+      appendInbox(stateDir, target_.sessionId, {
+        ts,
+        fromSessionId,
+        fromTitle,
+        fromTarget,
+        fromRole,
+        message: question,
+        kind: 'ask',
+        threadId,
+      });
+    }
+  } else {
+    appendInbox(stateDir, target_.sessionId, {
+      ts,
+      fromSessionId,
+      fromTitle,
+      fromTarget,
+      fromRole,
+      message: question,
+      kind: 'ask',
+      threadId,
+    });
+  }
+
+  appendThreadEntry(stateDir, {
+    id: msgId,
+    threadId,
+    kind: 'ask',
+    ts,
+    fromSessionId,
+    fromTitle,
+    fromTarget,
+    fromRole,
+    toSessionId: target_.sessionId,
+    toTitle: target_.title,
+    toTarget: target_.target,
+    toRole: target_.role,
+    message: question,
+    delivery,
+    transport,
+  });
+
+  // Fast-fail when --wait was asked on an unwoken/inbox-only target (avoids burning 60s on idle Cursor IDE).
+  if (waitRequested && delivery !== 'woke' && !forceWait) {
+    if (common.json) {
+      printJson({
+        ok: true,
+        status: 'queued_no_wake',
+        threadId,
+        delivery,
+        transport,
+        detail,
+        reply: null,
+        hint: `Target was not actively woken (${detail}). Check later via \`peers history --thread ${threadId}\` or re-run with --force-wait.`,
+      });
+    } else {
+      console.log(
+        `Asked ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" on thread ${threadId} (queued — active wake unavailable: ${detail}).\n` +
+          `Skipped --wait to avoid idle timeout (pass --force-wait to wait anyway). Check replies later with: peers history --thread ${threadId}`
+      );
+    }
+    return 0;
+  }
+
+  if (!waitRequested) {
+    if (common.json) {
+      printJson({
+        ok: true,
+        status: delivery === 'woke' ? 'woke_no_wait' : 'queued_no_wait',
+        threadId,
+        delivery,
+        transport,
+        detail,
+        reply: null,
+      });
+    } else {
+      console.log(
+        delivery === 'woke'
+          ? `Asked & woke ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" on thread ${threadId} via ${transport}. Check replies with: peers history --thread ${threadId}`
+          : `Queued question for ${shortId(target_.sessionId)} [${target_.target || 'claude'}] "${target_.title}" on thread ${threadId} (${detail}).`
+      );
+    }
+    return 0;
+  }
+
+  const reply = await waitForThreadReply(stateDir, threadId, ts, fromSessionId, waitMs);
+  if (reply) {
+    if (common.json) {
+      printJson({
+        ok: true,
+        status: 'replied',
+        threadId,
+        delivery,
+        transport,
+        reply: {
+          id: reply.id,
+          ts: reply.ts,
+          fromSessionId: reply.fromSessionId,
+          fromTitle: reply.fromTitle || null,
+          fromTarget: reply.fromTarget || null,
+          fromRole: reply.fromRole || null,
+          message: reply.message,
+        },
+      });
+    } else {
+      const fromTag = reply.fromRole ? ` [@${reply.fromRole}]` : '';
+      console.log(
+        `Reply on thread ${threadId} from ${shortId(reply.fromSessionId)}${fromTag} [${reply.fromTarget || 'peer'}]:\n${reply.message}`
+      );
+    }
+    return 0;
+  }
+
+  if (common.json) {
+    printJson({
+      ok: false,
+      status: 'timeout',
+      threadId,
+      delivery,
+      transport,
+      waitMs,
+      reply: null,
+    });
+  } else {
+    console.error(
+      `Timed out after ${Math.round(waitMs / 1000)}s waiting for reply on thread ${threadId}. Check later with: peers history --thread ${threadId}`
+    );
+  }
+  return 3;
+}
+
+async function cmdReply(stateDir: string, args: string[], common: CommonFlags): Promise<number> {
+  let noWake = false;
+  let queueOnly = false;
+  const positional: string[] = [];
+
+  for (const a of args) {
+    if (a === '--no-wake') noWake = true;
+    else if (a === '--queue-only' || a === '--passive') queueOnly = true;
+    else positional.push(a);
+  }
+
+  if (positional.length < 2) {
+    const msg = 'Usage: peers reply [--no-wake] [--queue-only] <threadId> "<answer>"';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  const threadId = positional[0]!;
+  const answer = positional.slice(1).join(' ');
+  if (!answer.trim()) {
+    const msg = 'Empty reply — nothing to send.';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  const threadEntries = readThreadEntries(stateDir, { threadId, limit: 100 });
+  if (threadEntries.length === 0) {
+    const msg = `Thread "${threadId}" not found in .claude/state/threads.jsonl. Run \`peers history\`.`;
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
+    return 1;
+  }
+
+  const fromSessionId = findCurrentSessionId(stateDir, common.fromSession, common.targetHint) || 'cli';
+  // Find the latest message in the thread from someone else (fallback to root ask).
+  const parent =
+    [...threadEntries].reverse().find((e) => e.fromSessionId !== fromSessionId) ||
+    threadEntries[0]!;
+
+  const sessions = loadSessions(stateDir);
+  const fromRec = sessions.find((s) => s.sessionId === fromSessionId);
+  const toSessionId = parent.fromSessionId;
+  const toRec = sessions.find((s) => s.sessionId === toSessionId);
+  const fromLabel = formatFromLabel(fromSessionId, fromRec, common.targetHint);
+  const ts = nowIso();
+  const replyId = newMessageId();
+
+  let delivery: 'woke' | 'queued' | 'recorded' = 'recorded';
+  let transport: string | undefined = 'threads-log';
+  let detail = 'recorded in thread history';
+
+  // Persist reply FIRST so any waiting `peers ask --wait` wakes immediately (<150ms).
+  const entry: ThreadEntry = {
+    id: replyId,
+    threadId,
+    replyTo: parent.id,
+    kind: 'reply',
+    ts,
+    fromSessionId,
+    fromTitle: fromRec?.title,
+    fromTarget: fromRec?.target || common.targetHint,
+    fromRole: fromRec?.role,
+    toSessionId,
+    toTitle: toRec?.title || parent.fromTitle,
+    toTarget: toRec?.target || parent.fromTarget,
+    toRole: toRec?.role || parent.fromRole,
+    message: answer,
+    delivery,
+    transport,
+  };
+  appendThreadEntry(stateDir, entry);
+
+  // Also deliver to requester if they are a registered peer session (anti-loop reply meta).
+  if (!noWake && toRec && toSessionId !== 'cli' && toSessionId !== fromSessionId) {
+    if (!queueOnly) {
+      const wake = await wakePeerSession(toRec, fromLabel, answer, {
+        meta: { kind: 'reply', threadId, replyTo: parent.id },
+      });
+      transport = wake.transport;
+      detail = wake.detail;
+      if (wake.delivered) {
+        delivery = 'woke';
+      } else {
+        delivery = 'queued';
+        appendInbox(stateDir, toRec.sessionId, {
+          ts,
+          fromSessionId,
+          fromTitle: fromRec?.title,
+          fromTarget: fromRec?.target || common.targetHint,
+          fromRole: fromRec?.role,
+          message: answer,
+          kind: 'reply',
+          threadId,
+          replyTo: parent.id,
+        });
+      }
+    } else {
+      delivery = 'queued';
+      transport = 'queue-only';
+      detail = 'queued via --queue-only';
+      appendInbox(stateDir, toRec.sessionId, {
+        ts,
+        fromSessionId,
+        fromTitle: fromRec?.title,
+        fromTarget: fromRec?.target || common.targetHint,
+        fromRole: fromRec?.role,
+        message: answer,
+        kind: 'reply',
+        threadId,
+        replyTo: parent.id,
+      });
+    }
+  }
+
+  if (common.json) {
+    printJson({
+      ok: true,
+      id: replyId,
+      threadId,
+      replyTo: parent.id,
+      toSessionId,
+      delivery,
+      transport,
+      detail,
+    });
+  } else {
+    console.log(
+      `Replied on thread ${threadId} -> ${shortId(toSessionId)} (${delivery}${transport ? ` via ${transport}` : ''}).`
+    );
+  }
+  return 0;
+}
+
+function cmdHistory(stateDir: string, args: string[], common: CommonFlags): number {
+  const threadId = parseFlag(args, '--thread');
+  const limitRaw = Number(parseFlag(args, '--limit', '20') || '20');
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 20;
+  const entries = readThreadEntries(stateDir, { threadId, limit });
+
+  if (common.json) {
+    printJson({
+      threadId: threadId || null,
+      count: entries.length,
+      entries,
+    });
+    return 0;
+  }
+
+  if (entries.length === 0) {
+    console.log(
+      threadId
+        ? `No messages found for thread ${threadId}.`
+        : 'No peer conversation history recorded yet (.claude/state/threads.jsonl).'
+    );
+    return 0;
+  }
+
+  console.log(
+    threadId
+      ? `Thread ${threadId} (${entries.length} message${entries.length === 1 ? '' : 's'}, oldest first):`
+      : `Recent peer conversations (${entries.length}, newest first):`
+  );
+  for (const e of entries) {
+    const fromRole = e.fromRole ? `@${e.fromRole} ` : '';
+    const toRole = e.toRole ? `@${e.toRole} ` : '';
+    const from = `${fromRole}${shortId(e.fromSessionId)}[${e.fromTarget || 'cli'}]`;
+    const to = `${toRole}${shortId(e.toSessionId)}[${e.toTarget || 'peer'}]`;
+    const tag = e.kind.toUpperCase();
+    const via = e.transport ? ` via ${e.transport}` : '';
+    console.log(`  [${e.ts}] ${e.threadId} ${tag} ${from} -> ${to} (${e.delivery}${via}): ${e.message}`);
+  }
+  return 0;
+}
+
+function cmdLocks(stateDir: string, args: string[], common: CommonFlags): number {
   const minutes = Number(parseFlag(args, '--minutes', '10') || '10');
   if (!Number.isFinite(minutes) || minutes <= 0) {
-    console.error('--minutes must be a positive number.');
+    const msg = '--minutes must be a positive number.';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
     return 1;
   }
   const projectDir = getProjectDir();
   const sessions = loadSessions(stateDir);
   const sessById = new Map(sessions.map((s) => [s.sessionId, s]));
-
   const leases = listActiveLeases(stateDir);
+  const windowMs = minutes * 60 * 1000;
+  const touches = tailFileTouches(stateDir, 1000).filter((t) => ageMs(t.ts) <= windowMs);
+
+  type Row = { file: string; sessionId: string; ts: string; tool: string };
+  const byFile = new Map<string, Row>();
+  for (const t of touches) {
+    const prev = byFile.get(t.file);
+    if (!prev || Date.parse(t.ts) > Date.parse(prev.ts)) {
+      byFile.set(t.file, { file: t.file, sessionId: t.sessionId, ts: t.ts, tool: t.tool });
+    }
+  }
+  const rows = [...byFile.values()].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
+
+  if (common.json) {
+    printJson({
+      leases: leases.map((l) => {
+        const sess = sessById.get(l.sessionId);
+        const dirty = isFileDirtyInGit(projectDir, l.file);
+        return {
+          file: l.file,
+          sessionId: l.sessionId,
+          shortId: shortId(l.sessionId),
+          target: sess?.target || l.target || 'session',
+          role: sess?.role || null,
+          title: sess?.title || l.title || null,
+          status: sess ? classifyAge(ageMs(sess.lastSeenAt)) : 'idle',
+          dirty,
+          ageSeconds: Math.round(ageMs(l.refreshedAt) / 1000),
+        };
+      }),
+      recentTouches: rows.map((r) => {
+        const sess = sessById.get(r.sessionId);
+        return {
+          file: r.file,
+          sessionId: r.sessionId,
+          shortId: shortId(r.sessionId),
+          target: sess?.target || 'session',
+          tool: r.tool,
+          ageSeconds: Math.round(ageMs(r.ts) / 1000),
+        };
+      }),
+    });
+    return 0;
+  }
+
   if (leases.length > 0) {
     console.log(`Active file leases (${leases.length}):`);
     for (const l of leases) {
@@ -206,23 +1032,11 @@ function cmdLocks(stateDir: string, args: string[]): number {
     console.log('Active file leases: none.');
   }
 
-  const windowMs = minutes * 60 * 1000;
-  const touches = tailFileTouches(stateDir, 1000).filter((t) => ageMs(t.ts) <= windowMs);
-  if (touches.length === 0) {
+  if (rows.length === 0) {
     console.log(`No file touches in the last ${minutes}min.`);
     return 0;
   }
 
-  type Row = { file: string; sessionId: string; ts: string; tool: string };
-  const byFile = new Map<string, Row>();
-  for (const t of touches) {
-    const prev = byFile.get(t.file);
-    if (!prev || Date.parse(t.ts) > Date.parse(prev.ts)) {
-      byFile.set(t.file, { file: t.file, sessionId: t.sessionId, ts: t.ts, tool: t.tool });
-    }
-  }
-
-  const rows = [...byFile.values()].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
   console.log(`\nRecent file touches (${minutes}min window):`);
   for (const r of rows) {
     const sess = sessById.get(r.sessionId);
@@ -237,76 +1051,94 @@ function cmdLocks(stateDir: string, args: string[]): number {
   return 0;
 }
 
-function cmdClaim(stateDir: string, args: string[]): number {
+function cmdClaim(stateDir: string, args: string[], common: CommonFlags): number {
   if (args.length === 0) {
-    console.error('Usage: peers claim <file...>');
+    const msg = 'Usage: peers claim <file...>';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
     return 1;
   }
   const projectDir = getProjectDir();
-  const sessionId = findCurrentSessionId(stateDir) || `cli-${process.pid}`;
+  const sessionId =
+    findCurrentSessionId(stateDir, common.fromSession, common.targetHint) || `cli-${process.pid}`;
   const sess = loadSessions(stateDir).find((s) => s.sessionId === sessionId);
-  let conflicts = 0;
+  const claimed: string[] = [];
+  const conflicts: Array<{ file: string; owner: string }> = [];
 
   for (const raw of args) {
     const rel = toProjectRelativePath(raw, projectDir);
     if (!rel) {
-      console.error(`Skipping outside-project path: ${raw}`);
+      if (!common.json) console.error(`Skipping outside-project path: ${raw}`);
       continue;
     }
     const existing = getFileLease(stateDir, rel);
     if (existing && existing.sessionId !== sessionId) {
       const owner = loadSessions(stateDir).find((s) => s.sessionId === existing.sessionId);
       if (owner && ageMs(owner.lastSeenAt) < ACTIVE_MS) {
-        console.error(
-          `CONFLICT: ${rel} is leased by active peer ${shortId(owner.sessionId)} [${owner.target || 'claude'}] "${owner.title}"`
-        );
-        conflicts++;
+        const ownerDesc = `${shortId(owner.sessionId)} [${owner.target || 'claude'}] "${owner.title}"`;
+        conflicts.push({ file: rel, owner: ownerDesc });
+        if (!common.json) console.error(`CONFLICT: ${rel} is leased by active peer ${ownerDesc}`);
         continue;
       }
     }
     acquireFileLease(stateDir, rel, {
       sessionId,
-      target: sess?.target,
+      target: sess?.target || common.targetHint,
       title: sess?.title || 'cli-claim',
       gitBranch: sess?.gitBranch,
     });
-    console.log(`Claimed lease: ${rel}`);
+    claimed.push(rel);
+    if (!common.json) console.log(`Claimed lease: ${rel}`);
   }
-  return conflicts > 0 ? 2 : 0;
+
+  if (common.json) {
+    printJson({ ok: conflicts.length === 0, sessionId, claimed, conflicts });
+  }
+  return conflicts.length > 0 ? 2 : 0;
 }
 
-function cmdRelease(stateDir: string, args: string[]): number {
+function cmdRelease(stateDir: string, args: string[], common: CommonFlags): number {
   if (args.length === 0) {
-    console.error('Usage: peers release <file...|--all>');
+    const msg = 'Usage: peers release <file...|--all>';
+    if (common.json) printJson({ ok: false, error: msg });
+    else console.error(msg);
     return 1;
   }
   const projectDir = getProjectDir();
   if (args.includes('--all')) {
-    const sessionId = findCurrentSessionId(stateDir);
+    const sessionId = findCurrentSessionId(stateDir, common.fromSession, common.targetHint);
     if (!sessionId) {
-      console.error('Cannot determine current session id. Pass explicit file paths.');
+      const msg = 'Cannot determine current session id. Pass explicit file paths.';
+      if (common.json) printJson({ ok: false, error: msg });
+      else console.error(msg);
       return 1;
     }
     const n = releaseSessionLeases(stateDir, sessionId);
-    console.log(`Released ${n} lease(s) for session ${shortId(sessionId)}.`);
+    if (common.json) printJson({ ok: true, releasedCount: n, sessionId });
+    else console.log(`Released ${n} lease(s) for session ${shortId(sessionId)}.`);
     return 0;
   }
-  let released = 0;
+  const released: string[] = [];
   for (const raw of args) {
     const rel = toProjectRelativePath(raw, projectDir) || raw;
     if (releaseFileLease(stateDir, rel)) {
-      console.log(`Released lease: ${rel}`);
-      released++;
-    } else {
+      released.push(rel);
+      if (!common.json) console.log(`Released lease: ${rel}`);
+    } else if (!common.json) {
       console.log(`No active lease for: ${rel}`);
     }
   }
-  return released > 0 ? 0 : 0;
+  if (common.json) printJson({ ok: true, released });
+  return 0;
 }
 
-function cmdHandoff(stateDir: string, args: string[]): number {
+function cmdHandoff(stateDir: string, args: string[], common: CommonFlags): number {
   const limit = Number(parseFlag(args, '--limit', '10') || '10');
   const entries = readRecentHandoffs(stateDir, Number.isFinite(limit) && limit > 0 ? limit : 10);
+  if (common.json) {
+    printJson({ count: entries.length, handoffs: entries });
+    return 0;
+  }
   if (entries.length === 0) {
     console.log('No cross-model handoffs recorded yet (.claude/state/handoffs.jsonl).');
     return 0;
@@ -321,7 +1153,7 @@ function cmdHandoff(stateDir: string, args: string[]): number {
   return 0;
 }
 
-function cmdCleanup(stateDir: string): number {
+function cmdCleanup(stateDir: string, common: CommonFlags): number {
   ensureStateDirs(stateDir);
   let archived = 0;
   let removed = 0;
@@ -345,10 +1177,8 @@ function cmdCleanup(stateDir: string): number {
     }
   }
 
-  // Prune expired leases
   listActiveLeases(stateDir);
 
-  // Drop empty inbox files older than 7 days.
   const inboxDir = join(stateDir, 'inbox');
   if (existsSync(inboxDir)) {
     try {
@@ -367,7 +1197,8 @@ function cmdCleanup(stateDir: string): number {
     } catch {}
   }
 
-  console.log(`Cleanup done. Archived: ${archived}. Removed: ${removed}.`);
+  if (common.json) printJson({ ok: true, archived, removed });
+  else console.log(`Cleanup done. Archived: ${archived}. Removed: ${removed}.`);
   return 0;
 }
 
@@ -375,41 +1206,59 @@ function usage(): void {
   console.log(`peers — multi-instance coordination CLI (Claude / Codex / Cursor / Grok / Kimi)
 
 Commands:
-  peers list
-  peers notify [--queue-only] <id-prefix-or-title-or-target> "<message>"
-  peers locks [--minutes 10]
-  peers claim <file...>
-  peers release <file...|--all>
-  peers handoff [--limit 10]
-  peers cleanup
+  peers list [--json]
+  peers role <slug|--clear> [--session <id>] [--json]
+  peers notify [--queue-only] <id|@role|title|target> "<message>"
+  peers ask [--wait [60s]] [--force-wait] [--queue-only] <id|@role|title|target> "<question>"
+  peers reply [--no-wake] [--queue-only] <threadId> "<answer>"
+  peers history [--thread <id>] [--limit 20] [--json]
+  peers locks [--minutes 10] [--json]
+  peers claim <file...> [--json]
+  peers release <file...|--all> [--json]
+  peers handoff [--limit 10] [--json]
+  peers cleanup [--json]
 `);
 }
 
 async function main(): Promise<void> {
-  const [, , cmd, ...rest] = process.argv;
+  const [, , cmd, ...rawRest] = process.argv;
+  const common = extractCommonFlags(rawRest);
+  const rest = common.rest;
   const stateDir = getStateDir();
 
   switch (cmd) {
     case 'list':
-      process.exit(cmdList(stateDir));
+      process.exit(cmdList(stateDir, common));
+      break;
+    case 'role':
+      process.exit(cmdRole(stateDir, rest, common));
       break;
     case 'notify':
-      process.exit(await cmdNotify(stateDir, rest));
+      process.exit(await cmdNotify(stateDir, rest, common));
+      break;
+    case 'ask':
+      process.exit(await cmdAsk(stateDir, rest, common));
+      break;
+    case 'reply':
+      process.exit(await cmdReply(stateDir, rest, common));
+      break;
+    case 'history':
+      process.exit(cmdHistory(stateDir, rest, common));
       break;
     case 'locks':
-      process.exit(cmdLocks(stateDir, rest));
+      process.exit(cmdLocks(stateDir, rest, common));
       break;
     case 'claim':
-      process.exit(cmdClaim(stateDir, rest));
+      process.exit(cmdClaim(stateDir, rest, common));
       break;
     case 'release':
-      process.exit(cmdRelease(stateDir, rest));
+      process.exit(cmdRelease(stateDir, rest, common));
       break;
     case 'handoff':
-      process.exit(cmdHandoff(stateDir, rest));
+      process.exit(cmdHandoff(stateDir, rest, common));
       break;
     case 'cleanup':
-      process.exit(cmdCleanup(stateDir));
+      process.exit(cmdCleanup(stateDir, common));
       break;
     case 'help':
     case '--help':

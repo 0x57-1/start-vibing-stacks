@@ -13,7 +13,9 @@
 
 import chalk from 'chalk';
 import * as semver from 'semver';
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
+import { spawnSync } from 'child_process';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'fs';
+import { homedir } from 'os';
 import { dirname, join, relative } from 'path';
 import {
   agentsMdNeedsUpdate,
@@ -25,11 +27,13 @@ import {
   DESIGN_SYSTEM_SKILL_REL,
   hasFrontendLayout,
   hooksExportNeedsUpdate,
+  isBinaryOnPath,
   isMysqlMcp,
   isMysqlMissingEnv,
   mcpExportNeedsUpdate,
   packageManifestNeedsUpdate,
   recentChangesDrifted,
+  SVS_PEERS_MCP_ID,
 } from './targets/index.js';
 import {
   CARGO_SECURITY_FLOORS,
@@ -56,10 +60,21 @@ export interface DoctorReport {
   checks: DoctorCheck[];
 }
 
+export interface WakeCheckOverrides {
+  homeDir?: string;
+  env?: Record<string, string | undefined>;
+  probeBinary?: (bin: string) => boolean;
+  runCommand?: (bin: string, args: string[]) => { status: number | null; stdout: string; stderr: string };
+}
+
 export interface DoctorOptions {
   strict?: boolean;
   json?: boolean;
   ci?: boolean;
+  /** Run passive active-peer wake-up channel diagnostics across all 5 harnesses. */
+  wake?: boolean;
+  /** Internal test overrides for deterministic offline wake diagnostics. */
+  wakeOverrides?: WakeCheckOverrides;
 }
 
 const CLAUDE_MD_WARN_BYTES = 20_480;
@@ -791,12 +806,28 @@ function checkMultiInstanceBus(projectDir: string): DoctorCheck[] {
     } catch {}
   }
 
-  if (corruptSessions > 0 || badHandoffs > 0) {
+  let badThreads = 0;
+  const threadsPath = join(stateDir, 'threads.jsonl');
+  if (existsSync(threadsPath)) {
+    try {
+      for (const line of readFileSync(threadsPath, 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const row = JSON.parse(line) as { threadId?: string; ts?: string };
+          if (!row.threadId || !row.ts) badThreads++;
+        } catch {
+          badThreads++;
+        }
+      }
+    } catch {}
+  }
+
+  if (corruptSessions > 0 || badHandoffs > 0 || badThreads > 0) {
     checks.push({
       id: 'bus.integrity',
       category: 'Multi-Instance',
       severity: 'warn',
-      message: `.claude/state/ has ${corruptSessions} corrupt session(s) and ${badHandoffs} malformed handoff line(s)`,
+      message: `.claude/state/ has ${corruptSessions} corrupt session(s), ${badHandoffs} malformed handoff(s), and ${badThreads} malformed thread line(s)`,
       fix: 'Run `npx tsx .claude/hooks/peers.ts cleanup`.',
     });
   } else {
@@ -807,6 +838,326 @@ function checkMultiInstanceBus(projectDir: string): DoctorCheck[] {
       message: 'Multi-instance bus (.claude/state/) healthy',
     });
   }
+
+  // Verify local zero-dep svs-peers MCP server script if hooks exist
+  const hooksDir = join(projectDir, '.claude', 'hooks');
+  if (existsSync(hooksDir)) {
+    const mcpScript = join(hooksDir, 'svs-mcp.mjs');
+    if (!existsSync(mcpScript)) {
+      checks.push({
+        id: 'bus.mcp-server',
+        category: 'Multi-Instance',
+        severity: 'warn',
+        message: 'Local SVS peer MCP server (.claude/hooks/svs-mcp.mjs) missing',
+        fix: 'Run `npx --yes start-vibing-stacks@latest migrate --apply` to install svs-mcp.mjs and wire `svs-peers` across all 5 targets.',
+      });
+    } else {
+      checks.push({
+        id: 'bus.mcp-server',
+        category: 'Multi-Instance',
+        severity: 'ok',
+        message: 'Local SVS peer MCP server (.claude/hooks/svs-mcp.mjs) installed',
+      });
+    }
+  }
+  return checks;
+}
+
+function isLiveSocketOrPipe(p: string): boolean {
+  if (!p) return false;
+  if (/^\\\\\.\\pipe\\/i.test(p)) return true;
+  try {
+    const st = lstatSync(p);
+    if (st.isSymbolicLink()) return false;
+    return st.isSocket();
+  } catch {
+    return false;
+  }
+}
+
+function defaultRunCmd(bin: string, args: string[]): { status: number | null; stdout: string; stderr: string } {
+  try {
+    const r = spawnSync(bin, args, {
+      encoding: 'utf8',
+      timeout: 3000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: process.platform === 'win32',
+    });
+    return { status: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
+  } catch (err) {
+    return { status: 1, stdout: '', stderr: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * Passive active-peer wake-up diagnostics (`svs doctor --wake`).
+ * Never sends messages or wakes any live agent — only inspects local config, sockets,
+ * CLI capabilities, and MCP wiring so setup gaps are obvious in <200ms.
+ */
+export function checkWakeChannels(
+  projectDir: string,
+  overrides: WakeCheckOverrides = {}
+): DoctorCheck[] {
+  const checks: DoctorCheck[] = [];
+  const env = overrides.env ?? process.env;
+  const home = overrides.homeDir || env['HOME'] || env['USERPROFILE'] || homedir();
+  const hasBin = overrides.probeBinary ?? isBinaryOnPath;
+  const runCmd = overrides.runCommand ?? defaultRunCmd;
+  const sourceRepo = isSvsSourceRepository(projectDir);
+
+  // 0. SVS bus + MCP server wiring
+  const mcpPath = sourceRepo
+    ? join(projectDir, 'stacks', '_shared', 'hooks', 'svs-mcp.mjs')
+    : join(projectDir, '.claude', 'hooks', 'svs-mcp.mjs');
+  const wakePath = sourceRepo
+    ? join(projectDir, 'stacks', '_shared', 'hooks', '_wake.ts')
+    : join(projectDir, '.claude', 'hooks', '_wake.ts');
+
+  if (!existsSync(mcpPath) || !existsSync(wakePath)) {
+    checks.push({
+      id: 'wake.bus-mcp',
+      category: 'Wake',
+      severity: 'warn',
+      message: 'SVS wake/MCP bus files missing in this project (.claude/hooks/_wake.ts or svs-mcp.mjs)',
+      fix: 'Run `npx --yes start-vibing-stacks@latest migrate --apply` to install _wake.ts, peers.ts v2.1+, and svs-mcp.mjs.',
+    });
+  } else if (sourceRepo) {
+    checks.push({
+      id: 'wake.bus-mcp',
+      category: 'Wake',
+      severity: 'ok',
+      message: 'SVS wake engine (_wake.ts) & zero-dep MCP server (svs-mcp.mjs) present in source repository',
+    });
+  } else {
+    const wiredTargets: string[] = [];
+    const missingTargets: string[] = [];
+    const jsonChecks: Array<[string, string]> = [
+      ['claude', join(projectDir, '.mcp.json')],
+      ['cursor', join(projectDir, '.cursor', 'mcp.json')],
+      ['kimi', join(projectDir, '.kimi-code', 'mcp.json')],
+    ];
+    for (const [label, file] of jsonChecks) {
+      if (existsSync(file) && readFileSync(file, 'utf8').includes(`"${SVS_PEERS_MCP_ID}"`)) {
+        wiredTargets.push(label);
+      } else {
+        missingTargets.push(label);
+      }
+    }
+    const tomlChecks: Array<[string, string]> = [
+      ['codex', join(projectDir, '.codex', 'config.toml')],
+      ['grok', join(projectDir, '.grok', 'config.toml')],
+    ];
+    for (const [label, file] of tomlChecks) {
+      if (existsSync(file) && /\[mcp_servers\.["']?svs-peers["']?\]|svs-mcp\.mjs/.test(readFileSync(file, 'utf8'))) {
+        wiredTargets.push(label);
+      } else {
+        missingTargets.push(label);
+      }
+    }
+
+    checks.push({
+      id: 'wake.bus-mcp',
+      category: 'Wake',
+      severity: missingTargets.length === 0 ? 'ok' : 'warn',
+      message:
+        missingTargets.length === 0
+          ? `svs-peers local MCP wired across all 5 targets (${wiredTargets.join(', ')})`
+          : `svs-peers local MCP wired in [${wiredTargets.join(', ') || 'none'}]; missing in [${missingTargets.join(', ')}]`,
+      ...(missingTargets.length > 0
+        ? { fix: 'Run `npx --yes start-vibing-stacks@latest migrate --apply` to register svs-peers MCP in all 5 targets.' }
+        : {}),
+    });
+  }
+
+  // 1. Claude Code (CLAUDE_CODE_MESSAGING_SOCKET + CLI version >= 2.1.224)
+  const envClaudeSock = (env['CLAUDE_CODE_MESSAGING_SOCKET'] || '').trim();
+  let liveClaudeSessionSockets = 0;
+  const sessDir = join(projectDir, '.claude', 'state', 'sessions');
+  if (existsSync(sessDir)) {
+    try {
+      for (const f of readdirSync(sessDir)) {
+        if (!f.endsWith('.json')) continue;
+        try {
+          const rec = JSON.parse(readFileSync(join(sessDir, f), 'utf8')) as {
+            target?: string;
+            messagingSocket?: string;
+          };
+          if ((rec.target || 'claude') === 'claude' && rec.messagingSocket && isLiveSocketOrPipe(rec.messagingSocket)) {
+            liveClaudeSessionSockets++;
+          }
+        } catch {}
+      }
+    } catch {}
+  }
+
+  if (envClaudeSock && isLiveSocketOrPipe(envClaudeSock)) {
+    checks.push({
+      id: 'wake.claude',
+      category: 'Wake',
+      severity: 'ok',
+      message: `Claude Code: READY (wake:socket active via CLAUDE_CODE_MESSAGING_SOCKET)`,
+    });
+  } else if (liveClaudeSessionSockets > 0) {
+    checks.push({
+      id: 'wake.claude',
+      category: 'Wake',
+      severity: 'ok',
+      message: `Claude Code: READY (${liveClaudeSessionSockets} live session socket(s) registered in .claude/state/sessions/)`,
+    });
+  } else if (hasBin('claude')) {
+    const v = runCmd('claude', ['--version']);
+    const verMatch = /(\d+\.\d+\.\d+)/.exec(`${v.stdout} ${v.stderr}`);
+    const parsed = verMatch?.[1] ? semver.valid(verMatch[1]) : null;
+    if (parsed && semver.lt(parsed, '2.1.224')) {
+      checks.push({
+        id: 'wake.claude',
+        category: 'Wake',
+        severity: 'warn',
+        message: `Claude Code ${parsed}: below v2.1.224 inbox-socket floor (will fall back to SVS inbox)`,
+        fix: 'Upgrade Claude Code to >= 2.1.224 (`claude update` or `npm i -g @anthropic-ai/claude-code@latest`).',
+      });
+    } else {
+      checks.push({
+        id: 'wake.claude',
+        category: 'Wake',
+        severity: 'ok',
+        message: `Claude Code${parsed ? ` ${parsed}` : ''}: installed (socket auto-captured on SessionStart unless --bare)`,
+      });
+    }
+  } else {
+    checks.push({
+      id: 'wake.claude',
+      category: 'Wake',
+      severity: 'ok',
+      message: 'Claude Code: not installed on PATH (skipped)',
+    });
+  }
+
+  // 2. OpenAI Codex CLI (`codex queue --thread` >= 0.149.0)
+  if (hasBin('codex')) {
+    const q = runCmd('codex', ['queue', '--help']);
+    if (q.status === 0) {
+      const v = runCmd('codex', ['--version']);
+      const ver = /(\d+\.\d+\.\d+)/.exec(`${v.stdout} ${v.stderr}`)?.[1];
+      checks.push({
+        id: 'wake.codex',
+        category: 'Wake',
+        severity: 'ok',
+        message: `Codex CLI${ver ? ` ${ver}` : ''}: READY (wake:cli — \`codex queue --thread\` supported)`,
+      });
+    } else {
+      checks.push({
+        id: 'wake.codex',
+        category: 'Wake',
+        severity: 'warn',
+        message: 'Codex CLI: installed, but `codex queue` subcommand is unavailable (will fall back to SVS inbox)',
+        fix: 'Upgrade OpenAI Codex CLI to >= 0.149.0 (`npm i -g @openai/codex@latest` or `brew upgrade codex`).',
+      });
+    }
+  } else {
+    checks.push({
+      id: 'wake.codex',
+      category: 'Wake',
+      severity: 'ok',
+      message: 'Codex CLI: not installed on PATH (skipped)',
+    });
+  }
+
+  // 3. Grok Build (`[cli] use_leader = true` + `~/.grok/leader.sock`)
+  const grokSocket = (env['GROK_LEADER_SOCKET'] || '').trim() || join(home, '.grok', 'leader.sock');
+  const grokSocketLive = isLiveSocketOrPipe(grokSocket);
+  const grokCfgPath = join(home, '.grok', 'config.toml');
+  const grokCfg = existsSync(grokCfgPath) ? readFileSync(grokCfgPath, 'utf8') : '';
+  const grokUseLeader = /^\s*use_leader\s*=\s*true\b/m.test(grokCfg);
+
+  if (grokSocketLive) {
+    checks.push({
+      id: 'wake.grok',
+      category: 'Wake',
+      severity: 'ok',
+      message: `Grok Build: READY (wake:leader live at ${grokSocket})`,
+    });
+  } else if (hasBin('grok') || existsSync(grokCfgPath)) {
+    checks.push({
+      id: 'wake.grok',
+      category: 'Wake',
+      severity: 'warn',
+      message: grokUseLeader
+        ? `Grok Build: use_leader = true configured, but leader socket not active (${grokSocket})`
+        : 'Grok Build: leader mode disabled — idle peers will fall back to SVS inbox',
+      fix: grokUseLeader
+        ? 'Start a Grok session (`grok` or `grok --leader`, without `--sandbox`) to bring up ~/.grok/leader.sock.'
+        : 'Add `[cli]` with `use_leader = true` to ~/.grok/config.toml (or launch with `grok --leader`).',
+    });
+  } else {
+    checks.push({
+      id: 'wake.grok',
+      category: 'Wake',
+      severity: 'ok',
+      message: 'Grok Build: not installed on PATH (skipped)',
+    });
+  }
+
+  // 4. Kimi Code (local KAP HTTP REST server in ~/.kimi-code/server/instances/*.json + server.token)
+  const kimiHome = join(home, '.kimi-code');
+  const kimiInstDir = join(kimiHome, 'server', 'instances');
+  const kimiTokenPath = join(kimiHome, 'server.token');
+  let kimiLiveCount = 0;
+  if (existsSync(kimiInstDir)) {
+    try {
+      for (const f of readdirSync(kimiInstDir)) {
+        if (!f.endsWith('.json')) continue;
+        try {
+          const j = JSON.parse(readFileSync(join(kimiInstDir, f), 'utf8')) as {
+            url?: string;
+            host?: string;
+            port?: number;
+          };
+          if (j.url || (j.host && j.port)) kimiLiveCount++;
+        } catch {}
+      }
+    } catch {}
+  }
+  const hasKimiToken = existsSync(kimiTokenPath) && readFileSync(kimiTokenPath, 'utf8').trim().length > 0;
+
+  if (kimiLiveCount > 0 && hasKimiToken) {
+    checks.push({
+      id: 'wake.kimi',
+      category: 'Wake',
+      severity: 'ok',
+      message: `Kimi Code: READY (wake:kap — ${kimiLiveCount} local KAP server instance(s) + server.token)`,
+    });
+  } else if (hasBin('kimi') || existsSync(kimiHome)) {
+    checks.push({
+      id: 'wake.kimi',
+      category: 'Wake',
+      severity: 'warn',
+      message:
+        kimiLiveCount > 0 && !hasKimiToken
+          ? 'Kimi Code: KAP instance found, but ~/.kimi-code/server.token is missing'
+          : 'Kimi Code: no live KAP server instance (~/.kimi-code/server/instances/) — plain CLI falls back to SVS inbox',
+      fix: 'Open Kimi Desktop or run `kimi web` to expose the local loopback KAP REST server.',
+    });
+  } else {
+    checks.push({
+      id: 'wake.kimi',
+      category: 'Wake',
+      severity: 'ok',
+      message: 'Kimi Code: not installed on PATH (skipped)',
+    });
+  }
+
+  // 5. Cursor (Cloud Agents API via CURSOR_API_KEY; local IDE is inbox-only by platform design)
+  const hasCursorKey = Boolean((env['CURSOR_API_KEY'] || '').trim());
+  checks.push({
+    id: 'wake.cursor',
+    category: 'Wake',
+    severity: 'ok',
+    message: hasCursorKey
+      ? 'Cursor: Cloud Agents (bc-*) READY via CURSOR_API_KEY; local IDE uses lossless SVS inbox (postToolUse/sessionStart)'
+      : 'Cursor: local IDE uses lossless SVS inbox (no external wake IPC); set CURSOR_API_KEY to enable Cloud Agents (bc-*) wake/steer',
+  });
+
   return checks;
 }
 
@@ -1172,6 +1523,17 @@ function checkFrontendHealth(projectDir: string): DoctorCheck[] {
 }
 
 export function runDoctor(projectDir: string, opts: DoctorOptions = {}): DoctorReport {
+  if (opts.wake) {
+    const checks = checkWakeChannels(projectDir, opts.wakeOverrides);
+    const counts = {
+      ok: checks.filter((c) => c.severity === 'ok').length,
+      warn: checks.filter((c) => c.severity === 'warn').length,
+      fail: checks.filter((c) => c.severity === 'fail').length,
+    };
+    const ok = counts.fail === 0 && (!opts.strict || counts.warn === 0);
+    return { projectDir, ok, counts, checks };
+  }
+
   const sourceRepository = isSvsSourceRepository(projectDir);
   const checks: DoctorCheck[] = sourceRepository
     ? [

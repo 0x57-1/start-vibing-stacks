@@ -6,6 +6,7 @@
  * Detects project stack, validates requirements, and configures agents.
  */
 
+import { spawnSync } from 'child_process';
 import { existsSync, readFileSync } from 'fs';
 import { join, basename, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
@@ -50,13 +51,32 @@ const FLAGS = {
   ci: args.includes('--ci'),
   strict: args.includes('--strict'),
   json: args.includes('--json'),
+  wake: args.includes('--wake'),
   safe: args.includes('--safe'),
   target: parseFlagValue('--target'),
+  project: parseFlagValue('--project'),
 };
 
 if (FLAGS.version) {
   console.log(PKG_VERSION);
   process.exit(0);
+}
+
+// Subcommand: mcp — local zero-dep stdio MCP server for multi-instance coordination.
+// Runs BEFORE version-check so stdout stays 100% pure JSON-RPC 2.0.
+if (SUBCOMMAND === 'mcp' && !FLAGS.help) {
+  const projectDir = resolve(FLAGS.project || process.cwd());
+  const localScript = join(projectDir, '.claude', 'hooks', 'svs-mcp.mjs');
+  const bundledScript = join(CLI_ROOT, 'stacks', '_shared', 'hooks', 'svs-mcp.mjs');
+  const scriptPath = existsSync(localScript) ? localScript : bundledScript;
+  const mcpArgs = [scriptPath, '--project', projectDir];
+  if (FLAGS.target) mcpArgs.push('--target', FLAGS.target);
+  const res = spawnSync(process.execPath, mcpArgs, {
+    cwd: projectDir,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
+    stdio: 'inherit',
+  });
+  process.exit(res.status ?? 0);
 }
 
 if (!FLAGS.help) {
@@ -82,12 +102,18 @@ if (FLAGS.help) {
                       (npm publish alone does NOT update project .claude/)
     doctor | check    Offline health & CI drift check (skills spec, CLAUDE.md budget,
                       Cursor/Codex/Kimi/Grok MCP schemas, hooks parity, CVE watchlist)
+                      Pass --wake for passive active-peer wake-up channel diagnostics.
+    mcp               Start the zero-dep local stdio MCP server (svs-peers) exposing
+                      list_peers, set_peer_role, notify_peer, ask_peer, reply_peer,
+                      peer_locks, and peer_history over JSON-RPC 2.0.
 
   ${chalk.bold('Options:')}
     --force           Overwrite existing configuration (default command)
     --apply           Apply updates (migrate command)
-    --target <id>     migrate only: claude | kimi | grok | codex | cursor | all (default: all)
+    --target <id>     migrate/mcp: claude | kimi | grok | codex | cursor | all (default: all)
                       (migrate always prints TARGET STATUS)
+    --project <dir>   mcp: explicit project root directory (defaults to cwd)
+    --wake            doctor/check: diagnose native active peer wake channels across all 5 CLIs
     --ci              doctor/check: non-zero exit on errors (pair with --strict for warnings)
     --strict          doctor/check: treat warnings as failures
     --json            doctor/check: emit machine-readable JSON report
@@ -125,6 +151,7 @@ if (SUBCOMMAND === 'doctor' || SUBCOMMAND === 'check') {
     strict: FLAGS.strict,
     ci: FLAGS.ci,
     json: FLAGS.json,
+    wake: FLAGS.wake,
   });
   if (FLAGS.json) {
     console.log(JSON.stringify(report, null, 2));

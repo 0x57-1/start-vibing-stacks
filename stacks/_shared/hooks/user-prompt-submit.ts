@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.42.0
+// @sv-version: 1.43.0
 /**
  * UserPromptSubmit Hook — Start Vibing Stacks
  *
@@ -79,10 +79,12 @@ import { join } from 'path';
 import {
   ACTIVE_MS,
   ageMs,
+  detectCurrentRole,
   detectSvsTarget,
   drainInbox,
   ensureStateDirs,
   extractTitle,
+  formatInboxLine,
   formatPeer,
   getGitBranch,
   getProjectDir,
@@ -164,8 +166,7 @@ try {
 } catch {}
 
 function formatInbox(m: InboxMessage): string {
-  const from = m.fromTitle ? `${shortId(m.fromSessionId)} "${m.fromTitle}"` : shortId(m.fromSessionId);
-  return `  [${m.ts}] from ${from}: ${m.message}`;
+  return formatInboxLine(m);
 }
 
 function buildPeersBlock(
@@ -191,6 +192,7 @@ function buildPeersBlock(
 
   const needsCompactRestore = Boolean(existing?.needsPostCompactReinject);
   const wakeMeta = detectCurrentWakeMeta(existing?.target || target);
+  const envRole = detectCurrentRole();
   heartbeat(stateDir, sessionId, 'UserPromptSubmit', {
     title,
     cwd: PROJECT_DIR,
@@ -199,6 +201,7 @@ function buildPeersBlock(
     nativeSessionDir: existing?.nativeSessionDir || native.nativeSessionDir,
     transcriptPath: existing?.transcriptPath || native.transcriptPath,
     ...wakeMeta,
+    ...(envRole ? { role: envRole } : {}),
     lastPromptKind: promptKind,
     lastPromptAllowsWorkflow: promptExplicitlyRequestsWorkflow(prompt),
     lastPromptWorkflowMode: classifyWorkflowEligibility(prompt),

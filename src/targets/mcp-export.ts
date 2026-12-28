@@ -15,8 +15,9 @@ import { homedir } from 'os';
 import { dirname, join, resolve } from 'path';
 
 /** Bump when export shape / source merge changes (manifest freshness). */
-export const MCP_EXPORT_VERSION = '2.1.0';
+export const MCP_EXPORT_VERSION = '2.2.0';
 export const GROK_RULES_VERSION = '1.4.0';
+export const SVS_PEERS_MCP_ID = 'svs-peers';
 
 export type ClaudeMcpServers = Record<string, Record<string, unknown>>;
 
@@ -442,9 +443,67 @@ function readProjectStack(projectDir: string): string | null {
   }
 }
 
+/** First-party local zero-dep SVS multi-instance coordination MCP (`svs-mcp.mjs`). */
+export function isSvsPeersMcp(name: string, cfg: Record<string, unknown>): boolean {
+  const n = name.toLowerCase();
+  if (n === SVS_PEERS_MCP_ID || n === 'svs_peers') return true;
+  const args = Array.isArray(cfg.args) ? cfg.args.map(String).join(' ') : '';
+  return /svs-mcp\.mjs/i.test(args);
+}
+
+/** Build a target-tailored local stdio MCP entry pointing at `.claude/hooks/svs-mcp.mjs`. */
+export function buildSvsPeersMcpEntry(
+  target: 'claude' | 'kimi' | 'grok' | 'codex' | 'cursor'
+): Record<string, unknown> {
+  if (target === 'claude') {
+    return {
+      command: 'node',
+      args: ['${CLAUDE_PROJECT_DIR}/.claude/hooks/svs-mcp.mjs', '--target', 'claude'],
+    };
+  }
+  if (target === 'cursor') {
+    return {
+      command: 'node',
+      args: ['${workspaceFolder}/.claude/hooks/svs-mcp.mjs', '--target', 'cursor'],
+    };
+  }
+  return {
+    command: 'node',
+    args: ['.claude/hooks/svs-mcp.mjs', '--target', target],
+  };
+}
+
+/**
+ * Non-destructively ensure `<project>/.mcp.json` registers `svs-peers` for Claude Code
+ * whenever `.claude/hooks/svs-mcp.mjs` is installed in the project.
+ */
+export function ensureClaudeSvsPeersMcp(projectDir: string): boolean {
+  if (!existsSync(join(projectDir, '.claude', 'hooks', 'svs-mcp.mjs'))) return false;
+  const mcpPath = join(projectDir, '.mcp.json');
+  let root: Record<string, unknown> = {};
+  if (existsSync(mcpPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(mcpPath, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        root = parsed as Record<string, unknown>;
+      }
+    } catch {
+      root = {};
+    }
+  }
+  const existingServers =
+    root.mcpServers && typeof root.mcpServers === 'object' && !Array.isArray(root.mcpServers)
+      ? { ...(root.mcpServers as Record<string, Record<string, unknown>>) }
+      : {};
+  existingServers[SVS_PEERS_MCP_ID] = buildSvsPeersMcpEntry('claude');
+  root.mcpServers = existingServers;
+  writeFileSync(mcpPath, JSON.stringify(root, null, 2) + '\n');
+  return true;
+}
+
 /**
  * Drop Claude.ai connectors always; drop Vercel/Next DevTools unless stack is nodejs.
- * A macOS project keeps the Xcode bridge (`xcrun mcpbridge`) and drops the rest.
+ * A macOS/iOS project keeps the Xcode bridge (`xcrun mcpbridge`) and the local `svs-peers` bus.
  */
 export function filterServersForExport(
   servers: ClaudeMcpServers,
@@ -463,7 +522,7 @@ export function filterServersForExport(
       dropped.push(name);
       continue;
     }
-    if ((stackId === 'macos' || stackId === 'ios') && !isXcodeMcp(name, cfg)) {
+    if ((stackId === 'macos' || stackId === 'ios') && !isXcodeMcp(name, cfg) && !isSvsPeersMcp(name, cfg)) {
       dropped.push(name);
       continue;
     }
@@ -772,9 +831,13 @@ export function exportMcpToTargets(
   opts: ExportMcpOptions = {}
 ): McpExportResult {
   const stackId = opts.stack !== undefined ? opts.stack : readProjectStack(projectDir);
+  const hasSvsMcp = existsSync(join(projectDir, '.claude', 'hooks', 'svs-mcp.mjs'));
+  if (hasSvsMcp) {
+    ensureClaudeSvsPeersMcp(projectDir);
+  }
   const loaded = loadProjectMcpServers(projectDir) ?? {};
   const sources = listMcpSourceLabels(projectDir);
-  if (stackId !== 'macos' && stackId !== 'ios' && Object.keys(loaded).length === 0) {
+  if (!hasSvsMcp && stackId !== 'macos' && stackId !== 'ios' && Object.keys(loaded).length === 0) {
     return {
       kimiWritten: false,
       grokWritten: false,
@@ -791,7 +854,7 @@ export function exportMcpToTargets(
 
   const { servers, dropped } = filterServersForExport(loaded, stackId);
 
-  if (Object.keys(servers).length === 0) {
+  if (!hasSvsMcp && Object.keys(servers).length === 0) {
     return {
       kimiWritten: false,
       grokWritten: false,
@@ -809,23 +872,31 @@ export function exportMcpToTargets(
   }
 
   const want = new Set(opts.targets ?? ['kimi', 'grok', 'codex', 'cursor']);
+  const serverCount = hasSvsMcp
+    ? new Set([...Object.keys(servers), SVS_PEERS_MCP_ID]).size
+    : Object.keys(servers).length;
   const result: McpExportResult = {
     kimiWritten: false,
     grokWritten: false,
     codexWritten: false,
     cursorWritten: false,
     grokRulesWritten: false,
-    serverCount: Object.keys(servers).length,
+    serverCount,
     dropped,
     sources,
   };
+
+  const withTargetSvsPeers = (target: 'kimi' | 'grok' | 'codex' | 'cursor'): ClaudeMcpServers =>
+    hasSvsMcp
+      ? { ...servers, [SVS_PEERS_MCP_ID]: buildSvsPeersMcpEntry(target) }
+      : servers;
 
   if (want.has('kimi')) {
     const dest = join(projectDir, '.kimi-code', 'mcp.json');
     mkdirSync(dirname(dest), { recursive: true });
     const existing = readExistingJsonServers(dest);
     for (const d of dropped) delete existing[d];
-    writeFileSync(dest, toKimiMcpJson(servers, existing));
+    writeFileSync(dest, toKimiMcpJson(withTargetSvsPeers('kimi'), existing));
     result.kimiWritten = true;
   }
 
@@ -834,17 +905,17 @@ export function exportMcpToTargets(
     mkdirSync(dirname(dest), { recursive: true });
     const existing = readExistingJsonServers(dest);
     for (const d of dropped) delete existing[d];
-    writeFileSync(dest, toCursorMcpJson(servers, existing));
+    writeFileSync(dest, toCursorMcpJson(withTargetSvsPeers('cursor'), existing));
     result.cursorWritten = true;
   }
 
   if (want.has('codex')) {
-    writeCodexProjectMcpConfig(projectDir, servers);
+    writeCodexProjectMcpConfig(projectDir, withTargetSvsPeers('codex'));
     result.codexWritten = true;
   }
 
   if (want.has('grok')) {
-    writeGrokProjectMcpConfig(projectDir, servers);
+    writeGrokProjectMcpConfig(projectDir, withTargetSvsPeers('grok'));
     result.grokWritten = true;
 
     const rulesDir = join(projectDir, '.grok', 'rules');

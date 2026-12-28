@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 486" width="840" height="486" role="img" aria-label="start-vibing-stacks v3.20.0 CLI demo: auto-detects project stack across 8 stacks including Rust, configures Claude Code, Codex CLI, Cursor, Grok, and Kimi, shows active cross-session wake badges, and verifies health with svs doctor">
-  <title>start-vibing-stacks v3.20.0 &#x2014; 10-second CLI walkthrough</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 486" width="840" height="486" role="img" aria-label="start-vibing-stacks v3.21.0 CLI demo: auto-detects project stack across 8 stacks including Rust, configures Claude Code, Codex CLI, Cursor, Grok, and Kimi, shows active cross-session wake badges and @roles, and verifies health with svs doctor">
+  <title>start-vibing-stacks v3.21.0 &#x2014; 10-second CLI walkthrough</title>
   <defs>
     <linearGradient id="titlebar" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#1E2430"/>
@@ -161,7 +161,7 @@
   <!-- Step 2: Authentic SVS open-right banner -->
   <g class="step-banner">
     <rect x="28" y="88" width="3" height="58" rx="1.5" fill="#9F7AEA"/>
-    <text x="42" y="102" class="mono" xml:space="preserve"><tspan class="coral bold">&#x26A1; </tspan><tspan class="white bold">START VIBING STACKS</tspan><tspan class="dim">  v3.20.0</tspan></text>
+    <text x="42" y="102" class="mono" xml:space="preserve"><tspan class="coral bold">&#x26A1; </tspan><tspan class="white bold">START VIBING STACKS</tspan><tspan class="dim">  v3.21.0</tspan></text>
     <text x="42" y="122" class="mono" xml:space="preserve"><tspan class="orange">PHP</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="green bold">Node</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="blue">Python</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="rust bold">Rust</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="slate">Expo</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="cyan">iOS</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="android">Android</tspan><tspan class="muted"> &#x00B7; </tspan><tspan class="amber">macOS</tspan></text>
     <text x="42" y="142" class="mono dim">One setup for Claude Code, Codex CLI, Cursor, Kimi, and Grok</text>
   </g>

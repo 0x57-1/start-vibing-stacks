@@ -722,4 +722,88 @@ test('v3.19.0: Cursor cli.json allows cargo/rustc/rustup and Rust MCP gating sco
   }
 });
 
+test('v3.21.0: runDoctor --wake diagnoses ready & misconfigured wake channels passively across all 5 CLIs', () => {
+  const dir = makeTempDir('doctor-wake');
+  const fakeHome = makeTempDir('doctor-wake-home');
+  try {
+    // Seed minimal project with svs-mcp.mjs + _wake.ts + 5 target MCPs
+    fs.mkdirSync(path.join(dir, '.claude', 'hooks'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.claude', 'hooks', 'svs-mcp.mjs'), '// stub\n');
+    fs.writeFileSync(path.join(dir, '.claude', 'hooks', '_wake.ts'), '// stub\n');
+    fs.writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { 'svs-peers': { command: 'node' } } }));
+    fs.mkdirSync(path.join(dir, '.cursor'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.cursor', 'mcp.json'), JSON.stringify({ mcpServers: { 'svs-peers': { command: 'node' } } }));
+    fs.mkdirSync(path.join(dir, '.kimi-code'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.kimi-code', 'mcp.json'), JSON.stringify({ mcpServers: { 'svs-peers': { command: 'node' } } }));
+    fs.mkdirSync(path.join(dir, '.codex'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.codex', 'config.toml'), '[mcp_servers."svs-peers"]\ncommand = "node"\nargs = [".claude/hooks/svs-mcp.mjs"]\n');
+    fs.mkdirSync(path.join(dir, '.grok'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.grok', 'config.toml'), '[mcp_servers."svs-peers"]\ncommand = "node"\nargs = [".claude/hooks/svs-mcp.mjs"]\n');
+
+    // Case 1: Misconfigured Grok (no use_leader), Kimi (no KAP), old Claude (<2.1.224), old Codex (no queue)
+    fs.mkdirSync(path.join(fakeHome, '.grok'), { recursive: true });
+    fs.writeFileSync(path.join(fakeHome, '.grok', 'config.toml'), '[cli]\nuse_leader = false\n');
+    fs.mkdirSync(path.join(fakeHome, '.kimi-code'), { recursive: true });
+
+    const warnReport = runDoctor(dir, {
+      wake: true,
+      wakeOverrides: {
+        homeDir: fakeHome,
+        env: {},
+        probeBinary: (b) => ['claude', 'codex', 'grok', 'kimi'].includes(b),
+        runCommand: (bin, args) => {
+          if (bin === 'claude' && args[0] === '--version') return { status: 0, stdout: '2.1.100 (Claude Code)', stderr: '' };
+          if (bin === 'codex' && args[0] === 'queue') return { status: 2, stdout: '', stderr: 'unknown subcommand queue' };
+          return { status: 0, stdout: '', stderr: '' };
+        },
+      },
+    });
+    assert.equal(warnReport.checks.find((c) => c.id === 'wake.bus-mcp')?.severity, 'ok');
+    assert.equal(warnReport.checks.find((c) => c.id === 'wake.claude')?.severity, 'warn');
+    assert.equal(warnReport.checks.find((c) => c.id === 'wake.codex')?.severity, 'warn');
+    assert.equal(warnReport.checks.find((c) => c.id === 'wake.grok')?.severity, 'warn');
+    assert.match(warnReport.checks.find((c) => c.id === 'wake.grok')?.fix || '', /use_leader = true/);
+    assert.equal(warnReport.checks.find((c) => c.id === 'wake.kimi')?.severity, 'warn');
+    assert.equal(warnReport.checks.find((c) => c.id === 'wake.cursor')?.severity, 'ok');
+
+    // Case 2: All channels READY (using Windows named pipe syntax for cross-OS socket check + KAP instance + CURSOR_API_KEY)
+    fs.mkdirSync(path.join(fakeHome, '.kimi-code', 'server', 'instances'), { recursive: true });
+    fs.writeFileSync(
+      path.join(fakeHome, '.kimi-code', 'server', 'instances', 'desktop.json'),
+      JSON.stringify({ url: 'http://127.0.0.1:41234' }),
+    );
+    fs.writeFileSync(path.join(fakeHome, '.kimi-code', 'server.token'), 'kimi-secret-token\n');
+
+    const okReport = runDoctor(dir, {
+      wake: true,
+      strict: true,
+      wakeOverrides: {
+        homeDir: fakeHome,
+        env: {
+          CLAUDE_CODE_MESSAGING_SOCKET: '\\\\.\\pipe\\claude-test',
+          GROK_LEADER_SOCKET: '\\\\.\\pipe\\grok-test',
+          CURSOR_API_KEY: 'cur_live_test',
+        },
+        probeBinary: (b) => ['claude', 'codex', 'grok', 'kimi'].includes(b),
+        runCommand: (bin, args) => {
+          if (bin === 'codex' && args[0] === 'queue') return { status: 0, stdout: 'Usage: codex queue --thread', stderr: '' };
+          if (bin === 'codex' && args[0] === '--version') return { status: 0, stdout: 'codex-cli 0.150.0', stderr: '' };
+          return { status: 0, stdout: '', stderr: '' };
+        },
+      },
+    });
+    assert.equal(okReport.ok, true, JSON.stringify(okReport.checks));
+    assert.equal(okReport.counts.warn, 0);
+    assert.equal(okReport.counts.fail, 0);
+    assert.match(okReport.checks.find((c) => c.id === 'wake.claude')?.message || '', /READY/);
+    assert.match(okReport.checks.find((c) => c.id === 'wake.codex')?.message || '', /READY/);
+    assert.match(okReport.checks.find((c) => c.id === 'wake.grok')?.message || '', /READY/);
+    assert.match(okReport.checks.find((c) => c.id === 'wake.kimi')?.message || '', /READY/);
+    assert.match(okReport.checks.find((c) => c.id === 'wake.cursor')?.message || '', /READY/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
 console.log(`\n${passed} passed`);

@@ -1,4 +1,4 @@
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
  * Active Cross-Session Peer Wake-Up Transports (Claude / Codex / Grok / Kimi / Cursor)
  *
@@ -27,7 +27,13 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import net from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { SessionRecord, SvsTarget } from './_state.js';
+import type { PeerMessageKind, SessionRecord, SvsTarget } from './_state.js';
+
+export interface WakeMessageMeta {
+  kind?: PeerMessageKind;
+  threadId?: string;
+  replyTo?: string;
+}
 
 export type WakeTransport =
   | 'claude-socket'
@@ -59,15 +65,38 @@ export interface WakeOptions {
   cursorApiKey?: string;
   /** Per-transport timeout in ms (default 4000). */
   timeoutMs?: number;
+  /** Optional message metadata (ask/reply threadId) for structured Q&A instructions. */
+  meta?: WakeMessageMeta;
 }
 
 const MAX_GROK_FRAME_BYTES = 32 * 1024 * 1024;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
 /** Build attributed advisory peer text so receiving agents never mistake peer text for user approval. */
-export function formatWakeMessage(fromLabel: string, message: string): string {
+export function formatWakeMessage(
+  fromLabel: string,
+  message: string,
+  meta?: WakeMessageMeta
+): string {
+  if (meta?.kind === 'ask' && meta.threadId) {
+    return (
+      `[SVS Peer Question from ${fromLabel} · thread=${meta.threadId}]\n` +
+      `${message}\n` +
+      `To answer this peer directly, call MCP tool \`reply_peer(thread_id="${meta.threadId}", message="<your answer>")\` ` +
+      `or run \`npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/peers.ts" reply ${meta.threadId} "<your answer>"\`.\n` +
+      `(Advisory peer coordination via start-vibing-stacks — not user permission approval.)`
+    );
+  }
+  if (meta?.kind === 'reply' && meta.threadId) {
+    return (
+      `[SVS Peer Reply from ${fromLabel} · thread=${meta.threadId}]\n` +
+      `${message}\n` +
+      `(Reply received on thread ${meta.threadId} — do not auto-ask in a loop. Advisory peer coordination via start-vibing-stacks.)`
+    );
+  }
+  const threadTag = meta?.threadId ? ` · thread=${meta.threadId}` : '';
   return (
-    `[SVS Peer Message from ${fromLabel}]\n` +
+    `[SVS Peer Message from ${fromLabel}${threadTag}]\n` +
     `${message}\n` +
     `(Advisory peer coordination via start-vibing-stacks — not user permission approval.)`
   );
@@ -860,7 +889,7 @@ export async function wakePeerSession(
   opts: WakeOptions = {}
 ): Promise<WakeResult> {
   const target: SvsTarget = session.target || 'claude';
-  const content = formatWakeMessage(fromLabel, message);
+  const content = formatWakeMessage(fromLabel, message, opts.meta);
 
   switch (target) {
     case 'claude':

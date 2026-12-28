@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.6.0
+// @sv-version: 1.7.0
 /**
  * SessionStart Hook — Multi-Instance Coordination + project brain brief
  *
@@ -17,10 +17,12 @@ import {
   ACTIVE_MS,
   STALE_MS,
   ageMs,
+  detectCurrentRole,
   detectSvsTarget,
   drainInbox,
   ensureStateDirs,
   extractTitle,
+  formatInboxLine,
   formatPeer,
   getGitBranch,
   getProjectDir,
@@ -34,7 +36,6 @@ import {
   resolveNativeSessionMeta,
   shortId,
   unarchiveSession,
-  type InboxMessage,
 } from './_state.js';
 import { buildResumeBrief } from './_brain.js';
 import { detectCurrentWakeMeta } from './_wake.js';
@@ -79,6 +80,7 @@ async function main(): Promise<void> {
   const branch = getGitBranch(projectDir);
 
   const wakeMeta = detectCurrentWakeMeta(target);
+  const envRole = detectCurrentRole();
   const hbPatch: Parameters<typeof heartbeat>[3] = {
     transcriptPath,
     nativeSessionDir: native.nativeSessionDir,
@@ -87,6 +89,7 @@ async function main(): Promise<void> {
     gitBranch: branch,
     target: target || hydrated.target,
     ...wakeMeta,
+    ...(envRole ? { role: envRole } : {}),
   };
   if (hydrated.filesTouched.length > 0) {
     hbPatch.filesTouched = hydrated.filesTouched;
@@ -158,7 +161,7 @@ async function main(): Promise<void> {
   if (inbox.length > 0) {
     messageParts.push('');
     messageParts.push(`INBOX (${inbox.length} message${inbox.length === 1 ? '' : 's'} from peers):`);
-    for (const m of inbox) messageParts.push(formatInbox(m));
+    for (const m of inbox) messageParts.push(formatInboxLine(m));
   }
 
   const recentHandoffs = readRecentHandoffs(stateDir, 6).filter(
@@ -176,13 +179,6 @@ async function main(): Promise<void> {
   }
 
   console.log(JSON.stringify({ continue: true, systemMessage: messageParts.join('\n') }));
-}
-
-function formatInbox(m: InboxMessage): string {
-  const from = m.fromTitle
-    ? `${shortId(m.fromSessionId)} "${m.fromTitle}"`
-    : shortId(m.fromSessionId);
-  return `  [${m.ts}] from ${from}: ${m.message}`;
 }
 
 main().catch(() => {

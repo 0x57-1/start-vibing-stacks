@@ -1,10 +1,13 @@
-// @sv-version: 2.5.0
+// @sv-version: 2.6.0
 /**
  * Multi-Instance Coordination — Shared State Library
  *
  * Used by session-start.ts, user-prompt-submit.ts, pre-tool-use.ts,
- * post-tool-use.ts, stop-validator.ts, plan-gate.ts, workflow-guard.ts, scope.ts, _wake.ts, and peers.ts.
+ * post-tool-use.ts, stop-validator.ts, plan-gate.ts, workflow-guard.ts, scope.ts, _wake.ts, peers.ts, and svs-mcp.mjs.
  *
+ * v2.6.0: Add session `role` (`@reviewer`, `@coder`, etc.), `PeerMessageKind` (`notify`/`ask`/`reply`) +
+ * `threadId`/`replyTo` on `InboxMessage`, `formatInboxLine()`, and persistent 0o600 conversation history
+ * in `.claude/state/threads.jsonl` (`appendThreadEntry`, `readThreadEntries`, `findRepliesForThread`).
  * v2.5.0: Add active wake-up metadata (`messagingSocket`, `messagingToken`, `grokLeaderSocket`)
  * on SessionRecord with 0o600 owner-only permissions when storing session tokens and automatic
  * scrubbing on archive.
@@ -90,6 +93,7 @@ export const STALE_MS = 24 * 60 * 60 * 1000;
 export const COLLISION_WINDOW_MS = 5 * 60 * 1000;
 export const LEASE_TTL_MS = 10 * 60 * 1000;
 export const HANDOFFS_CAP = 50;
+export const THREADS_CAP = 300;
 
 /** Unified edit-class tool names across Claude, Kimi, Grok, Codex CLI, and Cursor. */
 export const EDIT_TOOL_RE =
@@ -158,6 +162,8 @@ export interface SessionRecord {
   messagingToken?: string;
   /** Grok Build leader IPC socket path (GROK_LEADER_SOCKET or ~/.grok/leader.sock). */
   grokLeaderSocket?: string;
+  /** Optional free-form role slug for `@role` addressing (e.g. `reviewer`, `coder`, `planner`). */
+  role?: string;
 }
 
 export interface FileLease {
@@ -194,11 +200,59 @@ export interface FileTouch {
   file: string;
 }
 
+export type PeerMessageKind = 'notify' | 'ask' | 'reply';
+
 export interface InboxMessage {
   ts: string;
   fromSessionId: string;
   fromTitle?: string;
+  fromTarget?: SvsTarget;
+  fromRole?: string;
   message: string;
+  kind?: PeerMessageKind;
+  threadId?: string;
+  replyTo?: string;
+}
+
+export interface ThreadEntry {
+  id: string;
+  threadId: string;
+  replyTo?: string;
+  kind: PeerMessageKind;
+  ts: string;
+  fromSessionId: string;
+  fromTitle?: string;
+  fromTarget?: SvsTarget;
+  fromRole?: string;
+  toSessionId: string;
+  toTitle?: string;
+  toTarget?: SvsTarget;
+  toRole?: string;
+  message: string;
+  delivery: 'woke' | 'queued' | 'recorded';
+  transport?: string;
+}
+
+/** Normalize a role slug (`@Reviewer` -> `reviewer`). Returns undefined if invalid/empty. */
+export function normalizeRole(raw: string | undefined | null): string | undefined {
+  if (!raw || typeof raw !== 'string') return undefined;
+  const cleaned = raw.trim().replace(/^@+/, '').toLowerCase();
+  if (!cleaned) return undefined;
+  if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(cleaned)) return undefined;
+  return cleaned;
+}
+
+/** Read current session role hint from SVS_ROLE env var (if set). */
+export function detectCurrentRole(): string | undefined {
+  return normalizeRole(process.env['SVS_ROLE']);
+}
+
+export function newThreadId(): string {
+  return `thr_${randomBytes(4).toString('hex')}`;
+}
+
+export function newMessageId(): string {
+  return `msg_${randomBytes(4).toString('hex')}`;
 }
 
 export function getProjectDir(): string {
@@ -536,6 +590,10 @@ export function heartbeat(
         messagingSocket: patch.messagingSocket ?? existing.messagingSocket,
         messagingToken: patch.messagingToken ?? existing.messagingToken,
         grokLeaderSocket: patch.grokLeaderSocket ?? existing.grokLeaderSocket,
+        role:
+          patch.role === ''
+            ? undefined
+            : normalizeRole(patch.role) ?? existing.role,
         startedAt: patch.startedAt || existing.startedAt,
         filesTouched: mergeTouches(existing.filesTouched, patch.filesTouched),
       }
@@ -562,6 +620,7 @@ export function heartbeat(
         messagingSocket: patch.messagingSocket,
         messagingToken: patch.messagingToken,
         grokLeaderSocket: patch.grokLeaderSocket,
+        role: normalizeRole(patch.role),
       };
   writeSession(stateDir, merged);
   return merged;
@@ -1003,7 +1062,27 @@ export function formatPeer(peer: SessionRecord): string {
         : `${Math.round(idleSec / 3600)}h`;
   const branch = peer.gitBranch ? ` @${peer.gitBranch}` : '';
   const tgt = peer.target ? ` ·${peer.target}` : '';
-  return `[${klass}] ${shortId(peer.sessionId)} "${peer.title}"${branch}${tgt} idle=${idleStr}`;
+  const roleTag = peer.role ? ` [@${peer.role}]` : '';
+  return `[${klass}] ${shortId(peer.sessionId)} "${peer.title}"${branch}${tgt}${roleTag} idle=${idleStr}`;
+}
+
+/** Shared inbox message renderer for SessionStart, UPS, and PostToolUse. */
+export function formatInboxLine(m: InboxMessage): string {
+  const roleTag = m.fromRole ? ` [@${m.fromRole}]` : '';
+  const from = m.fromTitle
+    ? `${shortId(m.fromSessionId)}${roleTag} "${m.fromTitle}"`
+    : `${shortId(m.fromSessionId)}${roleTag}`;
+  if (m.kind === 'ask' && m.threadId) {
+    return (
+      `  [${m.ts}] [ASK thread=${m.threadId}] from ${from}: ${m.message}\n` +
+      `    → Reply via MCP \`reply_peer(thread_id="${m.threadId}", message="...")\` or \`peers.ts reply ${m.threadId} "..."\``
+    );
+  }
+  if (m.kind === 'reply' && m.threadId) {
+    return `  [${m.ts}] [REPLY thread=${m.threadId}] from ${from}: ${m.message}`;
+  }
+  const threadSuffix = m.threadId ? ` [thread=${m.threadId}]` : '';
+  return `  [${m.ts}]${threadSuffix} from ${from}: ${m.message}`;
 }
 
 // ── File Leases (.claude/state/locks/<sha1>.json) ─────────────────────────
@@ -1144,4 +1223,73 @@ export function readRecentHandoffs(stateDir: string, limit: number = 10): Handof
   } catch {
     return [];
   }
+}
+
+// ── Persistent Peer Conversation History (.claude/state/threads.jsonl) ───
+
+export function getThreadsPath(stateDir: string): string {
+  return join(stateDir, 'threads.jsonl');
+}
+
+export function appendThreadEntry(stateDir: string, entry: ThreadEntry): ThreadEntry {
+  try {
+    ensureStateDirs(stateDir);
+    const p = getThreadsPath(stateDir);
+    appendFileSync(p, JSON.stringify(entry) + '\n', { mode: 0o600 });
+    const lines = readFileSync(p, 'utf8').split('\n').filter(Boolean);
+    if (lines.length > THREADS_CAP) {
+      writeFileAtomic(p, lines.slice(-THREADS_CAP).join('\n') + '\n', 0o600);
+    }
+  } catch {
+    /* fail-open */
+  }
+  return entry;
+}
+
+export function readThreadEntries(
+  stateDir: string,
+  opts: { threadId?: string; limit?: number } = {}
+): ThreadEntry[] {
+  const p = getThreadsPath(stateDir);
+  if (!existsSync(p)) return [];
+  try {
+    const lines = readFileSync(p, 'utf8').split('\n').filter(Boolean);
+    const all: ThreadEntry[] = [];
+    for (const line of lines) {
+      try {
+        const parsed = JSON.parse(line) as ThreadEntry;
+        if (opts.threadId && parsed.threadId !== opts.threadId) continue;
+        all.push(parsed);
+      } catch {}
+    }
+    const limit = opts.limit && opts.limit > 0 ? opts.limit : 50;
+    if (opts.threadId) {
+      // Chronological oldest -> newest when inspecting one thread.
+      return all.slice(-limit);
+    }
+    // Newest first for global conversation log.
+    return all.slice(-limit).reverse();
+  } catch {
+    return [];
+  }
+}
+
+export function findThreadLatest(stateDir: string, threadId: string): ThreadEntry | null {
+  const entries = readThreadEntries(stateDir, { threadId, limit: 50 });
+  return entries.length > 0 ? entries[entries.length - 1]! : null;
+}
+
+export function findRepliesForThread(
+  stateDir: string,
+  threadId: string,
+  afterTsIso?: string,
+  excludeSessionId?: string
+): ThreadEntry[] {
+  const afterMs = afterTsIso ? Date.parse(afterTsIso) : 0;
+  return readThreadEntries(stateDir, { threadId, limit: 100 }).filter((e) => {
+    if (e.kind !== 'reply') return false;
+    if (excludeSessionId && e.fromSessionId === excludeSessionId) return false;
+    if (afterMs && Date.parse(e.ts) < afterMs) return false;
+    return true;
+  });
 }

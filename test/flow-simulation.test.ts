@@ -1385,5 +1385,323 @@ process.exit(0);
     },
   );
 
+  // 12f. @role addressing + peers ask --wait <-> peers reply + persistent threads.jsonl + inbox-only fast-fail
+  await testAsync(
+    'v3.21.0: @role addressing, peers ask --wait <-> reply round-trip, threads.jsonl history, and Cursor inbox-only fast-fail',
+    async () => {
+      const dir = makeProject('ask-reply-role');
+      const sockPath =
+        process.platform === 'win32'
+          ? `\\\\.\\pipe\\svs-ask-test-${process.pid}-${Date.now()}`
+          : path.join(os.tmpdir(), `svs-ask-${process.pid}-${Date.now()}.sock`);
+      const receivedPrompts: string[] = [];
+      const server = net.createServer((socket) => {
+        let buf = '';
+        socket.on('data', (chunk) => {
+          buf += chunk.toString('utf8');
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            try {
+              const obj = JSON.parse(line);
+              if (obj.type === 'user' && obj.message?.content) {
+                const text = String(obj.message.content);
+                receivedPrompts.push(text);
+                const m = /thread=(thr_[a-f0-9]+)/.exec(text);
+                if (m?.[1]) {
+                  // Simulated peer immediately replies on the thread!
+                  void runCliHookAsync(
+                    dir,
+                    'peers.ts',
+                    ['reply', m[1], 'Verified CSRF rotation — safe to ship', '--no-wake', '--json'],
+                    { CLAUDE_SESSION_ID: 'claude-rev-1' },
+                  );
+                }
+              }
+            } catch {}
+          }
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(sockPath, resolve));
+      try {
+        // Register Claude reviewer peer with live socket + SVS_ROLE=reviewer
+        runClaudeHook(
+          dir,
+          'session-start',
+          { session_id: 'claude-rev-1', cwd: dir, source: 'startup' },
+          {
+            CLAUDE_CODE_MESSAGING_SOCKET: sockPath,
+            CLAUDE_CODE_MESSAGING_TOKEN: 'tok-ask-123',
+            SVS_ROLE: 'reviewer',
+          },
+        );
+        // Register Cursor local IDE peer and assign @designer via `peers role`
+        runBridge(dir, 'cursor', 'session-start', { conversation_id: 'conv-design-1', cwd: dir });
+        const roleRes = runCliHook(dir, 'peers.ts', [
+          'role',
+          'designer',
+          '--session',
+          'conv-design-1',
+          '--json',
+        ]);
+        assert.equal(roleRes.status, 0, roleRes.stderr);
+        const roleJson = JSON.parse(roleRes.stdout);
+        assert.equal(roleJson.role, 'designer');
+
+        // Confirm `peers list --json` exposes both @roles
+        const listRes = runCliHook(dir, 'peers.ts', ['list', '--json']);
+        assert.equal(listRes.status, 0, listRes.stderr);
+        const listJson = JSON.parse(listRes.stdout) as { peers: Array<{ sessionId: string; role: string | null }> };
+        assert.equal(listJson.peers.find((p) => p.sessionId === 'claude-rev-1')?.role, 'reviewer');
+        assert.equal(listJson.peers.find((p) => p.sessionId === 'conv-design-1')?.role, 'designer');
+
+        // Live round-trip: `peers ask @reviewer "..." --wait 10s --json`
+        const askRes = await runCliHookAsync(
+          dir,
+          'peers.ts',
+          ['ask', '@reviewer', 'Check CSRF rotation?', '--wait', '10s', '--json'],
+          { CLAUDE_SESSION_ID: 'asker-sess-1' },
+        );
+        assert.equal(askRes.status, 0, `ask stderr=${askRes.stderr} stdout=${askRes.stdout}`);
+        const askJson = JSON.parse(askRes.stdout);
+        assert.equal(askJson.status, 'replied');
+        assert.equal(askJson.delivery, 'woke');
+        assert.equal(askJson.transport, 'claude-socket');
+        assert.match(askJson.threadId, /^thr_[a-f0-9]+$/);
+        assert.equal(askJson.reply?.message, 'Verified CSRF rotation — safe to ship');
+        assert.ok(receivedPrompts.some((p) => p.includes(`reply_peer(thread_id="${askJson.threadId}"`)));
+
+        // Persistent history preserves both ask & reply chronologically
+        const histRes = runCliHook(dir, 'peers.ts', ['history', '--thread', askJson.threadId, '--json']);
+        assert.equal(histRes.status, 0);
+        const histJson = JSON.parse(histRes.stdout);
+        assert.equal(histJson.count, 2);
+        assert.equal(histJson.entries[0].kind, 'ask');
+        assert.equal(histJson.entries[1].kind, 'reply');
+        assert.equal(histJson.entries[1].replyTo, histJson.entries[0].id);
+
+        // Fast-fail on Cursor local IDE (`inbox-only`): returns immediately without waiting 10s
+        const t0 = Date.now();
+        const cursorAsk = await runCliHookAsync(
+          dir,
+          'peers.ts',
+          ['ask', '@designer', 'Polish card spacing?', '--wait', '10s', '--json'],
+          { CLAUDE_SESSION_ID: 'asker-sess-1' },
+        );
+        const elapsed = Date.now() - t0;
+        assert.equal(cursorAsk.status, 0, cursorAsk.stderr);
+        const cursorJson = JSON.parse(cursorAsk.stdout);
+        assert.equal(cursorJson.status, 'queued_no_wake');
+        assert.equal(cursorJson.transport, 'inbox-only');
+        assert.ok(elapsed < 6000, `expected fast-fail on inbox-only, took ${elapsed}ms`);
+
+        // Cursor receives the queued [ASK thread=...] with reply instruction on next postToolUse
+        const cursorPost = runBridge(dir, 'cursor', 'post-tool-use', {
+          conversation_id: 'conv-design-1',
+          hook_event_name: 'postToolUse',
+          tool_name: 'Read',
+          tool_input: { file_path: path.join(dir, 'package.json') },
+          cwd: dir,
+        });
+        const cursorOut = JSON.parse(cursorPost.stdout);
+        assert.match(cursorOut.additional_context || '', new RegExp(`\\[ASK thread=${cursorJson.threadId}\\]`));
+        assert.match(cursorOut.additional_context || '', /reply_peer/);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        if (process.platform !== 'win32') {
+          try { fs.rmSync(sockPath, { force: true }); } catch {}
+        }
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  // 12g. Local zero-dep `svs-mcp.mjs` stdio MCP server (newline JSON-RPC + Content-Length framing)
+  await testAsync(
+    'v3.21.0: svs-mcp.mjs stdio MCP server exposes all 7 tools and executes role/locks/ask/reply/history live',
+    async () => {
+      const dir = makeProject('svs-mcp-e2e');
+      const sockPath =
+        process.platform === 'win32'
+          ? `\\\\.\\pipe\\svs-mcp-test-${process.pid}-${Date.now()}`
+          : path.join(os.tmpdir(), `svs-mcp-${process.pid}-${Date.now()}.sock`);
+      const server = net.createServer((socket) => {
+        let buf = '';
+        socket.on('data', (chunk) => {
+          buf += chunk.toString('utf8');
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            try {
+              const obj = JSON.parse(line);
+              const text = String(obj.message?.content || '');
+              const m = /thread=(thr_[a-f0-9]+)/.exec(text);
+              if (m?.[1]) {
+                void runCliHookAsync(
+                  dir,
+                  'peers.ts',
+                  ['reply', m[1], 'MCP round-trip ACK!', '--no-wake', '--json'],
+                  { CLAUDE_SESSION_ID: 'claude-mcp-peer' },
+                );
+              }
+            } catch {}
+          }
+        });
+      });
+      await new Promise<void>((resolve) => server.listen(sockPath, resolve));
+
+      try {
+        runClaudeHook(
+          dir,
+          'session-start',
+          { session_id: 'claude-mcp-peer', cwd: dir, source: 'startup' },
+          { CLAUDE_CODE_MESSAGING_SOCKET: sockPath, SVS_ROLE: 'backend' },
+        );
+        runBridge(dir, 'cursor', 'session-start', { conversation_id: 'cursor-mcp-caller', cwd: dir });
+
+        // 1) Newline-delimited JSON-RPC session
+        const mcp = spawn(
+          process.execPath,
+          [path.join(dir, '.claude', 'hooks', 'svs-mcp.mjs'), '--project', dir, '--target', 'cursor'],
+          { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] },
+        );
+        let outBuf = '';
+        const pending = new Map<number, (msg: any) => void>();
+        mcp.stdout.on('data', (c) => {
+          outBuf += String(c);
+          const lines = outBuf.split('\n');
+          outBuf = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const msg = JSON.parse(line);
+            const resolver = pending.get(msg.id);
+            if (resolver) {
+              pending.delete(msg.id);
+              resolver(msg);
+            }
+          }
+        });
+        const rpc = (id: number, method: string, params?: any) =>
+          new Promise<any>((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error(`MCP timeout on ${method}`)), 15_000);
+            pending.set(id, (msg) => {
+              clearTimeout(timer);
+              resolve(msg);
+            });
+            mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+          });
+
+        const init = await rpc(1, 'initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } });
+        assert.equal(init.result.serverInfo.name, 'svs-peers');
+
+        const tools = await rpc(2, 'tools/list');
+        const names = tools.result.tools.map((t: any) => t.name);
+        for (const expected of ['list_peers', 'set_peer_role', 'notify_peer', 'ask_peer', 'reply_peer', 'peer_locks', 'peer_history']) {
+          assert.ok(names.includes(expected), `missing MCP tool ${expected}`);
+        }
+
+        const roleCall = await rpc(3, 'tools/call', {
+          name: 'set_peer_role',
+          arguments: { role: 'frontend', session_id: 'cursor-mcp-caller' },
+        });
+        assert.equal(roleCall.result.isError, false);
+        assert.equal(JSON.parse(roleCall.result.content[0].text).role, 'frontend');
+
+        const claimCall = await rpc(4, 'tools/call', {
+          name: 'peer_locks',
+          arguments: { action: 'claim', files: ['src/app.ts'], from_session: 'cursor-mcp-caller' },
+        });
+        assert.equal(claimCall.result.isError, false);
+        assert.deepEqual(JSON.parse(claimCall.result.content[0].text).claimed, ['src/app.ts']);
+
+        const askCall = await rpc(5, 'tools/call', {
+          name: 'ask_peer',
+          arguments: {
+            target: '@backend',
+            question: 'Ready for API cutover?',
+            wait_seconds: 10,
+            from_session: 'cursor-mcp-caller',
+          },
+        });
+        assert.equal(askCall.result.isError, false);
+        const askPayload = JSON.parse(askCall.result.content[0].text);
+        assert.equal(askPayload.status, 'replied');
+        assert.equal(askPayload.reply.message, 'MCP round-trip ACK!');
+
+        const histCall = await rpc(6, 'tools/call', {
+          name: 'peer_history',
+          arguments: { thread_id: askPayload.threadId },
+        });
+        assert.equal(JSON.parse(histCall.result.content[0].text).count, 2);
+
+        mcp.stdin.end();
+        await new Promise<void>((resolve) => mcp.on('close', () => resolve()));
+
+        // 2) Content-Length framing compatibility check
+        const cl = spawn(
+          process.execPath,
+          [path.join(dir, '.claude', 'hooks', 'svs-mcp.mjs'), '--project', dir],
+          { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] },
+        );
+        const body = JSON.stringify({ jsonrpc: '2.0', id: 99, method: 'ping' });
+        cl.stdin.write(`Content-Length: ${Buffer.byteLength(body, 'utf8')}\r\n\r\n${body}`);
+        const clOut = await new Promise<string>((resolve) => {
+          let acc = '';
+          cl.stdout.on('data', (c) => {
+            acc += String(c);
+            if (acc.includes('"id":99')) resolve(acc);
+          });
+        });
+        assert.match(clOut, /^Content-Length: \d+\r\n\r\n\{.*"id":99/);
+        cl.stdin.end();
+        await new Promise<void>((resolve) => cl.on('close', () => resolve()));
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        if (process.platform !== 'win32') {
+          try { fs.rmSync(sockPath, { force: true }); } catch {}
+        }
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  // 12h. syncTargets auto-wires `svs-peers` MCP across all 5 targets
+  await testAsync(
+    'v3.21.0: syncTargets auto-wires zero-dep svs-peers MCP across Claude, Cursor, Codex, Grok, and Kimi',
+    async () => {
+      const dir = makeProject('svs-mcp-5targets');
+      try {
+        syncTargets(dir, { stack: 'nodejs', force: true, forceMcp: true, forceHooksExport: true });
+
+        const claudeMcp = JSON.parse(fs.readFileSync(path.join(dir, '.mcp.json'), 'utf8'));
+        assert.equal(claudeMcp.mcpServers['svs-peers']?.command, 'node');
+        assert.ok(claudeMcp.mcpServers['svs-peers'].args.includes('--target'));
+        assert.ok(claudeMcp.mcpServers['svs-peers'].args.includes('claude'));
+
+        const cursorMcp = JSON.parse(fs.readFileSync(path.join(dir, '.cursor', 'mcp.json'), 'utf8'));
+        assert.equal(cursorMcp.mcpServers['svs-peers']?.type, 'stdio');
+        assert.equal(cursorMcp.mcpServers['svs-peers']?.args?.[0], '${workspaceFolder}/.claude/hooks/svs-mcp.mjs');
+        assert.ok(cursorMcp.mcpServers['svs-peers'].args.includes('cursor'));
+
+        const kimiMcp = JSON.parse(fs.readFileSync(path.join(dir, '.kimi-code', 'mcp.json'), 'utf8'));
+        assert.equal(kimiMcp.mcpServers['svs-peers']?.command, 'node');
+        assert.ok(kimiMcp.mcpServers['svs-peers'].args.includes('kimi'));
+
+        const codexToml = fs.readFileSync(path.join(dir, '.codex', 'config.toml'), 'utf8');
+        assert.match(codexToml, /svs-mcp\.mjs/);
+        assert.match(codexToml, /"codex"/);
+
+        const grokToml = fs.readFileSync(path.join(dir, '.grok', 'config.toml'), 'utf8');
+        assert.match(grokToml, /svs-mcp\.mjs/);
+        assert.match(grokToml, /"grok"/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   console.log(`\n${passed} passed`);
 })();
