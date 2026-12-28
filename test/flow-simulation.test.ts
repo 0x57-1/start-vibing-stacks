@@ -14,7 +14,7 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import {
   buildLaunchArgs,
   ensureCodexFolderTrust,
@@ -939,6 +939,40 @@ async function testAsync(name: string, fn: () => Promise<void>) {
   }
 }
 
+function runCliHookAsync(
+  dir: string,
+  hookFile: string,
+  args: string[],
+  extraEnv: Record<string, string> = {},
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolve) => {
+    const hook = path.join(dir, '.claude', 'hooks', hookFile);
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, ...extraEnv };
+    const child =
+      process.platform === 'win32'
+        ? spawn(`npx tsx "${hook}" ${args.map((a) => JSON.stringify(a)).join(' ')}`, {
+            cwd: dir,
+            env,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            shell: true,
+          })
+        : spawn('npx', ['tsx', hook, ...args], {
+            cwd: dir,
+            env,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (c) => {
+      stdout += String(c);
+    });
+    child.stderr.on('data', (c) => {
+      stderr += String(c);
+    });
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
 function makeSocketAddr(dir: string, name: string): string {
   if (process.platform === 'win32') {
     return `\\\\.\\pipe\\svs-${name}-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
@@ -985,7 +1019,8 @@ await (async () => {
         assert.equal(describeWakeCapability(rec!), 'wake:socket');
 
         // Default `peers.ts notify` wakes Claude directly over the socket without duplicating passive inbox
-        const res = runCliHook(dir, 'peers.ts', [
+        // (async spawn so the in-process Windows named-pipe server event loop stays unblocked)
+        const res = await runCliHookAsync(dir, 'peers.ts', [
           'notify',
           'claude-wake-1',
           'Migration finished, ready for review',
