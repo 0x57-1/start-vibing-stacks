@@ -174,8 +174,10 @@ export async function setupProject(
       config.stack === 'android' ||
       config.stack === 'macos' ||
       config.stack === 'react-native';
+    const isTerminalUi = config.frontend === 'ratatui';
     const hasWebFrontend =
       !isNativeStack &&
+      !isTerminalUi &&
       ((Boolean(config.frontend) && config.frontend !== 'none' && config.frontend !== 'native') ||
         (config.stack === 'nodejs' && config.frontend !== 'none'));
 
@@ -209,7 +211,9 @@ export async function setupProject(
         }
       }
 
-      const frontendId = config.frontendSkillsDir || config.frontend;
+      const frontendId =
+        config.frontendSkillsDir ||
+        (config.frontend === 'tauri-v2' ? 'react' : config.frontend);
       const frontendDir = frontendId ? join(PACKAGE_ROOT, 'stacks', 'frontend', frontendId) : '';
       if (frontendDir && existsSync(frontendDir)) {
         feSkillCount += copyDirRecursive(
@@ -653,14 +657,11 @@ export async function setupProject(
       ui.info('Wrote preline-moon pointer — Read ~/.claude/skills/preline-moon for the 5.0 capture');
     }
 
-    // 15. Auto-install UI/UX Pro Max skill for frontend projects
+    // 15. Auto-install UI/UX Pro Max skill for web frontend projects
     const uiproSkillPath = join(projectDir, '.cursor', 'skills', 'ui-ux-pro-max', 'SKILL.md');
     const uiproClaudePath = join(claudeDir, 'skills', 'ui-ux-pro-max', 'SKILL.md');
     if (
-      config.stack !== 'react-native' &&
-      config.frontend &&
-      config.frontend !== 'none' &&
-      config.frontend !== 'native' &&
+      hasWebFrontend &&
       !existsSync(uiproSkillPath) &&
       !existsSync(uiproClaudePath)
     ) {

@@ -58,13 +58,13 @@ function getCompatibleServers(
     // Filter DB-specific MCPs
     if (id === 'mongodb' && database !== 'mongodb') continue;
     if (id === 'mysql' && database !== 'mysql') continue;
-    if (id === 'postgres' && database !== 'postgresql') continue;
+    if (id === 'postgres' && database !== 'postgresql' && database !== 'both') continue;
     if (id === 'nextjs-devtools' && stackId !== 'nodejs') continue;
 
     const recommended = server.tier === 'core' || 
       (id === 'mongodb' && database === 'mongodb') ||
       (id === 'mysql' && database === 'mysql') ||
-      (id === 'postgres' && database === 'postgresql');
+      (id === 'postgres' && (database === 'postgresql' || database === 'both'));
 
     results.push({ id, server, recommended });
   }

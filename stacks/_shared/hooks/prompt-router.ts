@@ -1,4 +1,4 @@
-// @sv-version: 2.12.0
+// @sv-version: 2.13.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -344,8 +344,11 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     /\b(svelte\s*5?|sveltekit|\$state\b|\$derived\b|\$effect\b|\$props\b|\+page\.server|\+layout\.server|form\s+actions?)\b/i.test(
       clean
     );
+  const isRustTui =
+    stackNorm === 'rust' && /\b(ratatui|crossterm|\btui\b|terminal\s+ui)\b/i.test(clean);
   const visualUi =
     !isNativeStack &&
+    !isRustTui &&
     !mentionsAngular &&
     !mentionsVue &&
     !mentionsSvelte &&
@@ -460,10 +463,10 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
     });
   }
 
-  // 4c-rust. Rust Native (Cargo Workspace / Tokio / Axum / SQLite+sqlite-vec / SQLx / Security / Testing)
+  // 4c-rust. Rust Native (Cargo Workspace / Code Organization / Tokio / Axum / SQLite+sqlite-vec / SQLx / Security / Testing)
   if (
     stackNorm === 'rust' &&
-    /\b(cargo\.toml|workspace|xtask|check[- ]deps|cargo_metadata|clippy|rustfmt|thiserror|anyhow|tracing|clap\b|uuid\b|blake3|crates\/|forbid\(unsafe_code\)|rust-dev)\b/i.test(
+    /\b(cargo\.toml|workspace|xtask|check[- ]deps|cargo_metadata|clippy|clippy\.toml|rustfmt|thiserror|anyhow|tracing|clap\b|uuid\b|blake3|crates\/|forbid\(unsafe_code\)|rust-dev)\b/i.test(
       clean
     )
   ) {
@@ -476,7 +479,20 @@ export function routePrompt(prompt: string, stack: string = ''): RouteDecision |
 
   if (
     stackNorm === 'rust' &&
-    /\b(tokio|axum|tower[- ]http|tungstenite|reqwest|actix|tonic|grpc|vsock|dashmap|spawn_blocking|cancellationtoken|utoipa|ts[- ]rs|websocket|daemon|async|http|api|rota|endpoint)\b/i.test(
+    (/(?:module\s+layout|code\s+organiz\w*|project\s+structure|organiza[cç][aã]o|estrutura\s+de\s+(?:pastas|m[oó]dulos|crates)|mod\.rs|lib\.rs|pub\(crate\)|newtype|tryfrom|figment|secrecy|camino|etcetera|nutype|derive_more|cargo[- ]machete|cargo[- ]hakari|cargo[- ]semver[- ]checks|cargo[- ]vet|cargo[- ]auditable|split\s+(?:into\s+)?crates?|refactor\w*\s+(?:crates?|m[oó]dulos?|modules?))/i.test(
+      clean
+    ))
+  ) {
+    addMatch({
+      domain: 'rust-code-organization',
+      memories: [],
+      skills: ['rust-code-organization'],
+    });
+  }
+
+  if (
+    stackNorm === 'rust' &&
+    /\b(tokio|axum|tower[- ]http|tungstenite|reqwest|actix|tonic|grpc|vsock|dashmap|spawn_blocking|cancellationtoken|utoipa|ts[- ]rs|websocket|daemon|async|api\b|rota|endpoint)\b/i.test(
       clean
     )
   ) {

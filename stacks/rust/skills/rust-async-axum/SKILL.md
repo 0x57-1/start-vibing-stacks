@@ -1,7 +1,7 @@
 ---
 name: rust-async-axum
-version: 1.1.0
-description: Tokio async runtime hygiene, Axum 0.8 + tower-http services, WebSockets/SSE, reqwest with rustls-tls, DashMap concurrency, graceful shutdown, Actix Web, Tonic gRPC, and utoipa/ts-rs contracts. Use when building Rust HTTP/WS/gRPC APIs, daemons, or async workers.
+version: 1.2.0
+description: Tokio async runtime hygiene, Axum 0.8 + tower-http 0.7 services (AppState, typed DTOs, ApiError, graceful shutdown), WebSockets/SSE, reqwest 0.13 (rustls), DashMap concurrency, Actix Web, Tonic gRPC, and utoipa/ts-rs contracts. Use when building Rust HTTP/WS/gRPC APIs, daemons, or async workers.
 ---
 
 # Rust Async, Tokio & HTTP/RPC Frameworks (Axum / Actix / Tonic / Reqwest)
@@ -9,39 +9,95 @@ description: Tokio async runtime hygiene, Axum 0.8 + tower-http services, WebSoc
 ## Critical Rules (read first)
 
 1. **Never block Tokio worker threads:** offload synchronous SQLite (`rusqlite`), `argon2` hashing, heavy compression, `tree-sitter`/`grep-searcher` scans, or `portable-pty` IO to `tokio::task::spawn_blocking` (or a dedicated OS thread with bounded `mpsc` channel).
-2. **Never hold sync locks across `.await`:** `std::sync::Mutex`, `RwLock`, and `DashMap` `Ref`/`RefMut` guards MUST be dropped in a tight `{ ... }` block before any `.await` point (prevents deadlocks and shard starvation).
+2. **Never hold sync locks across `.await`:** `std::sync::Mutex`, `RwLock`, and `DashMap` `Ref`/`RefMut` guards MUST be dropped in a tight `{ ... }` block before any `.await` point (enforce via `clippy.toml` `await-holding-invalid-types` + `await_holding_lock = "deny"`).
 3. **Structured cancellation & graceful shutdown:** thread `tokio_util::sync::CancellationToken` (and `TaskTracker` for background workers) into `axum::serve(...).with_graceful_shutdown(...)` so daemons drain in-flight work, checkpoint SQLite WAL, and close sockets cleanly on `SIGINT`/`SIGTERM`.
-4. **Hardened HTTP server defaults:** mount `tower_http::limit::RequestBodyLimitLayer`, `tower_http::timeout::TimeoutLayer`, `TraceLayer`, and explicit origin `CorsLayer` (never wildcard `*` with `allow_credentials(true)`).
-5. **Hardened HTTP client (`reqwest`):** configure `default-features = false, features = ["rustls-tls", "json", "http2", "stream"]` with explicit connect/read/total timeouts, `redirect::Policy::limited(...)`, and connection pool idle limits. Never call `danger_accept_invalid_certs(true)`.
+4. **Hardened HTTP server defaults:** mount `RequestBodyLimitLayer`, `TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, ...)` (`tower-http 0.7+` — avoid deprecated `TimeoutLayer::new`), `TraceLayer`, and explicit origin `CorsLayer` (never wildcard `*` with `allow_credentials(true)`).
+5. **Hardened HTTP client (`reqwest`):** use `default-features = false` with pure-Rust TLS — `features = ["rustls", "json", "http2", "stream"]` on `reqwest 0.13+` (`rustls-tls` on `0.12`). Always configure connect/request timeouts and `redirect::Policy::limited(...)`. Never call `danger_accept_invalid_certs(true)`.
 
-## Axum 0.8 Router Baseline
+## Axum 0.8 Router, Typed Error & Graceful Shutdown Baseline
 
 > **Axum 0.8 note:** path parameters use brace syntax `/{id}` and `{*rest}` (NOT legacy `/:id` or `/*rest`).
 
 ```rust
-use axum::{extract::{Path, State}, routing::get, Json, Router};
-use std::time::Duration;
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    routing::get,
+    Json, Router,
+};
+use serde::Serialize;
+use std::{sync::Arc, time::Duration};
+use tokio_util::sync::CancellationToken;
 use tower_http::{
     limit::RequestBodyLimitLayer,
     timeout::TimeoutLayer,
     trace::TraceLayer,
 };
 
-pub fn build_router<S>(state: S) -> Router
-where
-    S: Clone + Send + Sync + 'static,
-{
+#[derive(Clone)]
+pub struct AppState {
+    pub service_name: Arc<str>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ItemResponse {
+    pub id: String,
+    pub service: String,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ApiError {
+    #[error("item not found")]
+    NotFound,
+    #[error("invalid id")]
+    BadRequest,
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let status = match self {
+            Self::NotFound => StatusCode::NOT_FOUND,
+            Self::BadRequest => StatusCode::BAD_REQUEST,
+        };
+        (status, Json(serde_json::json!({ "error": self.to_string() }))).into_response()
+    }
+}
+
+pub fn build_router(state: AppState) -> Router {
     Router::new()
-        .route("/healthz", get(|| async { "ok" }))
-        .route("/v1/items/{id}", get(get_item::<S>))
+        .route("/healthz", get(|| async { StatusCode::OK }))
+        .route("/v1/items/{id}", get(get_item))
         .with_state(state)
-        .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MiB default cap
-        .layer(TimeoutLayer::new(Duration::from_secs(30)))
+        .layer(RequestBodyLimitLayer::new(1024 * 1024))
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            Duration::from_secs(30),
+        ))
         .layer(TraceLayer::new_for_http())
 }
 
-async fn get_item<S>(State(_s): State<S>, Path(id): Path<String>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({ "id": id }))
+async fn get_item(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<ItemResponse>, ApiError> {
+    if id.is_empty() {
+        return Err(ApiError::BadRequest);
+    }
+    Ok(Json(ItemResponse {
+        id,
+        service: state.service_name.to_string(),
+    }))
+}
+
+pub async fn serve(
+    listener: tokio::net::TcpListener,
+    app: Router,
+    shutdown: CancellationToken,
+) -> std::io::Result<()> {
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move { shutdown.cancelled().await })
+        .await
 }
 ```
 
@@ -58,7 +114,8 @@ async fn get_item<S>(State(_s): State<S>, Path(id): Path<String>) -> Json<serde_
 
 ## See Also
 
-- `rust-workspace` — pure modular core and `xtask check-deps`
+- `rust-workspace` — workspace manifest, `clippy.toml`, and `xtask check-deps`
+- `rust-code-organization` — DTO/domain separation and error layering
 - `rust-systems-infra` — `tokio-vsock`/UDS IPC, `portable-pty`, `cap-std`, `rhai`, `wasmtime`, `rmcp`
 - `rust-persistence` — non-blocking SQLite/SQLx access patterns
-- `rust-security` — TLS/mTLS, SSRF checks, Egress proxy, and `check-rust-security.mjs`
+- `rust-security` — TLS/mTLS, SSRF checks, and `check-rust-security.mjs`

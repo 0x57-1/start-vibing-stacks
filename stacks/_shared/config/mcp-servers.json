@@ -1,5 +1,5 @@
 {
-  "$sv-version": "1.1.3",
+  "$sv-version": "1.1.4",
   "$comment": "MCP Server Registry — available servers for all stacks. Vercel/Next DevTools = nodejs only. Never ship Claude.ai Gmail/Calendar/Drive connectors (Claude-only auth).",
   "servers": {
     "context7": {
@@ -141,7 +141,7 @@
       "description": "PostgreSQL database operations",
       "icon": "🐘",
       "tier": "stack-specific",
-      "stacks": ["php", "nodejs", "python"],
+      "stacks": ["php", "nodejs", "python", "rust"],
       "install": "npx -y @modelcontextprotocol/server-postgres",
       "config": {
         "command": "npx",
@@ -155,7 +155,7 @@
       "description": "Error tracking & AI-powered debugging",
       "icon": "🐛",
       "tier": "productivity",
-      "stacks": ["php", "nodejs", "python", "react-native", "ios", "android", "macos"],
+      "stacks": ["php", "nodejs", "python", "rust", "react-native", "ios", "android", "macos"],
       "install": null,
       "config": {
         "url": "https://mcp.sentry.dev/mcp"

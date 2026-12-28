@@ -31,7 +31,7 @@ const __dirname = dirname(__filename);
 const PACKAGE_ROOT = resolve(__dirname, '../..');
 const POLICY_PACK = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'policy-pack.md');
 
-export const GROK_SKILLS_VERSION = '2.6.0';
+export const GROK_SKILLS_VERSION = '2.7.0';
 export const GROK_NATIVE_SKILL_REL = '.grok/skills/svs-policy/SKILL.md';
 export const GROK_SKILLS_DIR_REL = '.grok/skills';
 export const GROK_SKILLS_MANIFEST_REL = '.grok/skills/.svs-managed.json';
@@ -138,6 +138,7 @@ export const GROK_CURATED_SKILL_NAMES = [
   'api-security-python',
   'python-patterns',
   'rust-workspace',
+  'rust-code-organization',
   'rust-async-axum',
   'rust-systems-infra',
   'rust-persistence',
@@ -226,8 +227,10 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
     // Include frontend skills matching the project (shared web craft + react base + framework-specific)
     const isNativeStack =
       stack === 'macos' || stack === 'ios' || stack === 'android' || stack === 'react-native';
+    const isTerminalUi = frontend === 'ratatui';
     const hasWebFrontend =
       !isNativeStack &&
+      !isTerminalUi &&
       ((Boolean(frontend) && frontend !== 'none' && frontend !== 'native') ||
         (stack === 'nodejs' && frontend !== 'none'));
     if (hasWebFrontend) {
@@ -235,11 +238,17 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
         out.add(s);
       }
     }
-    if (frontend && frontend !== 'none' && frontend !== 'native') {
+    if (frontend && frontend !== 'none' && frontend !== 'native' && !isTerminalUi) {
       for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', frontend, 'skills'))) {
         out.add(s);
       }
-      if (frontend === 'react-api' || frontend === 'react-inertia' || frontend === 'react-tailwind' || frontend === 'react') {
+      if (
+        frontend === 'react-api' ||
+        frontend === 'react-inertia' ||
+        frontend === 'react-tailwind' ||
+        frontend === 'react' ||
+        frontend === 'tauri-v2'
+      ) {
         for (const s of listSkillDirsUnder(join(PACKAGE_ROOT, 'stacks', 'frontend', 'react', 'skills'))) {
           out.add(s);
         }
@@ -256,15 +265,24 @@ export function resolveProjectCuratedSkills(projectDir: string): string[] {
       }
     }
 
-    // Drop web-only UI skills on native/API-only projects (keep design-system on native)
-    if (isNativeStack || frontend === 'none') {
+    // Drop web-only UI skills on native, terminal TUI (ratatui), or API-only projects
+    if (isNativeStack || isTerminalUi || frontend === 'none') {
       out.delete('frontend-design-craft');
       out.delete('react-theme-apply');
       out.delete('preline-moon');
       out.delete('preline-ui');
       out.delete('playwright-automation');
-      if (frontend === 'none' && stack !== 'macos' && stack !== 'ios' && stack !== 'android') {
+      if (
+        (frontend === 'none' || isTerminalUi) &&
+        stack !== 'macos' &&
+        stack !== 'ios' &&
+        stack !== 'android'
+      ) {
         out.delete('project-ui-standard');
+      }
+      if (isTerminalUi) {
+        out.delete('axios-http-client');
+        out.delete('accessibility-wcag22');
       }
       if (stack === 'macos' || stack === 'ios' || stack === 'android') {
         out.delete('axios-http-client');

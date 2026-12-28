@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 2.4.0
+version: 2.5.0
 description: >
   AFTER tester / BEFORE commit when auth, sessions, tokens, crypto, APIs,
   queries, uploads, webhooks, AI tool calls, SecureStore, App Attest, Play Integrity, or public env changed.
@@ -108,10 +108,20 @@ case "$STACK" in
     else echo "OSV scan unavailable; inspect gradle/libs.versions.toml and Gradle lockfiles manually" >&2
     fi ;;
   rust)
-    if cargo audit --version >/dev/null 2>&1; then cargo audit
-    else echo "Install cargo-audit before approval" >&2; false
-    fi
-    if [ -f deny.toml ] && cargo deny --version >/dev/null 2>&1; then cargo deny check; fi ;;
+    [ -f scripts/check-rust-security.mjs ] && node scripts/check-rust-security.mjs --strict
+    for ws in . src-tauri; do
+      [ -f "$ws/Cargo.toml" ] || continue
+      if cargo audit --version >/dev/null 2>&1; then (cd "$ws" && cargo audit)
+      else echo "MISSING TOOL: cargo-audit not installed" >&2; false
+      fi
+      if [ -f "$ws/deny.toml" ] || [ -f deny.toml ]; then
+        if cargo deny --version >/dev/null 2>&1; then (cd "$ws" && cargo deny check)
+        else echo "MISSING TOOL: cargo-deny not installed" >&2; false
+        fi
+      else
+        echo "MISSING CONFIG: deny.toml absent for $ws" >&2; false
+      fi
+    done ;;
 esac
 ```
 
@@ -147,7 +157,7 @@ Worm persist / rotate → `secrets-management` rotation section only.
 
 **Android** (`$STACK=android`) — no web cookie checks, no Playwright, no § Frontend. Secrets & tokens encrypted via Android Keystore (StrongBox) + Tink AEAD (`AES256-GCM`) — never plaintext `SharedPreferences`, plain DataStore, or Room columns; verify Play Integrity verdicts/nonces on backend (debug/emulator stubs strictly inside `BuildConfig.DEBUG`); no `usesCleartextTraffic="true"` or `<certificates src="user"/>` in release `network_security_config.xml`; no `debuggable="true"` or unguarded `exported="true"` IPC components in release; parameterized Room/SQLDelight queries only; no signing passwords in Gradle files; run `check-android-security.mjs`. Cite `android-security-integrity` / `android-persistence` / `crypto-post-quantum`.
 
-**Rust** (`$STACK=rust`) — no `danger_accept_invalid_certs(true)` / `danger_accept_invalid_hostnames(true)`; no `format!` SQL in `rusqlite`/`sqlx`; no `Command::new("sh"|"bash"|"cmd")` `-c` + `format!`; isolate `unsafe {` with `// SAFETY:` invariants (`#![forbid(unsafe_code)]` on `*-proto` crates); prefer `rustls` + `aws-lc-rs`, 256-bit AEAD (`chacha20poly1305`/`aes-gcm-siv`) + `argon2` + `zeroize`, `subtle::ConstantTimeEq`, `cap-std`, and `hickory-proto >= 0.26.2`; run `check-rust-security.mjs`, `cargo audit`, and `cargo deny check`. Cite `rust-security` / `rust-persistence` / `crypto-post-quantum`.
+**Rust** (`$STACK=rust`) — no `danger_accept_invalid_certs(true)` / `danger_accept_invalid_hostnames(true)`; no `format!` SQL in `rusqlite`/`sqlx`; no `Command::new("sh"|"bash"|"zsh"|"cmd")` `-c` + `format!` (use `env_clear()` + allowlist on subprocess/PTY); isolate `unsafe {` with `// SAFETY:` invariants (`undocumented_unsafe_blocks = "deny"`, `#![forbid(unsafe_code)]` on `*-proto` crates); prefer `rustls >= 0.23.23` + `aws-lc-rs`, `ring >= 0.17.14`, `hickory-proto >= 0.26.2`, 256-bit AEAD (`chacha20poly1305`/`aes-gcm-siv`) + `argon2` + `secrecy::SecretString`/`zeroize`, `subtle::ConstantTimeEq`, `cap-std`, authenticated UDS/vsock IPC, and scoped Tauri v2 capabilities (no `dangerousRemoteDomainIpcAccess`, `'unsafe-eval'`, or wildcard `shell:allow-execute`/`fs:allow-all`); run `check-rust-security.mjs --strict`, `cargo audit`, and `cargo deny check` (never silently pass skipped audit tools). Cite `rust-security` / `rust-persistence` / `crypto-post-quantum`.
 
 **Frontend** (web React / Angular / Vue / Svelte in the diff, `$STACK` is `php`, `nodejs`, `python`, or `rust` with web frontend) — token in storage; `VITE_*SECRET` / `NEXT_PUBLIC_*SECRET` / `NUXT_PUBLIC_*SECRET` / `PUBLIC_*SECRET`; unsanitized `dangerouslySetInnerHTML` / `bypassSecurityTrust*` / `v-html` / `{@html}`; SvelteKit `checkOrigin: false` or layout-only auth; `target="_blank"` without `rel="noopener noreferrer"`; axios cookie auth without `withCredentials: true` + boolean `withXSRFToken: true`.
 

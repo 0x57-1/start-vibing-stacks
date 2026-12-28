@@ -42,8 +42,11 @@ const STACK_SIGNATURES: StackSignature[] = [
   { id: 'python', files: ['Pipfile'], weight: 85, reason: 'Pipfile detected' },
   { id: 'python', files: ['setup.py'], weight: 75, reason: 'setup.py detected' },
 
-  // Rust Native (Cargo Workspace / Tokio / Axum)
+  // Rust Native (Cargo Workspace / Tokio / Axum / Tauri v2)
   { id: 'rust', files: ['Cargo.toml'], weight: 95, reason: 'Cargo.toml detected' },
+  { id: 'rust', files: ['src-tauri/Cargo.toml'], weight: 96, reason: 'Tauri v2 src-tauri/Cargo.toml detected' },
+  { id: 'rust', files: ['src-tauri/tauri.conf.json'], weight: 4, reason: 'Tauri v2 config detected' },
+  { id: 'rust', files: ['src-tauri/Cargo.lock'], weight: 20, reason: 'src-tauri/Cargo.lock detected' },
   { id: 'rust', files: ['Cargo.lock'], weight: 90, reason: 'Cargo.lock detected' },
   { id: 'rust', files: ['rust-toolchain.toml'], weight: 85, reason: 'rust-toolchain.toml detected' },
 
@@ -235,14 +238,28 @@ export function detectProject(projectDir: string): DetectionResult {
     stackScores.set('react-native', existing);
   }
 
-  // Convert to sorted array
+  // Convert to sorted array (break 100-100 ties in favor of native/non-generic stacks over nodejs, e.g. Tauri v2 + tsconfig.json)
+  const TIE_PRIORITY: Record<string, number> = {
+    rust: 10,
+    ios: 9,
+    android: 9,
+    macos: 9,
+    'react-native': 8,
+    php: 7,
+    python: 7,
+    nodejs: 5,
+  };
   result.stacks = Array.from(stackScores.entries())
     .map(([id, data]) => ({
       id,
       confidence: Math.min(100, data.confidence),
       reason: data.reasons.join(', '),
     }))
-    .sort((a, b) => b.confidence - a.confidence);
+    .sort(
+      (a, b) =>
+        b.confidence - a.confidence ||
+        (TIE_PRIORITY[b.id] ?? 0) - (TIE_PRIORITY[a.id] ?? 0)
+    );
 
   return result;
 }
@@ -296,6 +313,34 @@ export function detectNodeFramework(projectDir: string): string | null {
 export function detectFrontend(projectDir: string, stack?: string): string | null {
   if (stack === 'react-native') return 'native';
   if (stack === 'macos' || stack === 'ios' || stack === 'android') return 'none';
+  if (stack === 'rust') {
+    if (
+      existsSync(join(projectDir, 'src-tauri', 'tauri.conf.json')) ||
+      existsSync(join(projectDir, 'src-tauri', 'Cargo.toml'))
+    ) {
+      return 'tauri-v2';
+    }
+    const cargoText = readRustManifests(projectDir).toLowerCase();
+    if (/\bratatui\b/.test(cargoText)) return 'ratatui';
+    if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
+    const pkgPath = join(projectDir, 'package.json');
+    if (existsSync(pkgPath)) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+          dependencies?: Record<string, string>;
+          devDependencies?: Record<string, string>;
+        };
+        const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+        if (deps['@angular/core']) return 'angular';
+        if (deps['react']) return 'react';
+        if (deps['vue'] || deps['nuxt']) return 'vue';
+        if (deps['svelte'] || deps['@sveltejs/kit']) return 'svelte';
+      } catch {
+        /* ignore */
+      }
+    }
+    return 'none';
+  }
   if (existsSync(join(projectDir, 'angular.json'))) return 'angular';
   if (existsSync(join(projectDir, 'nuxt.config.ts')) || existsSync(join(projectDir, 'nuxt.config.js'))) return 'vue';
   if (existsSync(join(projectDir, 'svelte.config.js')) || existsSync(join(projectDir, 'svelte.config.ts'))) return 'svelte';
@@ -364,20 +409,18 @@ export function detectReactNativeFramework(projectDir: string): string | null {
   return null;
 }
 
-/** Detect framework / workspace architecture within a Rust project. */
-export function detectRustFramework(projectDir: string): string | null {
+function readRustManifests(projectDir: string): string {
   const tomls: string[] = [];
-  const rootCargo = join(projectDir, 'Cargo.toml');
-  let rootContent = '';
-  if (existsSync(rootCargo)) {
+  for (const rel of ['Cargo.toml', join('src-tauri', 'Cargo.toml')]) {
+    const p = join(projectDir, rel);
+    if (!existsSync(p)) continue;
     try {
-      rootContent = readFileSync(rootCargo, 'utf8');
-      tomls.push(rootContent);
+      tomls.push(readFileSync(p, 'utf8'));
     } catch {
       /* ignore */
     }
   }
-  for (const sub of ['crates', 'apps']) {
+  for (const sub of ['crates', 'apps', 'packages']) {
     const dir = join(projectDir, sub);
     if (!existsSync(dir)) continue;
     try {
@@ -395,14 +438,28 @@ export function detectRustFramework(projectDir: string): string | null {
       /* ignore */
     }
   }
+  return tomls.join('\n');
+}
 
-  const combined = tomls.join('\n').toLowerCase();
-  if (/\[workspace\]/.test(rootContent) || existsSync(join(projectDir, 'xtask', 'Cargo.toml'))) {
-    return 'workspace-daemon';
+/** Detect framework / workspace architecture within a Rust project. */
+export function detectRustFramework(projectDir: string): string | null {
+  const rootCargo = join(projectDir, 'Cargo.toml');
+  let rootContent = '';
+  if (existsSync(rootCargo)) {
+    try {
+      rootContent = readFileSync(rootCargo, 'utf8');
+    } catch {
+      /* ignore */
+    }
   }
+  const combined = readRustManifests(projectDir).toLowerCase();
   if (/\baxum\b/.test(combined)) return 'axum';
   if (/\bactix-web\b/.test(combined)) return 'actix';
   if (/\btonic\b/.test(combined)) return 'tonic';
-  if (/\b(?:ratatui|clap)\b/.test(combined)) return 'cli-tui';
+  if (/\bratatui\b/.test(combined)) return 'cli-tui';
+  if (/\[workspace\]/.test(rootContent) || existsSync(join(projectDir, 'xtask', 'Cargo.toml'))) {
+    return 'workspace-daemon';
+  }
+  if (/\bclap\b/.test(combined)) return 'cli-tui';
   return null;
 }

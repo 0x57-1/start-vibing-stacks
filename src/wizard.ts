@@ -13,6 +13,7 @@ import {
   detectPythonFramework,
   detectReactNativeFramework,
   detectRustFramework,
+  detectFrontend,
 } from './detector.js';
 import { autoInstall, installComposer, installClaudeCode } from './installer.js';
 import { loadStackConfig, setupProject } from './setup.js';
@@ -163,11 +164,14 @@ export async function runWizard(opts: {
         step = webUi(stackId, frontend) ? 'preline' : 'mcp';
         continue;
       }
+      const detectedFe = detectFrontend(opts.projectDir, stackId);
+      const validDetectedFe =
+        detectedFe && options.some((f) => f.id === detectedFe) ? detectedFe : undefined;
       const picked = await ask(
         copy.frontendAsk,
         options.map((f) => ({ name: `${f.icon}  ${f.name}`, value: f.id })),
         true,
-        options.find((f) => f.default)?.id
+        validDetectedFe || options.find((f) => f.default)?.id
       );
       if (picked === BACK) {
         const prev = back();
@@ -328,6 +332,8 @@ function webUi(stackId: string, frontend: string): boolean {
     stackId !== 'ios' &&
     stackId !== 'android' &&
     frontend !== 'none' &&
+    frontend !== 'native' &&
+    frontend !== 'ratatui' &&
     frontend !== ''
   );
 }

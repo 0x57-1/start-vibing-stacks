@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 2.11.0
+version: 2.12.0
 description: "AUTOMATICALLY invoke when code touches auth, sessions, user data, passwords, tokens, cryptography/encryption/signing/TLS, API routes, database queries, cookies, env vars, file uploads, SSRF surface, deserialization, webhook handlers, AI/LLM tool calls, SecureStore, App Attest, Secure Enclave, Play Integrity, Android Keystore, or Expo public env. Stack-aware: forks into PHP/Laravel+Octane+Sanctum, Node.js (Next.js/Fastify/Hono/Express + Drizzle/Prisma), Python (FastAPI/Django/uv automations), React Native/Expo, iOS Native (SwiftUI/UIKit/App Attest), Android Native (Kotlin/Compose/Play Integrity), or macOS/Swift, plus Web Frontend overlay (React/Angular/Vue/Svelte). VETO POWER — blocks CRITICAL/HIGH concrete CWE-mapped findings (including weak/non-PQC crypto & AI/agentic flaws); MEDIUM/LOW warn. Named CVEs: Read security-baseline/cve-watchlist.md on lockfile hit only (not in skills:). Runs AFTER tester, BEFORE quality-gate."
 model: claude-opus-5-5
 tools: Read, Grep, Glob, Bash
@@ -285,18 +285,18 @@ Native Android app (`android`). Do **not** run web cookie/CSP checks, §5 overla
 
 ---
 
-### §4.RUST — Rust Native (Cargo Workspace / Tokio / Axum / SQLite / SQLx)  →  refs `rust-security` + `rust-persistence` + `crypto-post-quantum` + `security-baseline`
+### §4.RUST — Rust Native (Cargo Workspace / Tokio / Axum / SQLite / SQLx / Tauri v2)  →  refs `rust-security` + `rust-persistence` + `crypto-post-quantum` + `security-baseline`
 
-Run `node scripts/check-rust-security.mjs` when present.
+Run `node scripts/check-rust-security.mjs --strict` when present, plus `cargo audit` and `cargo deny check` (scanning both root and `src-tauri/` Cargo lockfiles). Never report PASS silently if `cargo-audit` / `cargo-deny` were skipped — state skipped checks explicitly.
 
 | Check | Failing pattern | CWE |
 |---|---|---|
 | **TLS verification intact** | `danger_accept_invalid_certs(true)` or `danger_accept_invalid_hostnames(true)` on `reqwest`/`rustls` | CWE-295 |
-| **Parameterized SQL only** | `format!` passed into `rusqlite` `execute`/`prepare`/`query` or `sqlx::query(&format!(...))` | CWE-89 |
-| **No shell interpolation** | `Command::new("sh"\|"bash"\|"cmd")` + `-c`/`/C` + `format!` instead of direct argv slices | CWE-78 |
-| **`unsafe` isolation & invariants** | `unsafe {` outside `tests/` without `// SAFETY:` invariant, or missing `#![forbid(unsafe_code)]` on `*-proto` crates | CWE-119 |
-| **Modern crypto & secret hygiene** | Weak crates (`md-5`, `sha-1`, `rc4`, `des`), `==` on MAC/token checks instead of `subtle::ConstantTimeEq`, secrets in `Debug`/`tracing`, or `hickory-proto < 0.26.2` | CWE-327 / 208 / 532 |
-| **Sandbox & supply-chain** | Unbounded FS traversal (use `cap-std` for workspace sandboxes), missing `deny.toml` / RUSTSEC HIGH/CRIT findings in `cargo audit` | CWE-22 / 1104 |
+| **Parameterized SQL only** | `format!` (inline, multi-line, or pre-formatted SQL string) passed into `rusqlite` `execute`/`prepare`/`query` or `sqlx::query(...)` | CWE-89 |
+| **No shell interpolation & env hygiene** | `Command::new("sh"\|"bash"\|"zsh"\|"cmd")` + `-c`/`/C` + `format!`, or subprocess/PTY inheriting host secrets without `env_clear()` + allowlist | CWE-78 / 200 |
+| **`unsafe` isolation & invariants** | `unsafe {` outside `tests/` without `// SAFETY:` invariant (`undocumented_unsafe_blocks = "deny"`), or missing `#![forbid(unsafe_code)]` on `*-proto` crates | CWE-119 |
+| **Modern crypto, floors & secret hygiene** | Weak crates (`md-5`, `sha-1`, `rc4`, `des`), `==` on MAC/token checks instead of `subtle::ConstantTimeEq`, secrets in `Debug`/`tracing` (use `secrecy::SecretString`), or lockfile floors violated (`hickory-proto/resolver < 0.26.2`, `rustls < 0.23.23`, `ring < 0.17.14`) | CWE-327 / 208 / 532 |
+| **Sandbox, IPC, SSRF & Tauri capabilities** | Unbounded FS traversal (use `cap-std`), unauthenticated UDS/vsock IPC (`SO_PEERCRED`/mTLS), DNS-rebinding-prone SSRF, Tauri `dangerousRemoteDomainIpcAccess` / `'unsafe-eval'` CSP / wildcard `shell:allow-execute` or `fs:allow-all`, or missing `deny.toml` / RUSTSEC HIGH/CRIT findings | CWE-22 / 79 / 918 / 1104 |
 
 ---
 
@@ -343,10 +343,20 @@ case "$STACK" in
     else echo "OSV scan unavailable; inspect gradle/libs.versions.toml and Gradle lockfiles manually" >&2
     fi ;;
   rust)
-    if command -v cargo-audit >/dev/null || cargo audit --version >/dev/null 2>&1; then cargo audit
-    else echo "Install cargo-audit (cargo install cargo-audit --locked) before approval" >&2; false
-    fi
-    if [ -f deny.toml ] && cargo deny --version >/dev/null 2>&1; then cargo deny check; fi ;;
+    [ -f scripts/check-rust-security.mjs ] && node scripts/check-rust-security.mjs --strict
+    for ws in . src-tauri; do
+      [ -f "$ws/Cargo.toml" ] || continue
+      if command -v cargo-audit >/dev/null || cargo audit --version >/dev/null 2>&1; then (cd "$ws" && cargo audit)
+      else echo "MISSING TOOL: cargo-audit not installed (cargo install cargo-audit --locked)" >&2; false
+      fi
+      if [ -f "$ws/deny.toml" ] || [ -f deny.toml ]; then
+        if cargo deny --version >/dev/null 2>&1; then (cd "$ws" && cargo deny check)
+        else echo "MISSING TOOL: cargo-deny not installed (cargo install cargo-deny --locked)" >&2; false
+        fi
+      else
+        echo "MISSING CONFIG: deny.toml absent for $ws" >&2; false
+      fi
+    done ;;
 esac
 
 # Secret history scan (catches secrets in older commits)

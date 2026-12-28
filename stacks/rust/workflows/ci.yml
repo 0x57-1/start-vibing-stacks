@@ -5,9 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: "-D warnings"
 
 jobs:
   check:
@@ -29,18 +31,37 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Static Rust security gate
+      - name: Static Rust security heuristic gate
         run: node scripts/check-rust-security.mjs
 
+      - name: Resolve Cargo working directory
+        id: cargo-dir
+        shell: bash
+        run: |
+          if [ -f Cargo.toml ]; then echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f src-tauri/Cargo.toml ]; then echo "dir=src-tauri" >> "$GITHUB_OUTPUT"
+          else echo "No Cargo.toml found" >&2; exit 1
+          fi
+
       - name: Check formatting
+        working-directory: ${{ steps.cargo-dir.outputs.dir }}
         run: cargo fmt --all -- --check
 
       - name: Clippy (-D warnings)
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: ${{ steps.cargo-dir.outputs.dir }}
+        shell: bash
+        run: |
+          LOCKED=""; [ -f Cargo.lock ] && LOCKED="--locked"
+          cargo clippy --workspace --all-targets $LOCKED -- -D warnings
 
-      - name: Run tests
-        run: cargo test --workspace
+      - name: Run tests (unit, integration & doctests)
+        working-directory: ${{ steps.cargo-dir.outputs.dir }}
+        shell: bash
+        run: |
+          LOCKED=""; [ -f Cargo.lock ] && LOCKED="--locked"
+          cargo test --workspace $LOCKED
 
       - name: Verify crate dependency graph (xtask)
         if: hashFiles('xtask/Cargo.toml') != ''
+        working-directory: ${{ steps.cargo-dir.outputs.dir }}
         run: cargo run -p xtask -- check-deps

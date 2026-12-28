@@ -1,6 +1,6 @@
 ---
 name: rust-ui-tui-tauri
-version: 1.0.0
+version: 1.0.1
 description: Native Rust UI infrastructure guides for Ratatui (crossterm async TUI, TEA state architecture, TTY panic restore) and Tauri v2 (typed IPC commands, least-privilege capabilities, strict CSP, ts-rs/specta contracts, shared Tokio state). Use when building Rust terminal UIs or Tauri v2 desktop apps.
 ---
 
@@ -40,7 +40,7 @@ pub fn install_tty_panic_hook() {
 ## Tauri v2 Desktop (`tauri` v2 + `ts-rs` / `tauri-specta`)
 
 - **Typed commands & structured errors:** return `Result<OutputDto, ApiError>` where `ApiError` implements `serde::Serialize` and maps internal `thiserror` variants cleanly without leaking file paths, SQL, or stack traces.
-- **Shared state:** register `Arc<AppHandleState>` via `.manage(...)` and access via `tauri::State<'_, AppHandleState>` — use `tokio::sync::RwLock`/`Mutex` (or lock-free channels) inside `async fn` commands.
+- **Shared state:** register `Arc<AppHandleState>` via `.manage(...)` and access via `tauri::State<'_, Arc<AppHandleState>>` (or register `AppHandleState` directly and access via `tauri::State<'_, AppHandleState>`) — use `tokio::sync::RwLock`/`Mutex` (or lock-free channels) inside `async fn` commands.
 - **Type-safe frontend contracts:** derive `#[derive(ts_rs::TS)]` (or `specta::Type` with `tauri-specta`) on command DTOs and events so TypeScript bindings stay in lockstep with `crates/*-proto` in CI.
 - **Capabilities & Webview hardening (`src-tauri/tauri.conf.json` & `capabilities/default.json`):**
   - Keep `"withGlobalTauri": false` unless explicitly needed; import `@tauri-apps/api/core` via bundler.

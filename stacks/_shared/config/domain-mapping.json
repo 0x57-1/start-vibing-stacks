@@ -1,5 +1,5 @@
 {
-  "$sv-version": "1.4.0",
+  "$sv-version": "1.5.0",
   "$schema": "Domain mapping - maps file patterns to documentation domains",
   "domains": {
     "authentication": {
@@ -7,16 +7,16 @@
       "description": "User authentication, sessions, tokens, device attestation"
     },
     "api": {
-      "patterns": ["**/api/**", "**/routes/**", "**/routers/**", "**/controllers/**", "**/handlers/**", "**/Services/**", "**/Networking/**", "**/network/**", "**/apps/**"],
-      "description": "API endpoints, HTTP clients, daemons, and services"
+      "patterns": ["**/api/**", "**/routes/**", "**/routers/**", "**/controllers/**", "**/handlers/**", "**/Services/**", "**/Networking/**", "**/network/**", "**/apps/**", "**/src-tauri/**"],
+      "description": "API endpoints, HTTP clients, daemons, Tauri IPC, and services"
     },
     "database": {
       "patterns": ["**/models/**", "**/Models/**", "**/migrations/**", "**/db/**", "**/store/**", "**/*-store/**", "**/data/**", "**/schemas/**", "**/*.model.*", "**/*.schema.*", "**/*Dao.kt", "**/*Entity.kt"],
       "description": "Database models, schemas, migrations"
     },
     "ui-components": {
-      "patterns": ["**/components/**", "**/ui/**", "**/views/**", "**/Views/**", "**/templates/**", "**/*View.swift", "**/*Components.kt"],
-      "description": "Reusable UI components and native views"
+      "patterns": ["**/components/**", "**/ui/**", "**/tui/**", "**/views/**", "**/Views/**", "**/templates/**", "**/*View.swift", "**/*Components.kt"],
+      "description": "Reusable UI components, TUI widgets, and native views"
     },
     "pages": {
       "patterns": [

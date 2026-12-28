@@ -180,7 +180,8 @@ export function hasFrontendLayout(
   stack?: string
 ): boolean {
   if (stack === 'macos' || stack === 'ios' || stack === 'android' || stack === 'react-native') return true;
-  if (frontend && frontend !== 'none') return true;
+  if (frontend === 'none' || frontend === 'ratatui') return false;
+  if (frontend) return true;
   const deps = pkgDeps(projectDir);
   if (FRONTEND_DEPS.some((d) => d in deps)) return true;
   if (FRONTEND_MARKERS.some((rel) => existsSync(join(projectDir, rel)))) return true;
@@ -252,7 +253,13 @@ export function wantsPrelineMoon(
   frontend?: string,
   stack?: string
 ): boolean {
-  if (isNativeUi(frontend, stack) || isMacosUi(projectDir, stack) || isAngularUi(projectDir, frontend)) {
+  if (
+    frontend === 'none' ||
+    frontend === 'ratatui' ||
+    isNativeUi(frontend, stack) ||
+    isMacosUi(projectDir, stack) ||
+    isAngularUi(projectDir, frontend)
+  ) {
     return false;
   }
   if (configPrelineMoon === true) return true;

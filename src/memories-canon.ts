@@ -99,7 +99,7 @@ export function memoryFilesForStack(
 ): string[] {
   const hasWebUi =
     typeof frontendOrOpts === 'string'
-      ? frontendOrOpts !== 'none'
+      ? frontendOrOpts !== 'none' && frontendOrOpts !== 'ratatui' && frontendOrOpts !== 'native'
       : frontendOrOpts === null
         ? true
         : frontendOrOpts.hasWebUi !== false;

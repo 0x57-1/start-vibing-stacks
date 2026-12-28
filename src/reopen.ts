@@ -41,6 +41,8 @@ const KNOWN: Record<string, string> = {
   actix: 'Actix Web',
   tonic: 'Tonic gRPC',
   'cli-tui': 'CLI / TUI',
+  ratatui: 'Ratatui TUI',
+  'tauri-v2': 'Tauri v2',
   'swiftui-uikit': 'SwiftUI + UIKit',
   'compose-m3': 'Jetpack Compose + M3',
   'swiftui-appkit': 'SwiftUI + AppKit',

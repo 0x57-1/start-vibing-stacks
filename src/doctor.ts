@@ -1018,10 +1018,13 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
     }
   }
 
-  // Rust / Cargo (Cargo.lock preferred, plus Cargo.toml direct pins)
-  const cargoDeps: Array<{ name: string; ver: string }> = [];
-  const cargoLock = join(projectDir, 'Cargo.lock');
-  if (existsSync(cargoLock)) {
+  // Rust / Cargo (resolved Cargo.lock files authoritative across root + src-tauri; Cargo.toml fallback for unlocked crates)
+  const cargoLockFiles = listRecursiveMatchingFiles(projectDir, (name, filePath) =>
+    name === 'Cargo.lock' && !filePath.replaceAll('\\', '/').includes('/target/'),
+  );
+  const cargoLockDeps: Array<{ name: string; ver: string }> = [];
+  const lockedCargoNames = new Set<string>();
+  for (const cargoLock of cargoLockFiles) {
     try {
       const raw = readFileSync(cargoLock, 'utf8');
       const packageBlock = /\[\[package\]\]([\s\S]*?)(?=\n\[\[package\]\]|\s*$)/g;
@@ -1030,13 +1033,19 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
         const name = /^\s*name\s*=\s*["']([^"']+)["']/m.exec(block[1] ?? '')?.[1];
         const version = /^\s*version\s*=\s*["']([^"']+)["']/m.exec(block[1] ?? '')?.[1];
         if (name && version) {
-          cargoDeps.push({ name: name.toLowerCase().replace(/_/g, '-'), ver: version });
+          const norm = name.toLowerCase().replace(/_/g, '-');
+          lockedCargoNames.add(norm);
+          cargoLockDeps.push({ name: norm, ver: version });
         }
       }
     } catch {}
   }
-  const cargoToml = join(projectDir, 'Cargo.toml');
-  if (existsSync(cargoToml)) {
+
+  const cargoTomlFiles = listRecursiveMatchingFiles(projectDir, (name, filePath) =>
+    name === 'Cargo.toml' && !filePath.replaceAll('\\', '/').includes('/target/'),
+  );
+  const cargoManifestDeps: Array<{ name: string; ver: string }> = [];
+  for (const cargoToml of cargoTomlFiles) {
     try {
       const raw = readFileSync(cargoToml, 'utf8');
       const depRe = /^\s*([A-Za-z0-9_-]+)\s*=\s*(?:["'](?:[~^]|>=|==)?\s*([0-9][^"'\s]*)["']|\{[^}\n]*version\s*=\s*["'](?:[~^]|>=|==)?\s*([0-9][^"'\s}]*)["'])/gm;
@@ -1044,13 +1053,17 @@ function checkLockfileCves(projectDir: string): DoctorCheck[] {
       while ((m = depRe.exec(raw)) !== null) {
         const ver = m[2] || m[3];
         if (m[1] && ver) {
-          cargoDeps.push({ name: m[1].toLowerCase().replace(/_/g, '-'), ver });
+          const norm = m[1].toLowerCase().replace(/_/g, '-');
+          if (!lockedCargoNames.has(norm)) {
+            cargoManifestDeps.push({ name: norm, ver });
+          }
         }
       }
     } catch {}
   }
+
   const seenCargoHits = new Set<string>();
-  for (const dep of cargoDeps) {
+  for (const dep of [...cargoLockDeps, ...cargoManifestDeps]) {
     const rule = CARGO_SECURITY_FLOORS.find((r) => r.pkg === dep.name);
     if (!rule) continue;
     const hit = evaluateVersionAgainstRule(dep.ver, rule);

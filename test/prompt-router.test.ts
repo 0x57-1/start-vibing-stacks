@@ -353,6 +353,20 @@ test('Vue/Nuxt, Svelte/SvelteKit, Node ORM/Hono, Python automations/SQLAlchemy, 
 
   const rustUi = routePrompt('crie a interface terminal em ratatui + crossterm e o desktop IPC em tauri v2', 'rust')!;
   assert.ok(renderRouteDirective(rustUi, 'codex').includes('.agents/skills/rust-ui-tui-tauri/SKILL.md'));
+
+  // v3.18.0: rust-code-organization routing, .rs/.toml filename preservation & TUI must not trigger web visual-ui skills
+  const rustOrg = routePrompt('improve code organization in lib.rs using pub(crate) and cargo-machete', 'rust')!;
+  assert.ok(renderRouteDirective(rustOrg, 'claude').includes('.claude/skills/rust-code-organization/SKILL.md'));
+
+  const rustDenyFile = routePrompt('update deny.toml and clippy.toml', 'rust')!;
+  const rustDenyOut = renderRouteDirective(rustDenyFile, 'claude');
+  assert.ok(rustDenyOut.includes('.claude/skills/rust-security/SKILL.md'), rustDenyOut);
+  assert.ok(rustDenyOut.includes('.claude/skills/rust-workspace/SKILL.md'), rustDenyOut);
+
+  const rustTuiNoWeb = routePrompt('redesign do tema dark mode e layout da TUI em ratatui', 'rust')!;
+  const rustTuiOut = renderRouteDirective(rustTuiNoWeb, 'claude');
+  assert.ok(rustTuiOut.includes('.claude/skills/rust-ui-tui-tauri/SKILL.md'), rustTuiOut);
+  assert.ok(!rustTuiOut.includes('frontend-design-craft'), rustTuiOut);
 });
 
 if (failed > 0) {

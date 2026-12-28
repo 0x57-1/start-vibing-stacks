@@ -314,12 +314,15 @@ function listSkillSources(
     stack === 'ios' || stack === 'android' || stack === 'macos' || stack === 'react-native';
   const hasWebFrontend =
     !isNativeStack &&
+    frontendId !== 'ratatui' &&
     ((Boolean(frontendId) && frontendId !== 'none' && frontendId !== 'native') ||
       (stack === 'nodejs' && frontendId !== 'none'));
+  const resolvedFrontendDir =
+    frontendSkillsDir || (frontendId === 'tauri-v2' ? 'react' : frontendId);
   const feDirs = [
     hasWebFrontend ? '_shared' : undefined,
     frontendBaseSkillsDir,
-    frontendSkillsDir || frontendId,
+    resolvedFrontendDir,
   ]
     .filter((d): d is string => Boolean(d))
     .map((d) => join(CLI_ROOT, 'stacks', 'frontend', d, 'skills'));

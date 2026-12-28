@@ -33,9 +33,9 @@ import { runDoctor } from '../src/doctor.ts';
 const ROOT = resolve(import.meta.dirname, '..');
 
 let failed = 0;
-function test(name: string, fn: () => void): void {
+async function test(name: string, fn: () => void | Promise<void>): Promise<void> {
   try {
-    fn();
+    await fn();
     console.log(`ok   ${name}`);
   } catch (err) {
     failed += 1;
@@ -1032,9 +1032,11 @@ await test('v3.16.0 Rust Native detection, multi-target setup, and check-rust-se
 
     assert.equal(existsSync(join(dir, '.claude/memories/rust-native.md')), true);
     assert.equal(existsSync(join(dir, '.claude/skills/rust-workspace/SKILL.md')), true);
+    assert.equal(existsSync(join(dir, '.claude/skills/rust-code-organization/SKILL.md')), true);
     assert.equal(existsSync(join(dir, '.claude/skills/rust-systems-infra/SKILL.md')), true);
     assert.equal(existsSync(join(dir, '.claude/skills/rust-ui-tui-tauri/SKILL.md')), true);
     assert.equal(existsSync(join(dir, '.claude/skills/rust-security/SKILL.md')), true);
+    assert.equal(existsSync(join(dir, '.agents/skills/rust-code-organization/SKILL.md')), true);
     assert.equal(existsSync(join(dir, '.agents/skills/rust-persistence/SKILL.md')), true);
     assert.equal(existsSync(join(dir, '.grok/skills/rust-async-axum/SKILL.md')), true);
     assert.equal(existsSync(join(dir, 'scripts/rust-dev.mjs')), true);
@@ -1099,6 +1101,165 @@ await test('v3.16.0 Rust Native detection, multi-target setup, and check-rust-se
     assert.ok(cveCheck?.message.includes('rustls'), cveCheck?.message);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await test('v3.18.0: Rust Tauri v2 (src-tauri/) detection, multi-target React parity, capability/SQLi checks & Ratatui non-web isolation', async () => {
+  const tauriDir = mkdtempSync(join(tmpdir(), 'svs-rust-tauri-'));
+  const tuiDir = mkdtempSync(join(tmpdir(), 'svs-rust-ratatui-'));
+  try {
+    // A. Realistic create-tauri-app React-TS layout (package.json + tsconfig.json at root + src-tauri/Cargo.toml, NO root Cargo.toml)
+    mkdirSync(join(tauriDir, 'src-tauri/src'), { recursive: true });
+    mkdirSync(join(tauriDir, 'src-tauri/capabilities'), { recursive: true });
+    writeFileSync(
+      join(tauriDir, 'package.json'),
+      JSON.stringify({ name: 'tauri-app', dependencies: { react: '^19.3.1' }, devDependencies: { typescript: '^5.8.0' } }),
+    );
+    writeFileSync(join(tauriDir, 'tsconfig.json'), '{}\n');
+    writeFileSync(
+      join(tauriDir, 'src-tauri/Cargo.toml'),
+      '[package]\nname = "tauri-app"\nversion = "0.1.0"\nedition = "2024"\n[dependencies]\ntauri = "2.5"\n',
+    );
+    writeFileSync(
+      join(tauriDir, 'src-tauri/tauri.conf.json'),
+      JSON.stringify({ app: { security: { csp: "default-src 'self'" } } }),
+    );
+
+    const detected = detectProject(tauriDir);
+    assert.equal(detected.stacks[0]?.id, 'rust', 'src-tauri/Cargo.toml must beat package.json+tsconfig.json nodejs tie');
+    assert.equal(detectFrontend(tauriDir, 'rust'), 'tauri-v2');
+
+    // Pre-create uipro-cli marker so offline CI does not invoke npx uipro-cli
+    mkdirSync(join(tauriDir, '.cursor/skills/ui-ux-pro-max'), { recursive: true });
+    writeFileSync(join(tauriDir, '.cursor/skills/ui-ux-pro-max/SKILL.md'), '---\nname: ui-ux-pro-max\n---\n');
+
+    // Also verify tauri-v2 gets React skills on ALL targets even when frontendSkillsDir is omitted
+    const okTauri = await setupProject(
+      tauriDir,
+      {
+        name: 'tauri-app',
+        stack: 'rust',
+        framework: 'workspace-daemon',
+        database: 'sqlite',
+        frontend: 'tauri-v2',
+        deploy: 'github',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true },
+    );
+    assert.equal(okTauri, true);
+    // Multi-target parity: tauri-v2 gets React skills in Claude, .agents (Codex/Cursor), and Grok
+    assert.equal(existsSync(join(tauriDir, '.claude/skills/react-patterns/SKILL.md')), true);
+    assert.equal(existsSync(join(tauriDir, '.agents/skills/react-patterns/SKILL.md')), true);
+    assert.equal(existsSync(join(tauriDir, '.grok/skills/react-patterns/SKILL.md')), true);
+    assert.equal(existsSync(join(tauriDir, '.grok/skills/frontend-design-craft/SKILL.md')), true);
+
+    // Wildcard capability + formatted SQL variable + nested src-tauri/Cargo.lock floor violation
+    writeFileSync(
+      join(tauriDir, 'src-tauri/capabilities/default.json'),
+      JSON.stringify({ permissions: ['fs:allow-all', { identifier: 'shell:allow-execute', allow: [{ name: '*' }] }] }),
+    );
+    writeFileSync(
+      join(tauriDir, 'src-tauri/src/lib.rs'),
+      'pub fn q(conn: &Conn, id: &str) {\n  let sql = format!("SELECT * FROM users WHERE id = {}", id);\n  let _ = conn.execute(&sql, []);\n}\n',
+    );
+    writeFileSync(
+      join(tauriDir, 'src-tauri/Cargo.lock'),
+      '[[package]]\nname = "ring"\nversion = "0.17.8"\n',
+    );
+
+    let secFailed = false;
+    try {
+      execFileSync('node', [join(tauriDir, 'scripts/check-rust-security.mjs'), tauriDir], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+    } catch (err: unknown) {
+      secFailed = true;
+      const stderr = (err as { stderr?: string }).stderr ?? '';
+      assert.ok(stderr.includes('fs:allow-all'), stderr);
+      assert.ok(stderr.includes('CWE-89'), stderr);
+      assert.ok(stderr.includes('ring'), stderr);
+    }
+    assert.equal(secFailed, true, 'check-rust-security.mjs must fail on src-tauri/ violations');
+
+    const tauriDoctor = runDoctor(tauriDir);
+    const tauriCve = tauriDoctor.checks.find((c) => c.id === 'security.cve-watchlist');
+    assert.equal(tauriCve?.severity, 'fail');
+    assert.ok(tauriCve?.message.includes('ring'), tauriCve?.message);
+
+    // B. Ratatui TUI must NOT be treated as a web UI (no design-system, no frontend-design-craft, no Preline)
+    writeFileSync(
+      join(tuiDir, 'Cargo.toml'),
+      '[package]\nname = "term-app"\nversion = "0.1.0"\nedition = "2024"\n[dependencies]\nratatui = "0.30"\n',
+    );
+    assert.equal(detectRustFramework(tuiDir), 'cli-tui');
+    assert.equal(detectFrontend(tuiDir, 'rust'), 'ratatui');
+
+    const okTui = await setupProject(
+      tuiDir,
+      {
+        name: 'term-app',
+        stack: 'rust',
+        framework: 'cli-tui',
+        database: 'sqlite',
+        frontend: 'ratatui',
+        deploy: 'github',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true },
+    );
+    assert.equal(okTui, true);
+    assert.equal(existsSync(join(tuiDir, '.claude/skills/design-system/SKILL.md')), false);
+    assert.equal(existsSync(join(tuiDir, '.claude/skills/frontend-design-craft/SKILL.md')), false);
+    assert.equal(existsSync(join(tuiDir, '.grok/skills/frontend-design-craft/SKILL.md')), false);
+    assert.equal(existsSync(join(tuiDir, '.grok/skills/playwright-automation/SKILL.md')), false);
+    const tuiSettings = JSON.parse(readFileSync(join(tuiDir, '.claude/settings.json'), 'utf8')) as {
+      context?: { memory_files?: string[] };
+    };
+    assert.ok(!tuiSettings.context?.memory_files?.includes('.claude/memories/project-design-system.md'));
+
+    // C. check-rust-security.mjs zero-false-positive regression suite:
+    //    (1) Cargo.lock authoritative over compatible Cargo.toml pin (ring 0.17.8 -> locked 0.17.14)
+    //    (2) Function-local formatted SQL var does not taint another function's parameterized query
+    //    (3) Constant Command::new("sh") statement followed by unrelated format! line
+    mkdirSync(join(tuiDir, 'src'), { recursive: true });
+    writeFileSync(join(tuiDir, 'deny.toml'), '[advisories]\nversion = 2\n');
+    writeFileSync(
+      join(tuiDir, 'Cargo.toml'),
+      '[package]\nname = "term-app"\nversion = "0.1.0"\nedition = "2024"\n[dependencies]\nring = "0.17.8"\n',
+    );
+    writeFileSync(
+      join(tuiDir, 'Cargo.lock'),
+      '[[package]]\nname = "ring"\nversion = "0.17.14"\n',
+    );
+    writeFileSync(
+      join(tuiDir, 'src/lib.rs'),
+      [
+        'pub fn log_only(name: &str) -> String {',
+        '  let sql = format!("SELECT label={}", name);',
+        '  sql',
+        '}',
+        'pub fn safe_query(conn: &Conn, id: &str) {',
+        '  let sql = "SELECT * FROM items WHERE id = ?1";',
+        '  let _ = conn.execute(sql, [id]);',
+        '}',
+        'pub fn safe_cmd(status: i32) -> String {',
+        '  let _ = std::process::Command::new("sh").args(["-c", "echo ok"]).status();',
+        '  let msg = format!("exit={}", status);',
+        '  msg',
+        '}',
+      ].join('\n') + '\n',
+    );
+    const cleanOut = execFileSync('node', [join(tuiDir, 'scripts/check-rust-security.mjs'), tuiDir, '--strict'], {
+      encoding: 'utf8',
+    });
+    assert.ok(cleanOut.includes('check-rust-security: OK'), cleanOut);
+  } finally {
+    rmSync(tauriDir, { recursive: true, force: true });
+    rmSync(tuiDir, { recursive: true, force: true });
   }
 });
 

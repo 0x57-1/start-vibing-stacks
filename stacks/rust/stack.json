@@ -3,11 +3,11 @@
   "name": "Rust Native (Cargo Workspace / Tokio / Axum)",
   "icon": "🦀",
   "runtime": "Rust stable (rustup + cargo + cc/clang)",
-  "minVersion": "1.85.0",
+  "minVersion": "1.89.0",
   "packageManager": "cargo",
   "extensions": [".rs", ".toml"],
   "testExtensions": ["*_test.rs", "*_tests.rs", "tests/*.rs"],
-  "detectFiles": ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"],
+  "detectFiles": ["Cargo.toml", "src-tauri/Cargo.toml", "Cargo.lock", "rust-toolchain.toml"],
   "commands": {
     "test": "node scripts/rust-dev.mjs test",
     "lint": "node scripts/rust-dev.mjs lint",
@@ -62,6 +62,7 @@
       "default": true,
       "skills": [
         "rust-workspace",
+        "rust-code-organization",
         "rust-async-axum",
         "rust-systems-infra",
         "rust-persistence",
@@ -76,6 +77,7 @@
       "skills": [
         "rust-async-axum",
         "rust-workspace",
+        "rust-code-organization",
         "rust-systems-infra",
         "rust-persistence",
         "rust-security",
@@ -90,6 +92,7 @@
       "skills": [
         "rust-async-axum",
         "rust-workspace",
+        "rust-code-organization",
         "rust-persistence",
         "rust-security",
         "rust-testing",
@@ -103,6 +106,7 @@
       "skills": [
         "rust-async-axum",
         "rust-workspace",
+        "rust-code-organization",
         "rust-systems-infra",
         "rust-persistence",
         "rust-security",
@@ -115,6 +119,7 @@
       "icon": "🖥️",
       "skills": [
         "rust-workspace",
+        "rust-code-organization",
         "rust-ui-tui-tauri",
         "rust-systems-infra",
         "rust-persistence",
@@ -144,6 +149,7 @@
   ],
   "skills": [
     "rust-workspace",
+    "rust-code-organization",
     "rust-async-axum",
     "rust-systems-infra",
     "rust-persistence",

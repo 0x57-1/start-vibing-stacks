@@ -301,6 +301,7 @@ test('v3.16.0 Rust Native stack ships complete skills, scripts, workflows, templ
   for (const rel of [
     'stacks/rust/memories/rust-native.md',
     'stacks/rust/skills/rust-workspace/SKILL.md',
+    'stacks/rust/skills/rust-code-organization/SKILL.md',
     'stacks/rust/skills/rust-async-axum/SKILL.md',
     'stacks/rust/skills/rust-systems-infra/SKILL.md',
     'stacks/rust/skills/rust-persistence/SKILL.md',

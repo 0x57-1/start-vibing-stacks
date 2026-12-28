@@ -1,29 +1,27 @@
 ---
 name: rust-security
-version: 1.1.0
-description: Defensive Rust security — #![forbid(unsafe_code)], cargo-audit, cargo-deny (deny.toml), rustls + aws-lc-rs TLS/mTLS (p256/opaque-ke), 256-bit AEAD Vault (chacha20poly1305/aes-gcm-siv/argon2/zeroize/keyring), cap-std sandboxing, Egress/DNS (hickory-proto >= 0.26.2, smoltcp/gotatun/hudsucker), and Tauri v2 hardening. Use when auditing or implementing Rust auth, crypto, network egress, FS access, or sandboxes.
+version: 1.2.0
+description: Defensive Rust security — #![forbid(unsafe_code)], cargo-audit, cargo-deny (working deny.toml), cargo-vet/cargo-auditable, rustls >= 0.23.23 + aws-lc-rs TLS/mTLS, 256-bit AEAD Vault (chacha20poly1305/aes-gcm-siv/argon2/secrecy/zeroize/keyring), cap-std sandboxing, DNS/SSRF (hickory-proto >= 0.26.2), and Tauri v2 hardening. Use when auditing or implementing Rust auth, crypto, network egress, FS access, or sandboxes.
 ---
 
-# Rust Native Security, Vault Crypto, Egress & Supply-Chain Hardening
+# Rust Native Security, Crypto, Supply-Chain & Sandbox Hardening
 
 ## Critical Rules (read first)
 
-1. **Supply-chain gates from Commit 1:** maintain `deny.toml` at the workspace root and run `cargo audit` (RUSTSEC), `cargo deny check` (advisories, bans, licenses, sources), `node scripts/check-rust-security.mjs`, and `npx start-vibing-stacks doctor` on every PR.
-2. **Minimize and isolate `unsafe`:** put `#![forbid(unsafe_code)]` on all protocol, parser, config, and HTTP handler crates. Any unavoidable FFI `unsafe` (e.g. `sqlite-vec` registration) MUST live in one leaf crate with an explicit `// SAFETY:` invariant comment.
-3. **TLS / mTLS via `rustls` + `aws-lc-rs`:** never call `danger_accept_invalid_certs(true)` or `danger_accept_invalid_hostnames(true)`. Use `rustls >= 0.23.23` with `aws-lc-rs` (TLS 1.3 + hybrid PQC `X25519MLKEM768` where supported). For device/client pairing & mTLS, combine `rustls` client-cert verification with `p256` / `opaque-ke` PAKE so raw passwords never cross the wire.
-4. **Vault & 256-bit cryptography hygiene:**
-   - Symmetric AEAD: `chacha20poly1305` (or `XChaCha20Poly1305`) or `aes-gcm-siv` (256-bit keys, nonce-misuse resistant where needed, never reuse nonces with GCM/ChaCha).
+1. **Supply-chain gates from Commit 1:** maintain `deny.toml` at the workspace root and enforce `cargo deny check` (advisories, bans, licenses, sources), `cargo audit`, `node scripts/check-rust-security.mjs --strict`, and `npx start-vibing-stacks doctor` in CI. For high-assurance binaries, add `cargo-vet` (dependency audits) and `cargo-auditable` (embedded SBOM).
+2. **Minimize and audit `unsafe`:** put `#![forbid(unsafe_code)]` on all protocol, parser, config, and HTTP handler crates, and enable `undocumented_unsafe_blocks = "deny"` in `[workspace.lints.clippy]`. Any unavoidable FFI `unsafe` MUST live in one leaf crate with an explicit `// SAFETY:` invariant comment.
+3. **TLS / mTLS via `rustls >= 0.23.23` + `aws-lc-rs`:** never call `danger_accept_invalid_certs(true)` or `danger_accept_invalid_hostnames(true)`. Verify the resolved Cargo feature graph does not pull in `native-tls` or `openssl-sys` unintentionally. For device/client pairing & mTLS, combine `rustls` client certs with `p256` / `opaque-ke`.
+4. **256-bit cryptography & secret hygiene:**
+   - Symmetric AEAD: `chacha20poly1305` (or `XChaCha20Poly1305`) or `aes-gcm-siv` (256-bit keys; never reuse nonces); pin `ring >= 0.17.14` if any transitive crate pulls `ring`.
    - Password / Vault KDF: `argon2` (`Argon2id` ≥ 64 MiB memory, t ≥ 3) + CSPRNG (`rand_core::OsRng`).
-   - Secret memory & OS keystore: wrap keys/tokens in `zeroize::Zeroizing<Vec<u8>>` or `#[derive(Zeroize, ZeroizeOnDrop)]`, bind master keys to OS `keyring` when interactive, implement manual redacted `Debug` (NEVER `#[derive(Debug)]` on secret structs), and never emit secrets in `tracing` spans.
+   - Secret wrappers: prefer `secrecy::SecretString` / `SecretBox<T>` (automatic redacted `Debug` + `ZeroizeOnDrop`) or `zeroize::Zeroizing<Vec<u8>>`; bind interactive master keys to OS `keyring`; NEVER `#[derive(Debug)]` on secret structs or log secrets in `tracing` spans (add a unit test asserting formatted `Debug` output redacts secrets).
    - Constant-time MAC/token compare: `subtle::ConstantTimeEq` (`ct_eq`), never `==`.
-5. **Egress, DNS & Sandbox boundaries:**
-   - Pin **`hickory-proto >= 0.26.2`** / `hickory-resolver >= 0.26.2` for DNS parsing/resolution.
-   - Block SSRF private/loopback/link-local/metadata CIDRs **after** DNS resolution (re-check resolved `SocketAddr`, not only hostname strings).
-   - For userspace network/egress gateways (`gotatun` / `smoltcp` / `hudsucker`), default-deny outbound domains, generate per-install ephemeral CA keys with strict `0600` permissions (never commit static MITM CA private keys), and log metadata without leaking `Authorization` headers or cookies into `traffic.db`.
-   - Use **`cap-std`** (`cap_std::fs::Dir`) for sandboxed file access; bound `wasmtime`, `rhai`, and `rmcp` as defined in `rust-systems-infra`.
-   - On **Tauri v2**, enforce least-privilege `capabilities/*.json` and strict CSP (no `unsafe-inline`/`unsafe-eval` or `dangerousRemoteDomainIpcAccess`).
+5. **SSRF, DNS & capability-based FS:**
+   - Pin **`hickory-proto >= 0.26.2`** and **`hickory-resolver >= 0.26.2`** whenever using Hickory DNS.
+   - Prevent DNS rebinding/SSRF by resolving DNS once, rejecting private/loopback/link-local/metadata IPs on the resolved `SocketAddr`, and connecting directly to the validated IP (with explicit `redirect::Policy` re-checking every hop).
+   - Use **`cap-std`** (`cap_std::fs::Dir`) for sandboxed file access; on **Tauri v2**, enforce least-privilege `src-tauri/capabilities/*.json` and strict CSP (no `'unsafe-eval'`, no `dangerousRemoteDomainIpcAccess`, no wildcard `shell:allow-execute`).
 
-## Minimal `deny.toml` Baseline
+## Working `deny.toml` Baseline (Verified with `cargo-deny`)
 
 ```toml
 [graph]
@@ -46,13 +44,16 @@ allow = [
   "Unicode-3.0",
   "Zlib",
   "MPL-2.0",
+  "CDLA-Permissive-2.0", # required by webpki-roots
 ]
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+allow-wildcard-paths = true # allows internal workspace path deps (with publish = false)
 deny = [
   { crate = "openssl-sys", reason = "Prefer rustls + aws-lc-rs" },
+  # If using sqlx-postgres, add `wrappers = ["sqlx-postgres"]` to the md-5 entry
   { crate = "md-5", reason = "Weak hash — use blake3 or sha2" },
   { crate = "sha-1", reason = "Weak hash — use blake3 or sha2" },
 ]
@@ -63,18 +64,23 @@ unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 ```
 
+## Optional: If Building an Egress / Proxy Gateway
+
+- Default-deny outbound hostnames; enforce allowlists after DNS resolution.
+- When running userspace tunnels or MITM inspection (`gotatun`, `smoltcp`, `hudsucker`), generate per-install ephemeral CA keys with `0600` permissions (never commit static CA keys), authenticate proxy callers, and strip `Authorization`/`Cookie` headers before writing audit logs.
+
 ## Forbidden Patterns (VETO in `security-auditor` & `check-rust-security.mjs`)
 
 | Pattern | Why |
 |---|---|
-| `danger_accept_invalid_certs(true)` | Disables TLS certificate validation (CWE-295) |
+| `danger_accept_invalid_certs(true)` | Disables TLS certificate verification (CWE-295) |
 | `format!` inside SQL queries (`rusqlite` / `sqlx`) | SQL injection (CWE-89) |
 | `Command::new("sh"\|"bash")` + `-c` + interpolated input | OS command injection (CWE-78) — pass argv slice directly |
 | `unsafe { ... }` without `// SAFETY:` invariant | Unaudited memory-safety boundary |
 | `==` on HMACs / API keys / webhook signatures | Timing oracle (CWE-208) — use `subtle::ConstantTimeEq` |
 | `hickory-proto < 0.26.2`, `rustls < 0.23.23`, `ring < 0.17.14` | Known CVE / security floor violation |
 | Hardcoded keys/tokens or `#[derive(Debug)]` on secret structs | Secret disclosure (CWE-798 / CWE-532) |
-| `dangerousRemoteDomainIpcAccess` or `unsafe-eval` CSP in Tauri | Webview IPC / XSS compromise |
+| `dangerousRemoteDomainIpcAccess`, `'unsafe-eval'` CSP, or wildcard shell/fs Tauri capability | Webview IPC / XSS / RCE compromise |
 
 ## See Also
 

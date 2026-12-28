@@ -7,6 +7,10 @@ on:
   schedule:
     - cron: "0 6 * * 1"
 
+permissions:
+  contents: read
+  security-events: read
+
 jobs:
   audit:
     name: Supply-Chain & Static Security
@@ -19,17 +23,33 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Static Rust security gate
-        run: node scripts/check-rust-security.mjs
+      - name: Static Rust security gate (strict)
+        run: node scripts/check-rust-security.mjs --strict
+
+      - name: Resolve Cargo manifest directory
+        id: cargo-dir
+        shell: bash
+        run: |
+          if [ -f Cargo.toml ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+            echo "manifest=Cargo.toml" >> "$GITHUB_OUTPUT"
+          elif [ -f src-tauri/Cargo.toml ]; then
+            echo "dir=src-tauri" >> "$GITHUB_OUTPUT"
+            echo "manifest=src-tauri/Cargo.toml" >> "$GITHUB_OUTPUT"
+          else
+            echo "No Cargo.toml found" >&2; exit 1
+          fi
 
       - name: RUSTSEC cargo-audit
         uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: ${{ steps.cargo-dir.outputs.dir }}
 
-      - name: cargo-deny check
-        if: hashFiles('deny.toml') != ''
+      - name: Require deny.toml & run cargo-deny check
         uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: ${{ steps.cargo-dir.outputs.manifest }}
 
       - name: Gitleaks secret scan
         uses: gitleaks/gitleaks-action@v2
