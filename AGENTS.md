@@ -1,5 +1,5 @@
 ---
-svs-version: 2.17.0
+svs-version: 2.18.0
 generated-by: start-vibing-stacks
 targets: kimi, grok, codex, cursor
 ---
@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-29 · main · v3.25.1
+Closed three real-world Cursor/multi-target SVS workflow gaps surfaced by live transcript audits: generalized always-on read-first & `svs-finalize` rules across all targets (`policy-pack.md` `2.18.0`, `agents-md.ts`, `agents-skills.ts` `1.7.0`) requiring `.claude/skills/codebase-knowledge/_index.json` + connected domains before edits, full `documenter` + `domain-updater` + `_index.json`/`CLAUDE.md` finalize before `--push`, and forbidding hand-editing `.claude/state/sessions/*.json`; updated `stop-validator.ts` (`1.18.0`) to accept `--session <id>` / `--session=<id>` and `CLAUDE_SESSION_ID` fallback; bumped `CURSOR_RULES_VERSION` (`2.9.0`), `GROK_SKILLS_VERSION` (`2.11.0`), `AGENTS_SKILLS_VERSION` (`1.7.0`), and `KIMI_SKILLS_VERSION` (`2.8.0`).
+
 ### 2026-12-29 · main · v3.25.0
 Shipped Wave 1 + Wave 2 multi-stack skill expansion across all 8 stacks & 5 targets: added 16 focused stack-scoped skills (`laravel-boost`, `laravel-ai-mcp`, `vercel-ai-sdk`, `better-auth`, `cloudflare-workers`, `python-astral-toolchain`, `pydantic-ai-agents`, `rust-performance-profiling`, `rust-fuzzing-verification`, `android-performance`, `kotlin-coroutines-flow`, shared Apple `swift-concurrency` / `apple-profiling` / `app-store-connect-cli`, `macos-gui-qa`, and shared cross-mobile `mobile-device-loop`), upgraded 10 existing skills (including synced `expo-official` `1.1.0` to `expo/skills` `759923e`, `playwright-automation` `2.3.0`, FastAPI 2026, Hypothesis PBT, `laravel/pao`, Sparkle 2, MLX `ModelContainer`), wired `prompt-router.ts` (`2.17.0`) and target packs (`GROK 2.10.0`, `AGENTS 1.6.0`, `KIMI 2.7.0`), and updated `README.md`.
 
@@ -56,9 +59,6 @@ Upgraded the cross-model peer bus to full two-way team coordination: shipped per
 
 ### 2026-12-28 · main · v3.20.0
 Shipped active cross-session peer wake-up across all 5 targets via `_wake.ts` (v1.0.0) and `peers.ts` (v2.0.0): `peers.ts notify` now wakes idle peers natively by default (with `--queue-only` opt-out and automatic lossless SVS inbox fallback) via Claude `CLAUDE_CODE_MESSAGING_SOCKET` (0o600, scrubbed on archive), Codex `codex queue --thread` (+ `--resume`), Grok `~/.grok/leader.sock` ACP `x.ai/session/interjection`, Kimi KAP `POST /api/v1/sessions/{id}/prompts`, and Cursor Cloud `POST /v1/agents/{id}/runs` (+ 409 `delivery: "steer"`); Cursor local IDE falls back cleanly to lossless SVS inbox; `peers.ts list` shows wake capability badges.
-
-### 2026-12-28 · main · v3.19.2
-Fixed Cursor bridge silent peer-inbox & post-compact restore loss: `svs-bridge.mjs` (v2.2.0) marks Cursor `beforeSubmitPrompt` and `afterFileEdit` with `svs_can_deliver_context: false` so `user-prompt-submit.ts` (v1.41.0) and `post-tool-use.ts` (v2.2.0) never drain & drop queued messages on non-delivering Cursor events, and delivers inbox + `needsPostCompactReinject` on any `postToolUse` / `postToolUseFailure` tool call (with an O(1) pure-Node fast-path for non-edit tools when empty); `hooks-export.ts` (`2.2.0`) unscoped Cursor `postToolUse` and wired `postToolUseFailure`.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)
@@ -93,7 +93,8 @@ Condensed always-on engineering rules from `start-vibing-stacks` memories. Claud
 - **Android Native (Kotlin + Jetpack Compose):** Kotlin 2.1+, Jetpack Compose + Material 3 (`enableEdgeToEdge()`, `WindowInsets`, `NavigationBar`, `ModalBottomSheet`, Dynamic Color, TalkBack — `android-ui-compose`, `android-app`), Play Integrity API, Android Keystore + StrongBox, Tink AEAD, BiometricPrompt (`android-security-integrity`), Room / SQLDelight / Proto DataStore (`android-persistence`), JUnit 5 + Coroutines Test + Compose UI tests (`android-testing`), `node scripts/android-dev.mjs` (`build|test|connected-test|lint|format|run|emulators`), and `node scripts/check-android-security.mjs`.
 - **macOS / Apple:** SwiftUI 6+ (`NavigationSplitView`, Liquid Glass `.glassEffect()`, `Settings` scene, `Commands`) + AppKit/UIKit (`macos-ui-hig`, `macos-app`), SwiftData/GRDB + `sqlite-vec` + FTS5, Metal 4, Apple AI (`apple-ai`: Foundation Models `@Generable`/`@Guide`/`Tool`, MLX Swift, Core ML `MLTensor`, `SpeechAnalyzer`, `RecognizeDocumentsRequest`, `TranslationSession`, `AppIntents`), `node scripts/macos-dev.mjs` (`build|test|lint|format|run`) + `XCUITest`, and `node scripts/check-apple-entitlements.mjs`.
 - **Security review & Post-Quantum Crypto:** defensive OWASP/CWE/LLM-Agentic review of owned code only. On lockfile hits, read `security-baseline/cve-watchlist.md` **and** run `npx start-vibing-stacks doctor`; the doctor is a fast floor check, not a substitute for the complete watchlist or ecosystem audit. Prefer hybrid PQC (TLS 1.3 `X25519MLKEM768`, `ML-KEM`/`ML-DSA`/`SLH-DSA`, 256-bit AEAD, Argon2id, crypto-agile envelopes — see `crypto-post-quantum`); forbid AES-128 (`Fernet`), `python-jose`, PyJWT < 2.14.0, unkeyed blind indexes, and non-constant-time MAC compares. `security-auditor` VETO applies to CRIT/HIGH findings.
-- **Grok finalize & subagents:** one `documenter` spawn (`why=` `slug=` `gotcha=` if any) stamps `codebase-knowledge` domains + prepends `CLAUDE.md ## Recent Changes` + Attention crumb. `capability_mode: all`, `background: true`, `isolation: none`, do not pass `reasoning_effort` or `model` on spawn; writer roles pin `low`. Parent-inline when ≤ 5 files. Do not `--push` C1 before documenter; push after C2 on `main`.
+- **Session read-first & finalize (Cursor / Codex / Kimi / Grok — all targets):** before editing source code, read `CLAUDE.md` + `.claude/skills/codebase-knowledge/_index.json` (never `domains/_index.json`) and open the affected `domains/<slug>.md` plus connected `## Connections` domains and relevant `docs/plans/` traps. After source edits, always run the full `svs-finalize` chain: (1) stack tests & quality gates; (2) scoped `scope.ts commit` (HEREDOC, **no `--push` yet**); (3) `documenter` + `domain-updater` (subagent or inline following `.claude/agents/{documenter,domain-updater}.md`) updating `domains/<slug>.md`, regenerating `.claude/skills/codebase-knowledge/_index.json` (`last_commit` = C1) + `_INDEX.md`, and prepending `CLAUDE.md ## Recent Changes` (LIFO cap 10, keeping `wc -m CLAUDE.md` under budget); (4) `scope.ts commit "docs: …" --push` on `main`, then verify CI (`gh run list --commit HEAD`). Never hand-edit `.claude/state/sessions/*.json` to bypass `stop-validator`.
+- **Grok subagent spawn rules:** one `documenter` spawn (`why=` `slug=` `gotcha=` if any) handles the domain stamp + `CLAUDE.md ## Recent Changes` + Attention crumb. Use `capability_mode: all`, `background: true`, `isolation: none`, do not pass `reasoning_effort` or `model` on spawn; writer roles pin `low`; parent-inline when ≤ 5 files.
 
 ## MCP discovery & migration (Kimi / Grok / Codex / Cursor)
 

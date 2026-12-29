@@ -192,6 +192,10 @@ test('v3.10.0 contextual calibration memory ships cleanly with zero dangling sec
   assert.ok(pack.includes('local raw extraction/analysis'), 'policy-pack missing extraction vs publishing distinction');
   assert.ok(pack.includes('user-supplied SSH hosts'), 'policy-pack missing terse SSH rule');
   assert.ok(pack.includes('Verify local context or public HTTP responses before refusing'), 'policy-pack missing verify-before-refusing rule');
+  assert.ok(pack.includes('Session read-first & finalize (Cursor / Codex / Kimi / Grok'), 'policy-pack must state universal read-first & finalize across all targets');
+  assert.ok(pack.includes('.claude/skills/codebase-knowledge/_index.json'), 'policy-pack must state exact _index.json path');
+  assert.ok(pack.includes('Never hand-edit `.claude/state/sessions/*.json`'), 'policy-pack must forbid hand-editing session state to bypass stop-validator');
+  assert.ok(pack.includes('Grok subagent spawn rules'), 'policy-pack must preserve Grok spawn rules');
 });
 
 test('v3.10.1 exploration rules keep stacks, caches, and missing tools from becoming blockers', () => {

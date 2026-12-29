@@ -675,6 +675,39 @@ test('stop-validator obeys each harness Stop protocol (dirty block, clean approv
       hook_event_name: 'Stop',
     });
     assert.equal(kimiDirty.status, 2);
+
+    // Direct CLI invocation with --session <id> / --session=<id> / CLAUDE_SESSION_ID (empty stdin)
+    // must honor the session instead of silently false-passing with sessionId=undefined.
+    const hookPath = path.join(dir, '.claude', 'hooks', 'stop-validator.ts');
+    const runnerPath = path.join(dir, '.claude', 'hooks', 'svs-run.mjs');
+    const cliFlag = spawnSync(process.execPath, [runnerPath, 'stop-validator', '--session', 'x-clean'], {
+      cwd: dir,
+      input: '',
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_SESSION_ID: '' },
+    });
+    assert.equal(cliFlag.status, 0, `stop-validator --session failed: ${cliFlag.stderr}`);
+    const cliFlagJson = JSON.parse(cliFlag.stdout);
+    assert.equal(cliFlagJson.decision, 'block', 'stop-validator --session <id> must block on dirty session files');
+
+    const cliEq = spawnSync(process.execPath, [runnerPath, 'stop-validator', '--session=x-clean'], {
+      cwd: dir,
+      input: '',
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_SESSION_ID: '' },
+    });
+    assert.equal(cliEq.status, 0, `stop-validator --session= failed: ${cliEq.stderr}`);
+    assert.equal(JSON.parse(cliEq.stdout).decision, 'block', 'stop-validator --session=<id> must block');
+
+    const envRes = spawnSync(process.execPath, [runnerPath, 'stop-validator'], {
+      cwd: dir,
+      input: '',
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_SESSION_ID: 'x-clean' },
+    });
+    assert.equal(envRes.status, 0, `stop-validator env CLAUDE_SESSION_ID failed: ${envRes.stderr}`);
+    assert.equal(JSON.parse(envRes.stdout).decision, 'block', 'stop-validator with CLAUDE_SESSION_ID must block');
+    assert.ok(fs.existsSync(hookPath));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

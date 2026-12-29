@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.17.0
+// @sv-version: 1.18.0
 /**
  * Stop Validator Hook — Start Vibing Stacks (Universal)
  *
@@ -607,19 +607,35 @@ function checkFinalizeChain(sessionId: string | undefined, claudeMd: string): Ho
   return null;
 }
 
-async function main(): Promise<void> {
-  // Read stdin (hook input)
-  let hookInput: any = {};
-  try {
-    const chunks: string[] = [];
-    process.stdin.setEncoding('utf8');
-    const timeout = setTimeout(() => process.stdin.destroy(), 1000);
-    for await (const chunk of process.stdin) {
-      chunks.push(chunk);
+function parseCliSessionId(argv: string[]): string | undefined {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i] ?? '';
+    if (arg === '--session' && i + 1 < argv.length) {
+      const next = (argv[i + 1] ?? '').trim();
+      if (next && !next.startsWith('-')) return next;
+    } else if (arg.startsWith('--session=')) {
+      const val = arg.slice('--session='.length).trim();
+      if (val) return val;
     }
-    clearTimeout(timeout);
-    hookInput = JSON.parse(chunks.join('') || '{}');
-  } catch {}
+  }
+  return undefined;
+}
+
+async function main(): Promise<void> {
+  // Read stdin (hook input); skip wait when invoked interactively from a TTY
+  let hookInput: any = {};
+  if (!process.stdin.isTTY) {
+    try {
+      const chunks: string[] = [];
+      process.stdin.setEncoding('utf8');
+      const timeout = setTimeout(() => process.stdin.destroy(), 1000);
+      for await (const chunk of process.stdin) {
+        chunks.push(chunk);
+      }
+      clearTimeout(timeout);
+      hookInput = JSON.parse(chunks.join('') || '{}');
+    } catch {}
+  }
 
   // Prevent loop (Claude snake_case + Grok Build 1.0 camelCase)
   const stopHookActive = Boolean(hookInput.stop_hook_active || hookInput.stopHookActive);
@@ -629,7 +645,12 @@ async function main(): Promise<void> {
   }
 
   const sessionId: string | undefined =
-    hookInput.session_id || hookInput.sessionId || hookInput.id;
+    hookInput.session_id ||
+    hookInput.sessionId ||
+    hookInput.id ||
+    parseCliSessionId(process.argv.slice(2)) ||
+    process.env['CLAUDE_SESSION_ID'] ||
+    undefined;
   const eventName: string = hookInput.hook_event_name || hookInput.hookEventName || '';
   const stopReason = String(hookInput.reason || hookInput.source || '');
   // Grok fires an extra observe-only Stop at session end — do not run gates.

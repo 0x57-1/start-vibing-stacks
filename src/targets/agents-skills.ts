@@ -25,7 +25,7 @@ import {
 import { OPTIONAL_PRELINE_SKILLS } from './skill-corpus.js';
 import { wantsPrelineMoon } from './project-ui.js';
 
-export const AGENTS_SKILLS_VERSION = '1.6.0';
+export const AGENTS_SKILLS_VERSION = '1.7.0';
 export const AGENTS_SKILLS_DIR_REL = '.agents/skills';
 export const AGENTS_SKILLS_NATIVE_REL = '.agents/skills/svs-policy/SKILL.md';
 export const AGENTS_SKILLS_MANIFEST_REL = '.agents/skills/.svs-managed.json';
@@ -104,17 +104,17 @@ function portableDevProcessSkillBody(): string {
     '',
     '## Flow (keep in order)',
     '',
-    '1. **Ground / Spec** — for non-trivial features, follow `spec-driven-flow` (`docs/specs/<slug>.md` ≤ 80 lines).',
+    '1. **Read-first / Ground** — read `CLAUDE.md`, `.claude/skills/codebase-knowledge/_index.json` (never `domains/_index.json`), the affected `domains/<slug>.md` + connected `## Connections` domains, and active `docs/plans/` traps before editing. For non-trivial features, follow `spec-driven-flow` (`docs/specs/<slug>.md` ≤ 80 lines).',
     '2. **Coordinate** — check peers & leases if parallel sessions are active:',
     '   `npx tsx .claude/hooks/peers.ts list` · `peers.ts locks` · `peers.ts handoff`',
     '3. **Implement + TDD** — follow the stack skill(s) in `.agents/skills/` and clean dead code (`dead-code-hygiene`).',
     '4. **Security & Quality** — on auth/API/crypto/data, apply `security-baseline` + `crypto-post-quantum` + `cve-watchlist.md`. Run stack quality gates and `npx start-vibing-stacks doctor`.',
-    '5. **Scoped commit (never `git add -A`)**:',
+    '5. **Scoped code commit (`C1`, no `--push` yet; never `git add -A`)**:',
     '   ```bash',
     '   npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/scope.ts" status',
     '   npx tsx "$CLAUDE_PROJECT_DIR/.claude/hooks/scope.ts" commit "<type>: <summary>"',
     '   ```',
-    '6. **Docs & Recent Changes** — update `.claude/skills/codebase-knowledge/domains/` + `_index.json`, and PREPEND `### YYYY-MM-DD · main · <tag>` to `CLAUDE.md` `## Recent Changes` (append-only LIFO, cap 10).',
+    '6. **Docs & Recent Changes (`svs-finalize`)** — run `documenter` + `domain-updater` (subagent or inline following `.claude/agents/{documenter,domain-updater}.md`) to stamp `.claude/skills/codebase-knowledge/domains/<slug>.md`, regenerate `.claude/skills/codebase-knowledge/_index.json` (`last_commit` = C1) + `_INDEX.md`, and PREPEND `### YYYY-MM-DD · main · <tag>` to `CLAUDE.md` `## Recent Changes` (append-only LIFO, cap 10, keeping `wc -m CLAUDE.md` under budget). Then commit docs (`C2`) with `--push` on `main` and verify CI. Never hand-edit `.claude/state/sessions/*.json` to bypass `stop-validator`.',
     '',
     '## Cross-Model Bus',
     '',
