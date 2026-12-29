@@ -25,6 +25,8 @@ Auto-detects your stack and installs agents, `.agents/skills/`, native MCP/hooks
 
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-0x57-1-start-vibing-stacks-48ffcd4d/badge.svg)](https://www.tensorblock.co/mcp/servers/github-0x57-1-start-vibing-stacks-48ffcd4d)
+
 ---
 
 ## 🚀 Quick Start
