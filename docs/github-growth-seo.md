@@ -63,16 +63,16 @@ Audited live on `2026-12-29` for real maintainer PR merge velocity and `CONTRIBU
 
 | Target | Stars / Activity | Submission URL / Method | Rules & Fit | Status |
 |---|---|---|---|---|
-| **TensorBlock/awesome-mcp-servers** | ~1.5k ⭐ (merges hourly) | PR to repo (`svs-peers`) | Active MCP index with install-config previews & public API. | [ ] Ready to submit |
-| **rohitg00/awesome-claude-code-toolkit** | ~2.9k ⭐ (active 2026-12-24) | PR to directory listing | Curated Claude Code directory (`166 ecosystem tools`). Link to external repo + credit author. | [ ] Ready to submit |
-| **ai-for-developers/awesome-ai-coding-tools** | ~2.4k ⭐ (active 2026-11-29) | PR to `README.md` | No star minimum. Append `**[Name](URL)** – One-line description.` to end of relevant section. | [ ] Ready to submit |
-| **spencerpauly/awesome-cursor-skills** | ~923 ⭐ (active 2026-12-25) | PR to `README.md` | Active repo with `SKILL.md` / Cursor skills compatibility. Format: `- [Name](link) - Short description.` | [ ] Ready to submit |
-| **LLMSecurity/awesome-agent-skills-security** | ~335 ⭐ (active 2026-12-23) | PR to Tools table | Open-source defense/benchmark tools for skill ecosystems (`svs doctor`, CVE watchlist, `security-contextual-calibration` & bilingual eval suite). | [ ] Ready to submit |
-| **Ischca/awesome-agents-md** | ~98 ⭐ (active 2026-12-25) | PR to `README.md` | Alphabetical, 30–60 char description, `npm run lint` (`awesome-lint`), mention `unicorn` in PR body, review 2 open PRs. | [ ] Ready to submit |
-| **Official MCP Registry** | Official Anthropic/MCP | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io/) | Publishing `svs-peers` here feeds downstream MCP aggregators automatically. | [ ] Ready to submit |
-| **mcpservers.org** (`wong2` directory) | ~4.4k ⭐ backing repo | [mcpservers.org/submit](https://mcpservers.org/submit) | Official web form replacing PRs on `wong2/awesome-mcp-servers`. Free submission. | [ ] Ready to submit |
-| **PulseMCP** | Editorial MCP directory | [pulsemcp.com/servers/submit](https://www.pulsemcp.com/servers/submit) | Free server directory + weekly MCP developer newsletter (submit via browser; Cloudflare blocks `curl`). | [ ] Ready to submit |
-| **agentskill.sh** | Open Agent Skills directory | [agentskill.sh](https://agentskill.sh/) | Public skill directory for Cursor, Claude Code, and Codex. | [ ] Ready to submit |
+| **TensorBlock/awesome-mcp-servers** | ~1.5k ⭐ (merges hourly) | [Issue #13677](https://github.com/TensorBlock/awesome-mcp-servers/issues/13677) → auto [PR #13679](https://github.com/TensorBlock/awesome-mcp-servers/pull/13679) | Submitted `svs-peers` via `add-mcp-server.yml`; automation bot opened PR #13679 automatically. | [x] Submitted (2026-12-29) |
+| **rohitg00/awesome-claude-code-toolkit** | ~2.9k ⭐ (active 2026-12-24) | [PR #1683](https://github.com/rohitg00/awesome-claude-code-toolkit/pull/1683) | Added `start-vibing-stacks` to `## Ecosystem` table (0-star GitHub section). | [x] Submitted (2026-12-29) |
+| **ai-for-developers/awesome-ai-coding-tools** | ~2.4k ⭐ (active 2026-11-29) | [PR #2158](https://github.com/ai-for-developers/awesome-ai-coding-tools/pull/2158) | Added `start-vibing-stacks` to `## CLI Tools`. | [x] Submitted (2026-12-29) |
+| **spencerpauly/awesome-cursor-skills** | ~923 ⭐ (active 2026-12-25) | [PR #361](https://github.com/spencerpauly/awesome-cursor-skills/pull/361) | Added `start-vibing-stacks` under `## Cursor Resources → ### Tools`. | [x] Submitted (2026-12-29) |
+| **mcpservers.org** (`wong2` directory) | ~4.4k ⭐ backing repo | [mcpservers.org/submit](https://mcpservers.org/submit) | Submitted `svs-peers (start-vibing-stacks)` on Free ($0) plan. Confirmed ("Review within 2 weeks"). | [x] Submitted (2026-12-29) |
+| **agentskill.sh** | Open Agent Skills directory | [agentskill.sh/submit](https://agentskill.sh/submit) | Submitted `0x57-1/start-vibing-stacks` for automated `SKILL.md` scan & daily sync. Optional: sign in with GitHub on `agentskill.sh` to claim verified badge. | [x] Submitted (2026-12-29) |
+| **PulseMCP** | Editorial MCP directory | [pulsemcp.com/servers](https://www.pulsemcp.com/servers) | Open in browser Tab 2 behind Cloudflare Turnstile challenge (manual verification needed to complete submit). | [ ] Manual captcha needed |
+| **Official MCP Registry** | Official Anthropic/MCP | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io/) | Requires adding `server.json` + running `mcp-publisher` interactive GitHub OIDC auth in a dedicated release. | [ ] Deferred (needs `server.json` release) |
+| **LLMSecurity/awesome-agent-skills-security** | ~335 ⭐ (active 2026-12-23) | Tools table | Skipped (risk filter): table is exclusively primary security firewalls/scanners/sandboxes; submitting a multi-agent scaffolding CLI risks off-topic rejection. | [-] Skipped (off-topic risk) |
+| **Ischca/awesome-agents-md** | ~98 ⭐ | `README.md` | Skipped (risk filter): last merged PR was `2025-05-18` (stale queue). | [-] Skipped (stale repo) |
 
 ### Tier 2 — Star-Gated Repos & Organic Distribution Waves
 
