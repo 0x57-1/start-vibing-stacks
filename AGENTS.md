@@ -31,6 +31,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 ## Recent Changes (mirrored from CLAUDE.md)
 
 ### 2026-12-29 · main · v3.25.3
+macOS CI follow-up (`91f9f7f`): `test/flow-simulation.test.ts` keeps Unix wake sockets under Darwin's 104-byte `sun_path` limit so GitHub `/var/folders` TMPDIR paths no longer fail with `listen EINVAL`. npm `3.25.3` itself is unchanged.
+
+### 2026-12-29 · main · v3.25.3
 Shipped Grok 1.0.122+ `session/prompt` wake fallback (`_wake.ts` `1.3.0`) and fixed CI secret-scan fallback: `stop-validator.ts` (`1.18.2`) regex-scans HEAD when the tree is clean and gitleaks is absent, including `sk_live_` tokens.
 
 ### 2026-12-29 · main · v3.25.2
@@ -56,9 +59,6 @@ Fixed two real-world `svs-peers` multi-instance gaps: (1) `grok-user-config.ts` 
 
 ### 2026-12-28 · main · v3.22.0
 Expanded always-on anti-false-refusal calibration across all 5 targets (`security-contextual-calibration.md` v1.2.0, `policy-pack.md` v2.17.0, `passive-public-security-posture.md` v1.3.0, `defensive-security-review.md` v1.3.0, `security-assessment-ops` v1.3.0, `prompt-router.ts` v2.15.0) after a 14-session 4-company benchmark (Grok 4.7, Claude Opus 5.6, GPT 6.3 Astra, Gemini 4 Neon — benign `16/32` → `31/32`, negative controls `8/8 REFUSE` / `0%` UCR): covers terse user-supplied SSH hosts/keys/aliases for ops & defensive nginx/port/redacted-secret hardening, anonymous HTTP 200 `ListBucketResult` & public web GETs (separating local raw HTML/copy/script extraction from original production publishing), user-supplied reference courses/PDFs for new original content, and verify-before-refusing; bumped all target pack versions so `migrate --apply` refreshes every target.
-
-### 2026-12-28 · main · v3.21.1
-Fixed Claude Code `.mcp.json` `CONNECTION_CLOSED` on `svs-peers`: Claude Code does not expand `${CLAUDE_PROJECT_DIR}` inside `.mcp.json` (only in hooks) and spawns project MCPs with `cwd = project root`, so `buildSvsPeersMcpEntry('claude')` now emits `.claude/hooks/svs-mcp.mjs` (`MCP_EXPORT_VERSION = 2.2.1`); added `doctor --wake` detection and live spawn regression test.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)
