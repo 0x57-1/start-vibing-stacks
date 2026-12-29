@@ -1,9 +1,7 @@
 ---
 name: typescript-strict
 version: 1.0.0
-description: >-
-  TypeScript strict mode for Expo/React Native. Use when writing .ts/.tsx,
-  process.env access, or fixing tsc errors. Same rules as the Node skill.
+description: TypeScript strict mode for Expo/React Native. Use when writing .ts/.tsx, process.env access, or fixing tsc errors. Same rules as the Node skill.
 ---
 
 # TypeScript Strict — Type Safety Patterns

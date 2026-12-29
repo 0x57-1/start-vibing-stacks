@@ -1,10 +1,7 @@
 ---
 name: eas-release
 version: 1.0.1
-description: >-
-  EAS Build, Submit, and Update for Expo apps on iOS and Android. Use when
-  preparing store binaries, credentials, or OTA JS updates. Not TestFlight
-  phishing or sideload stores.
+description: EAS Build, Submit, and Update for Expo apps on iOS and Android. Use when preparing store binaries, credentials, or OTA JS updates. Not TestFlight phishing or sideload stores.
 ---
 
 # EAS release

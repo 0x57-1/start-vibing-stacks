@@ -1,10 +1,7 @@
 ---
 name: bun-runtime
 version: 1.2.0
-description: >
-  Bun JavaScript/TypeScript runtime patterns — package management, native TS
-  execution, deploy-time devDependency hygiene (Vercel/Docker exit 127), built-in
-  HTTP server, and test runner. Use when working in Bun-based Node.js/TS repos.
+description: Bun JavaScript/TypeScript runtime patterns — package management, native TS execution, deploy-time devDependency hygiene (Vercel/Docker exit 127), built-in HTTP server, and test runner. Use when working in Bun-based Node.js/TS repos.
 ---
 
 # Bun Runtime — Fast JavaScript Runtime

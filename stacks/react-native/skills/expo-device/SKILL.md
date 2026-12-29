@@ -1,11 +1,7 @@
 ---
 name: expo-device
 version: 1.1.0
-description: >-
-  Boot an Expo app on the iOS Simulator, an Android emulator, or Expo Go,
-  and run the device checks Jest cannot see. Use on a Mac when a React
-  Native screen or native module must be proven on a device. Not Vitest,
-  not Playwright, not a store submit.
+description: Boot an Expo app on the iOS Simulator, an Android emulator, or Expo Go, and run the device checks Jest cannot see. Use on a Mac when a React Native screen or native module must be proven on a device. Not Vitest, not Playwright, not a store submit.
 ---
 
 # Expo device loop

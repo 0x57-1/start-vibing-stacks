@@ -1,12 +1,7 @@
 ---
 name: better-auth
 version: 1.0.0
-description: >
-  Better Auth integration for Node.js, Next.js, Hono, and Fastify — Drizzle and
-  Prisma adapter schema generation (npx auth@latest generate), BETTER_AUTH_SECRET
-  entropy, trustedOrigins and CSRF protection, rate limiting, RBAC organizations,
-  passkeys/2FA, and server-side session checks. Use when adding or auditing
-  Better Auth authentication in TypeScript apps.
+description: Better Auth integration for Node.js, Next.js, Hono, and Fastify — Drizzle and Prisma adapter schema generation (npx auth@latest generate), BETTER_AUTH_SECRET entropy, trustedOrigins and CSRF protection, rate limiting, RBAC organizations, passkeys/2FA, and server-side session checks. Use when adding or auditing Better Auth authentication in TypeScript apps.
 ---
 
 # Better Auth (Node.js / Next.js / Hono / Fastify)

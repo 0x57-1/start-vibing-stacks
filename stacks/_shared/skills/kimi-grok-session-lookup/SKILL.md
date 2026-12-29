@@ -1,11 +1,7 @@
 ---
 name: kimi-grok-session-lookup
 version: 1.2.1
-description: >
-  Locate and preview Claude, Kimi Code, and Grok activity and session folders
-  on disk from any SVS target. Start with `peers.ts handoff` + `peers.ts locks`
-  (instant cross-model log in .claude/state/handoffs.jsonl) before scanning
-  hundred-MB native wire.jsonl / updates.jsonl / Claude JSONLs.
+description: Locate and preview Claude, Kimi Code, and Grok activity and session folders on disk from any SVS target. Start with `peers.ts handoff` + `peers.ts locks` (instant cross-model log in .claude/state/handoffs.jsonl) before scanning hundred-MB native wire.jsonl / updates.jsonl / Claude JSONLs.
 ---
 
 # Cross-Model Session Lookup (Claude / Kimi / Grok)

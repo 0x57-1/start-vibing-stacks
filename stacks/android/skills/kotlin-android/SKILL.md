@@ -1,11 +1,7 @@
 ---
 name: kotlin-android
 version: 1.1.0
-description: >-
-  Local native Android CLI cookbook and macOS (Apple Silicon) toolchain
-  bootstrap: JDK 21 Temurin, Android Studio SDK, arm64-v8a 16 KB AVD setup,
-  cloud-sync pitfalls, .gitignore essentials, Gradle wrapper, adb screenshots,
-  USB/wireless debugging, logcat, deep links, lint, and instrumented tests.
+description: "Local native Android CLI cookbook and macOS (Apple Silicon) toolchain bootstrap: JDK 21 Temurin, Android Studio SDK, arm64-v8a 16 KB AVD setup, cloud-sync pitfalls, .gitignore essentials, Gradle wrapper, adb screenshots, USB/wireless debugging, logcat, deep links, lint, and instrumented tests."
 ---
 
 # Kotlin Android — macOS Bootstrap, Gradle, Emulator & adb

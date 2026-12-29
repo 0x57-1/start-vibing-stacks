@@ -1,13 +1,7 @@
 ---
 name: rust-fuzzing-verification
 version: 1.0.0
-description: >
-  Rust security verification, fuzzing, and soundness auditing — cargo-fuzz with
-  Arbitrary harnesses, Miri (cargo +nightly miri test) for UB detection,
-  ASan/TSan sanitizers, leaf-crate unsafe and Edition 2024 unsafe extern "C"
-  FFI checklists, compiler-level zeroize/constant-time awareness, and
-  parity-first porting. Use when fuzzing parsers, auditing unsafe/FFI code, or
-  hardening crypto and protocol crates.
+description: "Rust security verification, fuzzing, and soundness auditing — cargo-fuzz with Arbitrary harnesses, Miri (cargo +nightly miri test) for UB detection, ASan/TSan sanitizers, leaf-crate unsafe and Edition 2024 unsafe extern \"C\" FFI checklists, compiler-level zeroize/constant-time awareness, and parity-first porting. Use when fuzzing parsers, auditing unsafe/FFI code, or hardening crypto and protocol crates."
 ---
 
 # Rust Fuzzing, Miri & Soundness Verification

@@ -1,14 +1,7 @@
 ---
 name: macos-ui-hig
 version: 1.1.0
-description: >-
-  Native macOS and Apple HIG UI craft for SwiftUI 6+ and AppKit/UIKit: zero-card
-  desktop composition, two-layer Liquid Glass (.glassEffect, GlassEffectContainer,
-  safeAreaBar, availability fallbacks), NavigationSplitView, Inspector, Settings
-  scene, MenuBarExtra, SwiftUI-AppKit bridging (without retain cycles), standard
-  macOS keyboard Commands, semantic system colors, VoiceOver, @FocusState, and
-  visual verification via Xcode Previews (xcrun mcpbridge) and XCUITest. Use
-  when designing or editing native macOS/Apple desktop UI.
+description: "Native macOS and Apple HIG UI craft for SwiftUI 6+ and AppKit/UIKit: zero-card desktop composition, two-layer Liquid Glass (.glassEffect, GlassEffectContainer, safeAreaBar, availability fallbacks), NavigationSplitView, Inspector, Settings scene, MenuBarExtra, SwiftUI-AppKit bridging (without retain cycles), standard macOS keyboard Commands, semantic system colors, VoiceOver, @FocusState, and visual verification via Xcode Previews (xcrun mcpbridge) and XCUITest. Use when designing or editing native macOS/Apple desktop UI."
 ---
 
 # macOS & Apple Native UI / HIG Patterns (SwiftUI + AppKit — 2026)

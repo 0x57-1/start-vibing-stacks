@@ -1,12 +1,7 @@
 ---
 name: drizzle-prisma-orm
 version: 1.0.0
-description: >-
-  SQL ORM patterns for TypeScript / Node.js with Drizzle ORM and Prisma 6/7
-  (PostgreSQL, MySQL, SQLite/Turso): parameterized queries, preventing sql.raw /
-  $queryRawUnsafe SQLi, safe zero-downtime migrations, transactions, N+1
-  avoidance, connection pooling in serverless/edge runtimes, and strict schema
-  typing. Complements postgres-patterns and database-migrations.
+description: "SQL ORM patterns for TypeScript / Node.js with Drizzle ORM and Prisma 6/7 (PostgreSQL, MySQL, SQLite/Turso): parameterized queries, preventing sql.raw / $queryRawUnsafe SQLi, safe zero-downtime migrations, transactions, N+1 avoidance, connection pooling in serverless/edge runtimes, and strict schema typing. Complements postgres-patterns and database-migrations."
 ---
 
 # Drizzle ORM & Prisma (TypeScript / Node.js — 2026)

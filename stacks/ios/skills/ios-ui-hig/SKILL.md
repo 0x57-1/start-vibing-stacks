@@ -1,14 +1,7 @@
 ---
 name: ios-ui-hig
 version: 1.1.0
-description: >-
-  Native iOS (iPhone & iPad) HIG design craft for SwiftUI 6+ and UIKit:
-  two-layer iOS 26 Liquid Glass (.glassEffect, GlassEffectContainer, modifier
-  order, fallbacks), concentric geometry, TabView, NavigationStack with typed
-  NavigationPath, sheets and presentationDetents, Safe Area & Dynamic Island,
-  semantic system colors, Dynamic Type, haptics (.sensoryFeedback), safe
-  UIViewRepresentable bridging, VoiceOver, and verification on iPhone Simulator,
-  Xcode Previews, and XCUITest. Use when designing or editing native iOS UI.
+description: "Native iOS (iPhone & iPad) HIG design craft for SwiftUI 6+ and UIKit: two-layer iOS 26 Liquid Glass (.glassEffect, GlassEffectContainer, modifier order, fallbacks), concentric geometry, TabView, NavigationStack with typed NavigationPath, sheets and presentationDetents, Safe Area & Dynamic Island, semantic system colors, Dynamic Type, haptics (.sensoryFeedback), safe UIViewRepresentable bridging, VoiceOver, and verification on iPhone Simulator, Xcode Previews, and XCUITest. Use when designing or editing native iOS UI."
 ---
 
 # iOS Native UI & Apple HIG Patterns (SwiftUI + UIKit — iPhone & iPad)

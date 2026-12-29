@@ -1,12 +1,7 @@
 ---
 name: session-history
 version: 1.2.2
-description: >
-  Find and read agent session history across Claude Code, Kimi Code, and Grok.
-  Locate transcripts, list peers via .claude/state/, resume by id/title, and
-  choose efficient context compaction (/compact vs project brain) without
-  bloating the window. Use for past sessions, /resume, compact, or lost context.
-  For Kimi/Grok folder recipes only, also load kimi-grok-session-lookup.
+description: Find and read agent session history across Claude Code, Kimi Code, and Grok. Locate transcripts, list peers via .claude/state/, resume by id/title, and choose efficient context compaction (/compact vs project brain) without bloating the window. Use for past sessions, /resume, compact, or lost context. For Kimi/Grok folder recipes only, also load kimi-grok-session-lookup.
 ---
 
 # Session history (Claude / Kimi / Grok)

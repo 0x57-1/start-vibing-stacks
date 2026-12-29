@@ -1,12 +1,7 @@
 ---
 name: svelte-kit-standards
 version: 1.1.0
-description: >-
-  Modern Svelte 5 (Runes: $state, $derived, $effect, $props, $bindable) and
-  SvelteKit 2.57.1+ / 3.1.1+ standards: +page.server.ts load & Form Actions, $env/static/private
-  vs PUBLIC_* secret hygiene, CSRF origin checks, {@html} XSS guard, Tailwind
-  CSS 4 (@theme), Vitest + Playwright verification on http://127.0.0.1:5173.
-  Invoke when building or reviewing Svelte or SvelteKit UI.
+description: "Modern Svelte 5 (Runes: $state, $derived, $effect, $props, $bindable) and SvelteKit 2.57.1+ / 3.1.1+ standards: +page.server.ts load & Form Actions, $env/static/private vs PUBLIC_* secret hygiene, CSRF origin checks, {@html} XSS guard, Tailwind CSS 4 (@theme), Vitest + Playwright verification on http://127.0.0.1:5173. Invoke when building or reviewing Svelte or SvelteKit UI."
 ---
 
 # Svelte 5 & SvelteKit Standards (2026)

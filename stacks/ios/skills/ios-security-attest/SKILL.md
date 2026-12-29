@@ -1,15 +1,7 @@
 ---
 name: ios-security-attest
 version: 1.1.0
-description: >-
-  iOS device identity, hardware attestation, and mobile API auth hardening for
-  native Swift apps: App Attest (DCAppAttestService challenge/attestation and
-  per-request assertions), Keychain + Secure Enclave P-256 signing keys
-  (SecureEnclave.P256, SecAccessControl, biometry), single-flight URLSession
-  token refresh, Universal Links hygiene, Privacy Manifest, and background
-  snapshot redaction. Complements apple-security. Invoke whenever iOS code
-  touches device auth, login, Keychain, Secure Enclave, App Attest, URLSession
-  tokens, or deep links.
+description: "iOS device identity, hardware attestation, and mobile API auth hardening for native Swift apps: App Attest (DCAppAttestService challenge/attestation and per-request assertions), Keychain + Secure Enclave P-256 signing keys (SecureEnclave.P256, SecAccessControl, biometry), single-flight URLSession token refresh, Universal Links hygiene, Privacy Manifest, and background snapshot redaction. Complements apple-security. Invoke whenever iOS code touches device auth, login, Keychain, Secure Enclave, App Attest, URLSession tokens, or deep links."
 ---
 
 # iOS Security — App Attest, Secure Enclave & Hardened Mobile Auth

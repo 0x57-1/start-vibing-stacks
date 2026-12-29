@@ -1,10 +1,7 @@
 ---
 name: android-persistence
 version: 1.1.0
-description: >-
-  Choose and migrate native Android local storage with Room 3 (androidx.room3) +
-  KSP, reactive SQLite queries, SQLCipher, SQLDelight .sq files, or Proto /
-  Encrypted DataStore (datastore-tink AeadSerializer).
+description: Choose and migrate native Android local storage with Room 3 (androidx.room3) + KSP, reactive SQLite queries, SQLCipher, SQLDelight .sq files, or Proto / Encrypted DataStore (datastore-tink AeadSerializer).
 ---
 
 # Room 3, SQLDelight & DataStore (with `datastore-tink`)

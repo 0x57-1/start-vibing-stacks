@@ -1,13 +1,7 @@
 ---
 name: react-native-theme
 version: 1.3.0
-description: >-
-  Native styling, mobile design craft (anti-AI-slop), theme tokens, layout,
-  animation, and visual verification for Expo / React Native: StyleSheet or
-  existing NativeWind v4 / Uniwind tokens, useColorScheme() dark/light parity,
-  Android Edge-to-Edge + SafeArea, Dynamic Type (maxFontSizeMultiplier),
-  Reanimated 4 + Gesture Handler worklets, FlashList v2, @expo/ui native
-  controls, and Maestro + RNTL visual verification. Not web HTML/Preline.
+description: "Native styling, mobile design craft (anti-AI-slop), theme tokens, layout, animation, and visual verification for Expo / React Native: StyleSheet or existing NativeWind v4 / Uniwind tokens, useColorScheme() dark/light parity, Android Edge-to-Edge + SafeArea, Dynamic Type (maxFontSizeMultiplier), Reanimated 4 + Gesture Handler worklets, FlashList v2, @expo/ui native controls, and Maestro + RNTL visual verification. Not web HTML/Preline."
 ---
 
 # React Native Theme, Motion & Visual Verification (2026)

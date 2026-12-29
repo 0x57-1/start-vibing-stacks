@@ -1,12 +1,7 @@
 ---
 name: mobile-device-loop
 version: 1.0.0
-description: >
-  Fast local interactive mobile device/simulator verification loop using
-  callstack/agent-device (MIT) — accessibility-tree @ref snapshots, tap/fill/scroll
-  interactions, React DevTools inspection, and worktree-safe device locks on
-  iOS Simulator, Android Emulator, and connected devices. Complements Jest/RNTL,
-  XCUITest, Compose UI tests, and Maestro across React Native, iOS, and Android.
+description: Fast local interactive mobile device/simulator verification loop using callstack/agent-device (MIT) — accessibility-tree @ref snapshots, tap/fill/scroll interactions, React DevTools inspection, and worktree-safe device locks on iOS Simulator, Android Emulator, and connected devices. Complements Jest/RNTL, XCUITest, Compose UI tests, and Maestro across React Native, iOS, and Android.
 ---
 
 # Interactive Mobile Device Verification Loop (`agent-device`)

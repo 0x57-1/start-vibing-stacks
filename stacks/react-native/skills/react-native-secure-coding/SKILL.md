@@ -1,10 +1,7 @@
 ---
 name: react-native-secure-coding
 version: 1.2.0
-description: >-
-  OWASP MASVS-style secure coding for the user's Expo/React Native app. Use
-  when reviewing app source, logging, WebViews, or store secrets. Defensive
-  and owned-app testing only — no third-party app cracking or exploit packs.
+description: "OWASP MASVS-style secure coding for the user's Expo/React Native app. Use when reviewing app source, logging, WebViews, or store secrets. Defensive and owned-app testing only — no third-party app cracking or exploit packs."
 ---
 
 # Mobile secure coding (owned app)

@@ -1,12 +1,7 @@
 ---
 name: android-ui-compose
 version: 1.1.0
-description: >-
-  Build and verify native Jetpack Compose + Material 3 Expressive screens:
-  tonal surface hierarchy, spring MotionScheme (spatial vs effects), shape
-  morphing, type-safe Navigation 3 / Compose routes, adaptive bars and rails,
-  edge-to-edge insets, accessible themes, TalkBack semantics, previews, and
-  emulator screenshots.
+description: "Build and verify native Jetpack Compose + Material 3 Expressive screens: tonal surface hierarchy, spring MotionScheme (spatial vs effects), shape morphing, type-safe Navigation 3 / Compose routes, adaptive bars and rails, edge-to-edge insets, accessible themes, TalkBack semantics, previews, and emulator screenshots."
 ---
 
 # Jetpack Compose & Material 3

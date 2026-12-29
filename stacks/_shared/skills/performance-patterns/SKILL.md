@@ -1,10 +1,7 @@
 ---
 name: performance-patterns
 version: 1.1.0
-description: >
-  Cross-stack performance fundamentals — eliminating N+1 queries, indexing,
-  chunked batching, response caching/compression, streaming large payloads, and
-  React memoization/lazy loading. Use when profiling slow APIs, queries, or UI.
+description: Cross-stack performance fundamentals — eliminating N+1 queries, indexing, chunked batching, response caching/compression, streaming large payloads, and React memoization/lazy loading. Use when profiling slow APIs, queries, or UI.
 ---
 
 # Performance Patterns

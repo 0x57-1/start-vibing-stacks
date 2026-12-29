@@ -1,10 +1,7 @@
 ---
 name: expo-modules
 version: 1.0.1
-description: >-
-  Expo modules and config plugins for iOS and Android. Use when adding
-  SecureStore, camera, notifications, splash, permissions, or a development
-  build. Not for writing exploits or bypassing OS security.
+description: Expo modules and config plugins for iOS and Android. Use when adding SecureStore, camera, notifications, splash, permissions, or a development build. Not for writing exploits or bypassing OS security.
 ---
 
 # Expo modules (iOS + Android)

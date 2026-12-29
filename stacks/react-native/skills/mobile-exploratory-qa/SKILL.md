@@ -1,13 +1,7 @@
 ---
 name: mobile-exploratory-qa
 version: 1.0.0
-description: >-
-  Optional multi-persona exploratory mobile QA on GitHub Actions (iOS Simulator
-  + Android Emulator) via pierridotite/mobile-agent-testers and
-  Explore-Compile-Replay (ECR to Maestro). Use when auditing real-user flows,
-  i18n/RTL, Dynamic Type or 200% font scaling, dark mode, tablet layouts, or
-  reproducing mobile UI bugs on React Native/Expo, iOS Native, or Android
-  Native. Complementary and non-blocking — never replaces deterministic tests.
+description: Optional multi-persona exploratory mobile QA on GitHub Actions (iOS Simulator + Android Emulator) via pierridotite/mobile-agent-testers and Explore-Compile-Replay (ECR to Maestro). Use when auditing real-user flows, i18n/RTL, Dynamic Type or 200% font scaling, dark mode, tablet layouts, or reproducing mobile UI bugs on React Native/Expo, iOS Native, or Android Native. Complementary and non-blocking — never replaces deterministic tests.
 ---
 
 # Mobile Exploratory QA (`mobile-agent-testers`)

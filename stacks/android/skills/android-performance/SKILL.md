@@ -1,13 +1,7 @@
 ---
 name: android-performance
 version: 1.0.0
-description: >
-  Android release optimization and runtime profiling — R8 full mode, AGP 9.3
-  optimization DSL and keep-rule audits, Baseline Profiles (:baselineprofile),
-  Macrobenchmark (StartupTimingMetric, FrameTimingMetric, ReportDrawn),
-  Jetpack Compose stability/recomposition gates, ANR/Perfetto traces, and
-  Google Play pre-submission checks. Use when tuning Android startup, scroll
-  jank, APK/AAB size, or Play release readiness.
+description: Android release optimization and runtime profiling — R8 full mode, AGP 9.3 optimization DSL and keep-rule audits, Baseline Profiles (:baselineprofile), Macrobenchmark (StartupTimingMetric, FrameTimingMetric, ReportDrawn), Jetpack Compose stability/recomposition gates, ANR/Perfetto traces, and Google Play pre-submission checks. Use when tuning Android startup, scroll jank, APK/AAB size, or Play release readiness.
 ---
 
 # Android Performance, R8, Baseline Profiles & Play Readiness

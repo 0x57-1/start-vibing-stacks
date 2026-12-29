@@ -1,13 +1,7 @@
 ---
 name: sqlalchemy-alembic
 version: 1.0.0
-description: >-
-  SQLAlchemy 2.0 async ORM + Alembic migrations for Python 3.13-3.15
-  (PostgreSQL via asyncpg/psycopg3, SQLite via aiosqlite): typed Mapped[] /
-  mapped_column models, AsyncSession lifecycle, selectinload/joinedload
-  anti-N+1, parameterized text() queries (zero SQLi), transactional patterns,
-  and safe Alembic autogenerate migrations. Invoke when designing or editing
-  Python relational DB models, queries, or migrations.
+description: "SQLAlchemy 2.0 async ORM + Alembic migrations for Python 3.13-3.15 (PostgreSQL via asyncpg/psycopg3, SQLite via aiosqlite): typed Mapped[] / mapped_column models, AsyncSession lifecycle, selectinload/joinedload anti-N+1, parameterized text() queries (zero SQLi), transactional patterns, and safe Alembic autogenerate migrations. Invoke when designing or editing Python relational DB models, queries, or migrations."
 ---
 
 # SQLAlchemy 2.0 Async & Alembic (Python — 2026)

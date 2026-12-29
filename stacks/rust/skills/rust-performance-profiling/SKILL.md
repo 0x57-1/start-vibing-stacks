@@ -1,12 +1,7 @@
 ---
 name: rust-performance-profiling
 version: 1.0.0
-description: >
-  Rust CPU, memory, binary-size, async, and compile-time profiling — Criterion
-  and Divan benchmarks, cargo-flamegraph, cargo-bloat, cargo-llvm-lines,
-  cargo build --timings, mold/lld linkers, Cranelift dev codegen, PGO/LTO,
-  tokio-console, and target-dir/RUSTC_WRAPPER hygiene. Use when optimizing Rust
-  throughput, latency, binary size, or slow Cargo builds.
+description: Rust CPU, memory, binary-size, async, and compile-time profiling — Criterion and Divan benchmarks, cargo-flamegraph, cargo-bloat, cargo-llvm-lines, cargo build --timings, mold/lld linkers, Cranelift dev codegen, PGO/LTO, tokio-console, and target-dir/RUSTC_WRAPPER hygiene. Use when optimizing Rust throughput, latency, binary size, or slow Cargo builds.
 ---
 
 # Rust Performance Profiling & Build Speed

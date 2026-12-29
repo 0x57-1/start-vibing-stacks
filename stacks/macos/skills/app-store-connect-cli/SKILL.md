@@ -1,12 +1,7 @@
 ---
 name: app-store-connect-cli
 version: 1.0.0
-description: >
-  Automating iOS and macOS App Store Connect workflows with the asc CLI —
-  metadata and localization sync, screenshot pipelines, TestFlight groups,
-  pre-submission review health gates, and reproducible .asc/workflow.json
-  releases. Use when uploading builds, syncing App Store metadata/localizations,
-  or checking App Store Connect readiness.
+description: Automating iOS and macOS App Store Connect workflows with the asc CLI — metadata and localization sync, screenshot pipelines, TestFlight groups, pre-submission review health gates, and reproducible .asc/workflow.json releases. Use when uploading builds, syncing App Store metadata/localizations, or checking App Store Connect readiness.
 ---
 
 # App Store Connect Automation (`asc` CLI)

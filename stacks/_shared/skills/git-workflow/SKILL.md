@@ -1,11 +1,7 @@
 ---
 name: git-workflow
 version: 2.2.0
-description: >
-  Git workflow for commit-manager: Conventional Commits, branch naming, push
-  policy, post-push gh run verification, and multi-instance scoped commits via
-  scope.ts (FORBIDDEN: git add -A / git add .). Invoke when starting a feature,
-  creating commits, pushing, or wiring git-related hooks.
+description: "Git workflow for commit-manager: Conventional Commits, branch naming, push policy, post-push gh run verification, and multi-instance scoped commits via scope.ts (FORBIDDEN: git add -A / git add .). Invoke when starting a feature, creating commits, pushing, or wiring git-related hooks."
 ---
 
 # Git Workflow

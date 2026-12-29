@@ -1,11 +1,7 @@
 ---
 name: android-app
 version: 1.1.0
-description: >-
-  Configure a native Kotlin Android app with AGP 9 built-in Kotlin, Gradle
-  Version Catalog, Compose BOM, Navigation 3, Hilt or Koin, OkHttp 5 / Retrofit 3,
-  FCM push notifications, Play targetSdk / 16 KB page compliance, release signing,
-  and Google Play Console AAB distribution. Not Expo / React Native.
+description: Configure a native Kotlin Android app with AGP 9 built-in Kotlin, Gradle Version Catalog, Compose BOM, Navigation 3, Hilt or Koin, OkHttp 5 / Retrofit 3, FCM push notifications, Play targetSdk / 16 KB page compliance, release signing, and Google Play Console AAB distribution. Not Expo / React Native.
 ---
 
 # Native Android App Lifecycle, AGP 9, FCM & Google Play

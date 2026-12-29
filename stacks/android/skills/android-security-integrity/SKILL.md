@@ -1,12 +1,7 @@
 ---
 name: android-security-integrity
 version: 1.1.0
-description: >-
-  Protect native Android device authentication with Play Integrity Standard
-  requests (1.6+), Android Keystore signing, StrongBox, BiometricPrompt (1.4+),
-  Credential Manager passkeys, Tink AEAD + datastore-tink (replacing deprecated
-  EncryptedSharedPreferences), OkHttp / Ktor refresh, verified App Links, and
-  release checks.
+description: Protect native Android device authentication with Play Integrity Standard requests (1.6+), Android Keystore signing, StrongBox, BiometricPrompt (1.4+), Credential Manager passkeys, Tink AEAD + datastore-tink (replacing deprecated EncryptedSharedPreferences), OkHttp / Ktor refresh, verified App Links, and release checks.
 ---
 
 # Android Device Identity, Play Integrity & Transport

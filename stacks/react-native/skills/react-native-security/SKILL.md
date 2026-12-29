@@ -1,11 +1,7 @@
 ---
 name: react-native-security
 version: 1.1.0
-description: >-
-  Defensive storage, session, and Post-Quantum TLS/crypto security for
-  Expo/React Native apps. Use when adding login, refresh tokens, tenant
-  headers, biometric lock, offline encryption, TLS pinning, or deep links.
-  Not for bypassing SSL, root, or store DRM.
+description: Defensive storage, session, and Post-Quantum TLS/crypto security for Expo/React Native apps. Use when adding login, refresh tokens, tenant headers, biometric lock, offline encryption, TLS pinning, or deep links. Not for bypassing SSL, root, or store DRM.
 ---
 
 # React Native session security

@@ -1,14 +1,7 @@
 ---
 name: ios-app
 version: 1.3.1
-description: >-
-  Native iOS app lifecycle, Xcode MCP (xcrun mcpbridge), iPhone Simulator &
-  connected physical iPhone real-time testing/debugging (xcrun devicectl,
-  live console logs, screenshots, XCUITest, lldb), APNs push notifications,
-  PrivacyInfo.xcprivacy, capabilities & entitlements, and TestFlight / App Store
-  Connect archive & upload. Use when creating, configuring, building, debugging
-  on Simulator or physical iPhone, or shipping a native SwiftUI/UIKit iOS app.
-  Not Expo / React Native.
+description: Native iOS app lifecycle, Xcode MCP (xcrun mcpbridge), iPhone Simulator & connected physical iPhone real-time testing/debugging (xcrun devicectl, live console logs, screenshots, XCUITest, lldb), APNs push notifications, PrivacyInfo.xcprivacy, capabilities & entitlements, and TestFlight / App Store Connect archive & upload. Use when creating, configuring, building, debugging on Simulator or physical iPhone, or shipping a native SwiftUI/UIKit iOS app. Not Expo / React Native.
 ---
 
 # Native iOS App Lifecycle, APNs & TestFlight

@@ -1,13 +1,7 @@
 ---
 name: swift-ios
 version: 1.1.0
-description: >-
-  Local iOS Swift build, test, iPhone Simulator (`xcrun simctl`), and connected
-  physical iPhone (`xcrun devicectl` + `xcrun lldb`) CLI workflow via
-  scripts/ios-dev.mjs and xcodebuild. Use when compiling, running tests,
-  booting/launching an app on Simulator or physical iPhone, streaming live
-  console logs, capturing screenshots, simulating push/location/biometrics, or
-  debugging on device.
+description: Local iOS Swift build, test, iPhone Simulator (`xcrun simctl`), and connected physical iPhone (`xcrun devicectl` + `xcrun lldb`) CLI workflow via scripts/ios-dev.mjs and xcodebuild. Use when compiling, running tests, booting/launching an app on Simulator or physical iPhone, streaming live console logs, capturing screenshots, simulating push/location/biometrics, or debugging on device.
 ---
 
 # Local iOS Build, Test, Simulator & Physical iPhone CLI

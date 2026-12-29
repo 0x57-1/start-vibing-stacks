@@ -1,11 +1,7 @@
 ---
 name: macos-gui-qa
 version: 1.0.0
-description: >
-  Optional live macOS GUI and Accessibility (AX) verification using Peekaboo
-  CLI/MCP — PID and window-ID targeting, background AX tree inspection,
-  annotated element captures, MenuBarExtra and AppKit dialog testing, and TCC
-  permission diagnostics. Complements xcodebuild + XCUITest; macOS-only.
+description: Optional live macOS GUI and Accessibility (AX) verification using Peekaboo CLI/MCP — PID and window-ID targeting, background AX tree inspection, annotated element captures, MenuBarExtra and AppKit dialog testing, and TCC permission diagnostics. Complements xcodebuild + XCUITest; macOS-only.
 ---
 
 # Live macOS GUI & Accessibility QA (Peekaboo)

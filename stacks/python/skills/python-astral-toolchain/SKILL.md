@@ -1,12 +1,7 @@
 ---
 name: python-astral-toolchain
 version: 1.0.0
-description: >
-  Modern Python Astral toolchain — uv dependency/lockfile/PEP-723 script
-  workflows (uv add, uv sync --frozen, uv run --script), ruff linting and
-  formatting (ruff check --diff, ruff format --diff), and ty fast static type
-  checking ([tool.ty.environment]). Use when configuring pyproject.toml,
-  running Python checks, or fixing lint/type/dependency issues.
+description: Modern Python Astral toolchain — uv dependency/lockfile/PEP-723 script workflows (uv add, uv sync --frozen, uv run --script), ruff linting and formatting (ruff check --diff, ruff format --diff), and ty fast static type checking ([tool.ty.environment]). Use when configuring pyproject.toml, running Python checks, or fixing lint/type/dependency issues.
 ---
 
 # Python Astral Toolchain (`uv` + `ruff` + `ty`)

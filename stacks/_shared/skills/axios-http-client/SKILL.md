@@ -1,13 +1,7 @@
 ---
 name: axios-http-client
 version: 1.1.0
-description: >-
-  Hardened Axios >= 1.21.0 HTTP client for TypeScript/JavaScript web apps
-  (React, Next.js, Vite, Angular) and Node.js services: single-flight token
-  refresh, AbortSignal cancellation handling, allowAbsoluteUrls false, boolean
-  withXSRFToken, server-side SSRF maxRedirects 0, idempotent retry + 429
-  Retry-After, Idempotency-Key, multipart uploads, and typed ApiError + Zod
-  parsing. Complements axios-laravel-api (Sanctum) and react-native-http (Expo).
+description: "Hardened Axios >= 1.21.0 HTTP client for TypeScript/JavaScript web apps (React, Next.js, Vite, Angular) and Node.js services: single-flight token refresh, AbortSignal cancellation handling, allowAbsoluteUrls false, boolean withXSRFToken, server-side SSRF maxRedirects 0, idempotent retry + 429 Retry-After, Idempotency-Key, multipart uploads, and typed ApiError + Zod parsing. Complements axios-laravel-api (Sanctum) and react-native-http (Expo)."
 ---
 
 # Hardened Axios HTTP Client (Web & Node.js — 2026)

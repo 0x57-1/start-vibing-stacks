@@ -1,10 +1,7 @@
 ---
 name: expo-router
 version: 1.0.0
-description: >-
-  Expo Router file-based navigation for React Native. Use when adding screens,
-  auth groups, tabs, deep links, or Stack/Tabs layouts. Not for Next.js App
-  Router or React Navigation without Expo.
+description: Expo Router file-based navigation for React Native. Use when adding screens, auth groups, tabs, deep links, or Stack/Tabs layouts. Not for Next.js App Router or React Navigation without Expo.
 ---
 
 # Expo Router

@@ -1,12 +1,7 @@
 ---
 name: project-ui-standard
 version: 1.3.0
-description: >-
-  Create and protect the project design-system skill for Claude, Grok, and
-  Kimi. Use when the repo has frontend/layout, a first UI task, Preline vs
-  another kit, or design-system is missing. Read existing style guides first.
-  Never delete design-system. Preline markup comes from ~/.claude/skills/preline-moon
-  only when the project uses Preline.
+description: Create and protect the project design-system skill for Claude, Grok, and Kimi. Use when the repo has frontend/layout, a first UI task, Preline vs another kit, or design-system is missing. Read existing style guides first. Never delete design-system. Preline markup comes from ~/.claude/skills/preline-moon only when the project uses Preline.
 ---
 
 # Project UI standard (multi-agent)

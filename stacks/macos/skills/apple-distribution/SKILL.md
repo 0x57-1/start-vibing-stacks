@@ -1,11 +1,7 @@
 ---
 name: apple-distribution
 version: 1.2.0
-description: >
-  Signing, Hardened Runtime, notarization (notarytool), DMG / PKG / Sparkle
-  updates, App Store Connect uploads, and Background Assets for large local
-  AI models (Core ML / MLX) on macOS and iOS. Use when packaging, signing,
-  notarizing, or shipping an Apple app.
+description: Signing, Hardened Runtime, notarization (notarytool), DMG / PKG / Sparkle updates, App Store Connect uploads, and Background Assets for large local AI models (Core ML / MLX) on macOS and iOS. Use when packaging, signing, notarizing, or shipping an Apple app.
 ---
 
 # Apple Distribution, Notarization & Local Model Delivery

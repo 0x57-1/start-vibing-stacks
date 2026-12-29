@@ -1,14 +1,7 @@
 ---
 name: scripting-automation
 version: 2.1.0
-description: >-
-  Fast local Python 3.13-3.15 automations AND clean scale-up to modular
-  pipelines with uv (PEP 723 single-file `uv run --script`, Typer/argparse +
-  Rich, httpx sync/async with Semaphore + tenacity + SSRF guard, SQLite WAL
-  idempotent checkpoints, flock/PID single-instance lock, macOS launchd /
-  systemd / cron scheduling, Pydantic Settings, and clean scale-up path to
-  FastAPI + SQLAlchemy 2.0 + Alembic). Invoke for local scripts, ETL, cron
-  jobs, scrapers, API integrations, or multi-step Python automations.
+description: Fast local Python 3.13-3.15 automations AND clean scale-up to modular pipelines with uv (PEP 723 single-file `uv run --script`, Typer/argparse + Rich, httpx sync/async with Semaphore + tenacity + SSRF guard, SQLite WAL idempotent checkpoints, flock/PID single-instance lock, macOS launchd / systemd / cron scheduling, Pydantic Settings, and clean scale-up path to FastAPI + SQLAlchemy 2.0 + Alembic). Invoke for local scripts, ETL, cron jobs, scrapers, API integrations, or multi-step Python automations.
 ---
 
 # Fast Local Python Automations & Pipelines (Python 3.13–3.15 + `uv`)

@@ -1,13 +1,7 @@
 ---
 name: angular-standards
 version: 1.1.0
-description: >-
-  Modern Angular 20-22 architecture and coding standards: standalone components
-  by default, Signals (signal/computed/linkedSignal/input/output/model/resource),
-  zoneless change detection with OnPush, built-in control flow (@if/@for/@switch/@defer),
-  inject() DI, Typed Reactive Forms, and functional HttpClient interceptors with
-  XSRF protection. Invoke when creating or refactoring Angular components,
-  services, stores, forms, or HTTP clients.
+description: "Modern Angular 20-22 architecture and coding standards: standalone components by default, Signals (signal/computed/linkedSignal/input/output/model/resource), zoneless change detection with OnPush, built-in control flow (@if/@for/@switch/@defer), inject() DI, Typed Reactive Forms, and functional HttpClient interceptors with XSRF protection. Invoke when creating or refactoring Angular components, services, stores, forms, or HTTP clients."
 ---
 
 # Modern Angular Standards (Angular 20–22, 2026)

@@ -1,16 +1,7 @@
 ---
 name: apple-ai
 version: 1.3.0
-description: >-
-  On-device AI & modern Apple platform libraries on Mac and iPhone (Dec 2026):
-  Apple Foundation Models (SystemLanguageModel, LanguageModelSession,
-  @Generable, @Guide, Swift Tool calling, streaming snapshots), MLX Swift
-  (mlx-swift-lm, MLXLLM, MLXEmbedders, MLXFoundationModels), Core ML (MLTensor,
-  stateful KV-cache, W4/W8 palettization on Neural Engine), SpeechAnalyzer /
-  SpeechTranscriber, Vision (RecognizeDocumentsRequest), NaturalLanguage
-  (NLContextualEmbedding), TranslationSession, AppIntents, and on-device RAG
-  with GRDB + sqlite-vec. Invoke whenever building AI or modern Apple framework
-  features on macOS/iOS.
+description: "On-device AI & modern Apple platform libraries on Mac and iPhone (Dec 2026): Apple Foundation Models (SystemLanguageModel, LanguageModelSession, @Generable, @Guide, Swift Tool calling, streaming snapshots), MLX Swift (mlx-swift-lm, MLXLLM, MLXEmbedders, MLXFoundationModels), Core ML (MLTensor, stateful KV-cache, W4/W8 palettization on Neural Engine), SpeechAnalyzer / SpeechTranscriber, Vision (RecognizeDocumentsRequest), NaturalLanguage (NLContextualEmbedding), TranslationSession, AppIntents, and on-device RAG with GRDB + sqlite-vec. Invoke whenever building AI or modern Apple framework features on macOS/iOS."
 ---
 
 # On-Device AI & Modern Apple Frameworks (Mac & iPhone — Dec 2026)

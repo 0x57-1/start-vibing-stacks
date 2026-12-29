@@ -1,15 +1,7 @@
 ---
 name: mcp-server-builder
 version: 1.2.0
-description: >
-  Build, audit, upgrade or modify MCP servers (protocol 2026-07-28 + safe 1.x
-  fleet upgrades). Covers version-pin traps (Python mcp 2.0.0 renamed FastMCP→
-  MCPServer; Node v2 is @modelcontextprotocol/server), unbounded pins like
-  mcp[cli]>=1.0.0, one-server-at-a-time upgrade (reference/safe-upgrade.md),
-  deprecated surfaces, tool naming/annotations/pagination, and ~/.claude/mcps
-  house pattern. Invoke before creating/editing a server, before uv lock
-  --upgrade / npm update on MCP deps, before touching pyproject.toml or
-  package.json that declares an MCP SDK, and before registering in ~/.claude.json.
+description: Build, audit, upgrade or modify MCP servers (protocol 2026-07-28 + safe 1.x fleet upgrades). Covers version-pin traps (Python mcp 2.0.0 renamed FastMCP→ MCPServer; Node v2 is @modelcontextprotocol/server), unbounded pins like mcp[cli]>=1.0.0, one-server-at-a-time upgrade (reference/safe-upgrade.md), deprecated surfaces, tool naming/annotations/pagination, and ~/.claude/mcps house pattern. Invoke before creating/editing a server, before uv lock --upgrade / npm update on MCP deps, before touching pyproject.toml or package.json that declares an MCP SDK, and before registering in ~/.claude.json.
 ---
 
 # MCP Server Builder — protocol 2026-07-28

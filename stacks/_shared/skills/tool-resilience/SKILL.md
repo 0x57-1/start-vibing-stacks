@@ -1,12 +1,7 @@
 ---
 name: tool-resilience
 version: 1.4.0
-description: >
-  Recover from TOOL failures (not app errors): taxonomy including hook-block,
-  silent fail-open hooks, subagent-unavailable, provider safety gate, stale
-  skill install, Cursor IDE buffer sync, HTTP/access-control recovery.
-  Invoke when a tool fails, Stop blocks, spawn_subagent errors, or Cursor asks
-  Save file to continue.
+description: "Recover from TOOL failures (not app errors): taxonomy including hook-block, silent fail-open hooks, subagent-unavailable, provider safety gate, stale skill install, Cursor IDE buffer sync, HTTP/access-control recovery. Invoke when a tool fails, Stop blocks, spawn_subagent errors, or Cursor asks Save file to continue."
 ---
 
 # Tool Resilience

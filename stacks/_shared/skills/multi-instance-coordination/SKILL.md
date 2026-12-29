@@ -1,12 +1,7 @@
 ---
 name: multi-instance-coordination
 version: 1.7.0
-description: >
-  Coordination when multiple Claude / Codex / Cursor / Grok / Kimi sessions share a project folder.
-  Shared bus under `.claude/state/`, `@role` addressing, active cross-session wake-up (`peers.ts notify|ask|reply`),
-  persistent thread history (`threads.jsonl`), zero-dep local `svs-peers` MCP server (`svs-mcp.mjs`),
-  file-edit collision avoidance, and `svs doctor --wake`. Same cwd = one git HEAD — stay on main for ship/deploy
-  (memory multi-instance-main-only); use worktrees for parallel feature branches.
+description: Coordination when multiple Claude / Codex / Cursor / Grok / Kimi sessions share a project folder. Shared bus under `.claude/state/`, `@role` addressing, active cross-session wake-up (`peers.ts notify|ask|reply`), persistent thread history (`threads.jsonl`), zero-dep local `svs-peers` MCP server (`svs-mcp.mjs`), file-edit collision avoidance, and `svs doctor --wake`. Same cwd = one git HEAD — stay on main for ship/deploy (memory multi-instance-main-only); use worktrees for parallel feature branches.
 ---
 
 # Multi-Instance Coordination

@@ -1,13 +1,7 @@
 ---
 name: preline-moon
 version: 2.2.0
-description: >-
-  Pointer to the Preline moon offline corpus (5.0 markup, 4.2 runtime). The npm
-  package does NOT ship the ~100 MB capture. Prefer ~/.claude/skills/preline-moon
-  then INDEX.md / TEMPLATES.md / PRO-BLOCKS.md. Invoke on hs-*, data-hs-*,
-  theme-moon, data-theme/.dark, or any "what markup for modal/drawer/table"
-  question. Companion: preline-ui (install). Project decisions live in
-  design-system — read that first.
+description: "Pointer to the Preline moon offline corpus (5.0 markup, 4.2 runtime). The npm package does NOT ship the ~100 MB capture. Prefer ~/.claude/skills/preline-moon then INDEX.md / TEMPLATES.md / PRO-BLOCKS.md. Invoke on hs-*, data-hs-*, theme-moon, data-theme/.dark, or any \"what markup for modal/drawer/table\" question. Companion: preline-ui (install). Project decisions live in design-system — read that first."
 ---
 
 # Preline `moon` — corpus pointer

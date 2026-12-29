@@ -1,12 +1,7 @@
 ---
 name: preline-ui
 version: 2.4.0
-description: >-
-  Preline UI overview — install, CSS import order, HSStaticMethods.autoInit(),
-  semantic tokens, theme activation (data-theme + .dark). SHORT SUMMARY. Markup
-  lives in the global ~/.claude/skills/preline-moon capture (5.0), not in npm.
-  Only install this skill when the project uses Preline. Project decisions:
-  design-system first. Invoke for install/setup; defer look-ups to preline-moon.
+description: "Preline UI overview — install, CSS import order, HSStaticMethods.autoInit(), semantic tokens, theme activation (data-theme + .dark). SHORT SUMMARY. Markup lives in the global ~/.claude/skills/preline-moon capture (5.0), not in npm. Only install this skill when the project uses Preline. Project decisions: design-system first. Invoke for install/setup; defer look-ups to preline-moon."
 ---
 
 # Preline UI — overview (summary)

@@ -1,12 +1,7 @@
 ---
 name: vercel-ai-sdk
 version: 1.0.0
-description: >
-  Vercel AI SDK (ai v5/v6) engineering for Node.js, Next.js, and Hono — reading
-  version-matched node_modules/ai/docs/ before writing code, ToolLoopAgent,
-  generateText/streamText with Output.object, typed useChat UI streams, and
-  deterministic ai/test mocks. Paired with ai-llm-security and zod-validation.
-  Use when building LLM features, streaming chat, or tool-calling agents in TS.
+description: Vercel AI SDK (ai v5/v6) engineering for Node.js, Next.js, and Hono — reading version-matched node_modules/ai/docs/ before writing code, ToolLoopAgent, generateText/streamText with Output.object, typed useChat UI streams, and deterministic ai/test mocks. Paired with ai-llm-security and zod-validation. Use when building LLM features, streaming chat, or tool-calling agents in TS.
 ---
 
 # Vercel AI SDK (Node.js / Next.js / TypeScript)

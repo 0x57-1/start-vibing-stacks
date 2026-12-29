@@ -1,13 +1,7 @@
 ---
 name: frontend-design-craft
 version: 1.0.0
-description: >-
-  Intentional, anti-AI-slop web design craft for websites, landing pages,
-  dashboards, and web apps across React, Next.js, Vue/Nuxt, Svelte, Angular,
-  and server-rendered HTML. Covers Brand vs Product mode, DESIGN.md /
-  design-system alignment, tailored color palettes beyond generic defaults,
-  strict typography discipline, non-template hero composition, art-directed
-  imagery, calibrated motion, and pre-delivery visual critique.
+description: Intentional, anti-AI-slop web design craft for websites, landing pages, dashboards, and web apps across React, Next.js, Vue/Nuxt, Svelte, Angular, and server-rendered HTML. Covers Brand vs Product mode, DESIGN.md / design-system alignment, tailored color palettes beyond generic defaults, strict typography discipline, non-template hero composition, art-directed imagery, calibrated motion, and pre-delivery visual critique.
 ---
 
 # Frontend Design Craft (Web — Anti-AI-Slop)

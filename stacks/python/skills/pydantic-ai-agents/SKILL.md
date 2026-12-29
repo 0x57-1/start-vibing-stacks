@@ -1,12 +1,7 @@
 ---
 name: pydantic-ai-agents
 version: 1.0.0
-description: >
-  Typed Python AI agents with PydanticAI — Agent, RunContext dependency
-  injection, validated @agent.tool functions, Pydantic v2 structured output_type,
-  streaming, prompt caching, UsageLimits, and deterministic/LLM-judge evals
-  (pydantic-evals / Logfire). Paired with ai-llm-security. Use when building
-  LLM agents or structured AI workflows in Python.
+description: Typed Python AI agents with PydanticAI — Agent, RunContext dependency injection, validated @agent.tool functions, Pydantic v2 structured output_type, streaming, prompt caching, UsageLimits, and deterministic/LLM-judge evals (pydantic-evals / Logfire). Paired with ai-llm-security. Use when building LLM agents or structured AI workflows in Python.
 ---
 
 # PydanticAI Typed Agents (Python)

@@ -1,12 +1,7 @@
 ---
 name: angular-ui-patterns
 version: 1.1.0
-description: >-
-  Angular 20-22 UI engineering with Tailwind CSS 4 (@tailwindcss/postcss and
-  @theme tokens), Angular Material M3 / CDK / Spartan UI, @defer viewport and
-  incremental hydration blocks, loading/error/empty hierarchy, and WCAG 2.2 AA
-  accessibility. Invoke when building Angular pages, layouts, dialogs, tables,
-  or theming.
+description: Angular 20-22 UI engineering with Tailwind CSS 4 (@tailwindcss/postcss and @theme tokens), Angular Material M3 / CDK / Spartan UI, @defer viewport and incremental hydration blocks, loading/error/empty hierarchy, and WCAG 2.2 AA accessibility. Invoke when building Angular pages, layouts, dialogs, tables, or theming.
 ---
 
 # Angular UI Patterns — Tailwind CSS 4, Material M3 & CDK (2026)

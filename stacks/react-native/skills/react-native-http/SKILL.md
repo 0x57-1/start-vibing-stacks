@@ -1,11 +1,7 @@
 ---
 name: react-native-http
 version: 1.2.0
-description: >-
-  Hardened Axios >= 1.21.0 HTTP client for Expo / React Native apps:
-  SecureStore Bearer auth, single-flight token refresh mutex, tenant header,
-  AbortSignal cancellation guard, allowAbsoluteUrls false, maxRedirects 0,
-  bounded byte limits, idempotent retry, and Zod envelope parsing.
+description: "Hardened Axios >= 1.21.0 HTTP client for Expo / React Native apps: SecureStore Bearer auth, single-flight token refresh mutex, tenant header, AbortSignal cancellation guard, allowAbsoluteUrls false, maxRedirects 0, bounded byte limits, idempotent retry, and Zod envelope parsing."
 ---
 
 # React Native HTTP (Hardened Axios — 2026)

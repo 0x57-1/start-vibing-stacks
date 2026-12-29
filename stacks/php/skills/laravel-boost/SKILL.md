@@ -1,12 +1,7 @@
 ---
 name: laravel-boost
 version: 1.0.0
-description: >
-  Using official laravel/boost in Laravel projects — auto-detecting the Boost
-  MCP server (DatabaseSchema, version-pinned SearchDocs, Tinker, LastError,
-  ListRoutes) and discovering package-bundled skills under
-  resources/boost/skills/ (Horizon, Cashier, Filament, Livewire, Spatie). Use
-  when working in a Laravel repo that has laravel/boost installed or requested.
+description: Using official laravel/boost in Laravel projects — auto-detecting the Boost MCP server (DatabaseSchema, version-pinned SearchDocs, Tinker, LastError, ListRoutes) and discovering package-bundled skills under resources/boost/skills/ (Horizon, Cashier, Filament, Livewire, Spatie). Use when working in a Laravel repo that has laravel/boost installed or requested.
 ---
 
 # Laravel Boost & Package-Bundled Skills

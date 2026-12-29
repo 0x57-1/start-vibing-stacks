@@ -1,12 +1,7 @@
 ---
 name: hono-api
 version: 1.0.0
-description: >-
-  Hono API engineering for Node.js 24, Bun, and Edge runtimes: typed routes,
-  @hono/zod-validator with strict Zod 4 schemas, secureHeaders, strict CORS
-  allowlist, jose JWT single-algorithm auth middleware, rate limiting, structured
-  error handling, and @hono/zod-openapi. Invoke when building or reviewing Hono
-  HTTP APIs.
+description: "Hono API engineering for Node.js 24, Bun, and Edge runtimes: typed routes, @hono/zod-validator with strict Zod 4 schemas, secureHeaders, strict CORS allowlist, jose JWT single-algorithm auth middleware, rate limiting, structured error handling, and @hono/zod-openapi. Invoke when building or reviewing Hono HTTP APIs."
 ---
 
 # Hono API Patterns (Node 24 / Bun / Edge — 2026)

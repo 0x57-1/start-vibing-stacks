@@ -1,12 +1,7 @@
 ---
 name: kotlin-coroutines-flow
 version: 1.0.0
-description: >
-  Kotlin Coroutines and Flow correctness for Android — structured concurrency,
-  CoroutineScope ownership, eliminating init { launch {} } and runBlocking,
-  CancellationException propagation, StateFlow vs SharedFlow vs Channel,
-  SharingStarted.WhileSubscribed, and Coroutines Test discipline. Use when
-  writing ViewModels, repositories, Flow pipelines, or fixing coroutine leaks.
+description: Kotlin Coroutines and Flow correctness for Android — structured concurrency, CoroutineScope ownership, eliminating init { launch {} } and runBlocking, CancellationException propagation, StateFlow vs SharedFlow vs Channel, SharingStarted.WhileSubscribed, and Coroutines Test discipline. Use when writing ViewModels, repositories, Flow pipelines, or fixing coroutine leaks.
 ---
 
 # Kotlin Coroutines & Flow (Android)

@@ -1,11 +1,7 @@
 ---
 name: apple-testing
 version: 1.0.0
-description: >
-  Testing for native macOS & iOS Swift 6 apps — Swift Testing (@Test, #expect,
-  parameterized tests), XCTest / XCUITest UI flows, in-memory GRDB + sqlite-vec
-  vector search tests, and protocol-mocked FoundationModels / MLX AI tests.
-  Use when writing or running tests on Apple platforms.
+description: "Testing for native macOS & iOS Swift 6 apps — Swift Testing (@Test, #expect, parameterized tests), XCTest / XCUITest UI flows, in-memory GRDB + sqlite-vec vector search tests, and protocol-mocked FoundationModels / MLX AI tests. Use when writing or running tests on Apple platforms."
 ---
 
 # Apple Native Testing (Swift Testing + GRDB/sqlite-vec + AI Mocks)

@@ -1,12 +1,7 @@
 ---
 name: apple-profiling
 version: 1.0.0
-description: >
-  Headless CLI performance profiling and build optimization for iOS and macOS —
-  xcrun xctrace (Time Profiler, SwiftUI, Allocations, Hangs), vmmap, atos
-  symbolication, SwiftUI view-invalidation & hitch auditing, and Xcode/SwiftPM
-  build-time diagnostics. Use when debugging hangs, high CPU/memory, SwiftUI
-  scroll jank, or slow Xcode builds.
+description: Headless CLI performance profiling and build optimization for iOS and macOS — xcrun xctrace (Time Profiler, SwiftUI, Allocations, Hangs), vmmap, atos symbolication, SwiftUI view-invalidation & hitch auditing, and Xcode/SwiftPM build-time diagnostics. Use when debugging hangs, high CPU/memory, SwiftUI scroll jank, or slow Xcode builds.
 ---
 
 # Apple Profiling, SwiftUI Performance & Build Diagnostics (iOS & macOS)

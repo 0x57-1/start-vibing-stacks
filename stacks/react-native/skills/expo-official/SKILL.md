@@ -1,12 +1,7 @@
 ---
 name: expo-official
 version: 1.1.0
-description: >-
-  Official Expo skills (expo/skills, Anthropic-verified plugin
-  expo@claude-plugins-official) for writing and running a React Native
-  app, including SwiftUI through @expo/ui. Use when the project has an
-  expo dependency, an app.json, or the user asks for an Expo or React
-  Native app. Load this before choosing an expo-* or eas-* skill.
+description: Official Expo skills (expo/skills, Anthropic-verified plugin expo@claude-plugins-official) for writing and running a React Native app, including SwiftUI through @expo/ui. Use when the project has an expo dependency, an app.json, or the user asks for an Expo or React Native app. Load this before choosing an expo-* or eas-* skill.
 ---
 
 # Official Expo skills

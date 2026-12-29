@@ -1,10 +1,7 @@
 ---
 name: react-native-query
 version: 1.1.0
-description: >-
-  TanStack Query on Expo: QueryClient in root layout, refetch on focus,
-  persist optional, 401 retry after single-flight refresh. Use when adding
-  lists, account, or session hydration. Not Next.js RSC / server actions.
+description: "TanStack Query on Expo: QueryClient in root layout, refetch on focus, persist optional, 401 retry after single-flight refresh. Use when adding lists, account, or session hydration. Not Next.js RSC / server actions."
 ---
 
 # TanStack Query (React Native)

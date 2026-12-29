@@ -1,11 +1,7 @@
 ---
 name: react-native-patterns
 version: 1.2.0
-description: >-
-  React Native / Expo SDK 58 UI, performance, on-device vector DB (expo-sqlite
-  + sqlite-vec + FTS5), and native Swift/Metal/UIKit/Apple AI module patterns.
-  Use when building screens, optimizing lists/renders, or adding local AI /
-  vector search. Not web Tailwind/Preline. Not Next.js.
+description: React Native / Expo SDK 58 UI, performance, on-device vector DB (expo-sqlite + sqlite-vec + FTS5), and native Swift/Metal/UIKit/Apple AI module patterns. Use when building screens, optimizing lists/renders, or adding local AI / vector search. Not web Tailwind/Preline. Not Next.js.
 ---
 
 # React Native UI, Performance & On-Device AI Patterns

@@ -1,12 +1,7 @@
 ---
 name: svs-finalize
 version: 1.10.0
-description: >
-  Mandatory finalize for Kimi/Grok (and Claude when Task is skipped): after source
-  edits — scope commit (code, HEREDOC body) → documenter → docs commit --push.
-  Grok: one documenter (`why=` `slug=` `gotcha=` if any) stamps domains + RC +
-  Attention crumb. Skip domain-updater unless a leftover gotcha remains.
-  Kimi/Claude: documenter then domain-updater. Verify stamps before claiming done.
+description: "Mandatory finalize for Kimi/Grok (and Claude when Task is skipped): after source edits — scope commit (code, HEREDOC body) → documenter → docs commit --push. Grok: one documenter (`why=` `slug=` `gotcha=` if any) stamps domains + RC + Attention crumb. Skip domain-updater unless a leftover gotcha remains. Kimi/Claude: documenter then domain-updater. Verify stamps before claiming done."
 ---
 
 # SVS finalize chain (do not skip)

@@ -1,11 +1,7 @@
 ---
 name: android-testing
 version: 1.1.1
-description: >-
-  Test native Android Kotlin code with JVM JUnit, Coroutines Test, Turbine,
-  Robolectric, Roborazzi JVM Compose screenshot tests, MockWebServer3, Room
-  in-memory databases, Compose UI semantics, and connected instrumentation on
-  Android Emulator.
+description: Test native Android Kotlin code with JVM JUnit, Coroutines Test, Turbine, Robolectric, Roborazzi JVM Compose screenshot tests, MockWebServer3, Room in-memory databases, Compose UI semantics, and connected instrumentation on Android Emulator.
 ---
 
 # Android JVM & Instrumented Tests

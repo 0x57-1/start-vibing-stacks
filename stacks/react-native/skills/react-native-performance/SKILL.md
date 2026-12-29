@@ -1,12 +1,7 @@
 ---
 name: react-native-performance
 version: 1.1.0
-description: >
-  React Native & Expo SDK 58+ runtime optimization — Hermes bytecode, New
-  Architecture (Fabric/TurboModules), React Compiler, FlashList recycling,
-  Reanimated UI-thread worklets, offline-first expo-sqlite + sqlite-vec + MMKV
-  + TanStack Query mutation queue. Use when profiling frame drops, memory,
-  startup latency, large lists, or offline sync on iOS/Android.
+description: React Native & Expo SDK 58+ runtime optimization — Hermes bytecode, New Architecture (Fabric/TurboModules), React Compiler, FlashList recycling, Reanimated UI-thread worklets, offline-first expo-sqlite + sqlite-vec + MMKV + TanStack Query mutation queue. Use when profiling frame drops, memory, startup latency, large lists, or offline sync on iOS/Android.
 ---
 
 # React Native Performance & Offline-First (Expo SDK 58 / RN 0.88)

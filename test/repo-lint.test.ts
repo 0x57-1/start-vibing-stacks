@@ -60,6 +60,9 @@ test('all first-party SKILL.md files have name, description, and version frontma
     for (const k of ['name', 'description', 'version']) {
       if (!new RegExp(`^${k}:`, 'm').test(m[1]!)) issues.push(`${f}: missing ${k}`);
     }
+    if (/^description:\s*[>|]/m.test(m[1]!)) {
+      issues.push(`${f}: description must be single-line (avoid YAML block scalars > / | that break external skill parsers)`);
+    }
   }
   assert.deepEqual(issues, []);
 });

@@ -1,12 +1,7 @@
 ---
 name: angular-testing
 version: 1.1.0
-description: >-
-  Testing and local UI verification routine for Angular 20-22 apps: Vitest or
-  Jest unit/component tests, TestBed with zoneless change detection, Angular
-  CDK Component Harnesses, HttpTestingController, and Playwright visual/a11y
-  verification on http://127.0.0.1:4200 across 375/768/1280 viewports. Invoke
-  when writing Angular tests or verifying Angular UI changes.
+description: "Testing and local UI verification routine for Angular 20-22 apps: Vitest or Jest unit/component tests, TestBed with zoneless change detection, Angular CDK Component Harnesses, HttpTestingController, and Playwright visual/a11y verification on http://127.0.0.1:4200 across 375/768/1280 viewports. Invoke when writing Angular tests or verifying Angular UI changes."
 ---
 
 # Angular Testing & Local UI Verification (2026)

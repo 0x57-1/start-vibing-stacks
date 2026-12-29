@@ -1,13 +1,7 @@
 ---
 name: swift-concurrency
 version: 1.0.0
-description: >
-  Swift 6 / 6.2 strict and approachable concurrency for iOS and macOS —
-  SWIFT_DEFAULT_ACTOR_ISOLATION, SWIFT_APPROACHABLE_CONCURRENCY,
-  NonisolatedNonsendingByDefault, @concurrent vs @MainActor, actor reentrancy,
-  Sendable design, structured TaskGroup cancellation, and zero undocumented
-  @unchecked Sendable. Use when writing async Swift code, fixing Swift 6
-  data-race errors, or auditing actor isolation.
+description: Swift 6 / 6.2 strict and approachable concurrency for iOS and macOS — SWIFT_DEFAULT_ACTOR_ISOLATION, SWIFT_APPROACHABLE_CONCURRENCY, NonisolatedNonsendingByDefault, @concurrent vs @MainActor, actor reentrancy, Sendable design, structured TaskGroup cancellation, and zero undocumented @unchecked Sendable. Use when writing async Swift code, fixing Swift 6 data-race errors, or auditing actor isolation.
 ---
 
 # Swift 6 / 6.2 Concurrency (iOS & macOS)

@@ -1,12 +1,7 @@
 ---
 name: react-theme-apply
 version: 1.2.0
-description: >
-  Apply an existing React/Tailwind semantic theme (Preline moon or project
-  themes/*.css) without inventing a second design system. CSS-first, then
-  Common/shell, then pages, then shared JS helpers. Grep + both-mode proof.
-  Use when correcting panel/pages to house tokens, tables/hover/contrast, or
-  after a style-guide. Memory: react-theme-parity. Companion: preline-moon.
+description: "Apply an existing React/Tailwind semantic theme (Preline moon or project themes/*.css) without inventing a second design system. CSS-first, then Common/shell, then pages, then shared JS helpers. Grep + both-mode proof. Use when correcting panel/pages to house tokens, tables/hover/contrast, or after a style-guide. Memory: react-theme-parity. Companion: preline-moon."
 ---
 
 # React theme apply

@@ -1,10 +1,7 @@
 ---
 name: expo-testing
 version: 1.0.4
-description: >-
-  Jest + React Native Testing Library for Expo apps. Use when writing
-  *.test.ts(x), mocking SecureStore/axios, or running npm test. Not Vitest,
-  not Playwright, not Detox unless the repo already has that runner.
+description: Jest + React Native Testing Library for Expo apps. Use when writing *.test.ts(x), mocking SecureStore/axios, or running npm test. Not Vitest, not Playwright, not Detox unless the repo already has that runner.
 ---
 
 # Expo testing (Jest + RNTL)

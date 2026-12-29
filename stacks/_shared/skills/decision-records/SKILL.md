@@ -1,11 +1,7 @@
 ---
 name: decision-records
 version: 1.0.1
-description: >
-  Architecture Decision Records (ADRs) for durable "why we chose X". Use before
-  architectural work, after rejecting an alternative, or when domain Problems &
-  Solutions would lose the rationale. Grep docs/decisions/ — not embeddings.
-  Complements codebase-knowledge (topology) and CLAUDE.md (rules in force).
+description: "Architecture Decision Records (ADRs) for durable \"why we chose X\". Use before architectural work, after rejecting an alternative, or when domain Problems & Solutions would lose the rationale. Grep docs/decisions/ — not embeddings. Complements codebase-knowledge (topology) and CLAUDE.md (rules in force)."
 ---
 
 # Decision records (ADRs)

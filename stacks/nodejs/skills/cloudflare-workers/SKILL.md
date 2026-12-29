@@ -1,12 +1,7 @@
 ---
 name: cloudflare-workers
 version: 1.0.0
-description: >
-  Cloudflare Workers and edge TypeScript engineering — wrangler types and
-  wrangler.jsonc config, streaming Response bodies without OOM, ctx.waitUntil()
-  background work, zero module-level request state, Web Crypto constant-time
-  checks, and KV/D1/R2/Durable Objects bindings. Use when building or auditing
-  Cloudflare Workers, Pages Functions, or Hono edge APIs.
+description: Cloudflare Workers and edge TypeScript engineering — wrangler types and wrangler.jsonc config, streaming Response bodies without OOM, ctx.waitUntil() background work, zero module-level request state, Web Crypto constant-time checks, and KV/D1/R2/Durable Objects bindings. Use when building or auditing Cloudflare Workers, Pages Functions, or Hono edge APIs.
 ---
 
 # Cloudflare Workers & Edge TypeScript

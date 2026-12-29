@@ -1,11 +1,7 @@
 ---
 name: swift-macos
 version: 1.3.1
-description: >-
-  Build and run a native Swift app on a Mac: Swift Package, Xcode
-  macOS app, or iOS Simulator when the project is iOS. Use when the
-  tree has Package.swift, an .xcodeproj, an .xcworkspace, or the user
-  asks for a Swift or SwiftUI app. Not Expo and not React Native.
+description: "Build and run a native Swift app on a Mac: Swift Package, Xcode macOS app, or iOS Simulator when the project is iOS. Use when the tree has Package.swift, an .xcodeproj, an .xcworkspace, or the user asks for a Swift or SwiftUI app. Not Expo and not React Native."
 ---
 
 # Swift on the Mac

@@ -1,10 +1,7 @@
 ---
 name: react-native-a11y
 version: 1.0.0
-description: >-
-  VoiceOver / TalkBack labels, roles, and 44pt targets for Expo screens.
-  Use when building forms, lists, or tabs. Not axe-core, not semantic HTML,
-  not Playwright.
+description: VoiceOver / TalkBack labels, roles, and 44pt targets for Expo screens. Use when building forms, lists, or tabs. Not axe-core, not semantic HTML, not Playwright.
 ---
 
 # React Native accessibility

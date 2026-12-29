@@ -1,10 +1,7 @@
 ---
 name: react-native-zod
 version: 1.1.0
-description: >-
-  Zod at Expo trust boundaries: API envelopes, forms, EXPO_PUBLIC env.
-  Use when adding login, lists, or payments. Not Next.js Server Actions
-  or NEXT_PUBLIC_* schemas.
+description: "Zod at Expo trust boundaries: API envelopes, forms, EXPO_PUBLIC env. Use when adding login, lists, or payments. Not Next.js Server Actions or NEXT_PUBLIC_* schemas."
 ---
 
 # Zod on React Native

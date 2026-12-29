@@ -1,12 +1,7 @@
 ---
 name: laravel-ai-mcp
 version: 1.0.0
-description: >
-  First-party Laravel AI SDK (laravel/ai) and Laravel MCP (laravel/mcp) —
-  Agent/Promptable classes, HasStructuredOutput schemas, conversationBelongsTo()
-  authorization guards, provider failover, Agent::fake() testing, and
-  laravel/mcp Server/Tool/Resource scaffolding with Horizon/Queue dispatch. Use
-  when building AI agents or MCP servers inside Laravel applications.
+description: First-party Laravel AI SDK (laravel/ai) and Laravel MCP (laravel/mcp) — Agent/Promptable classes, HasStructuredOutput schemas, conversationBelongsTo() authorization guards, provider failover, Agent::fake() testing, and laravel/mcp Server/Tool/Resource scaffolding with Horizon/Queue dispatch. Use when building AI agents or MCP servers inside Laravel applications.
 ---
 
 # Laravel AI SDK (`laravel/ai`) & Laravel MCP (`laravel/mcp`)

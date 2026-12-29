@@ -1,10 +1,7 @@
 ---
 name: test-coverage
 version: 1.1.0
-description: >-
-  Isolation and coverage rules after new features. PHP/Node/Python keep
-  PHPUnit/Vitest/Playwright. On react-native, defer to expo-testing
-  (Jest+RNTL) — do not require DB verify or Playwright.
+description: Isolation and coverage rules after new features. PHP/Node/Python keep PHPUnit/Vitest/Playwright. On react-native, defer to expo-testing (Jest+RNTL) — do not require DB verify or Playwright.
 ---
 
 # Test Coverage — Testing Management

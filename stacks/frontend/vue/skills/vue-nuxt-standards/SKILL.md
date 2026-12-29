@@ -1,12 +1,7 @@
 ---
 name: vue-nuxt-standards
 version: 1.1.0
-description: >-
-  Modern Vue 3.5+ and Nuxt 4.5.1+ / 3.21.10+ standards: <script setup lang="ts">,
-  Composition API, defineModel/defineProps/defineEmits, Pinia, Nuxt 4
-  useFetch/$fetch + Nitro server routes, Tailwind CSS 4 (@theme), NUXT_PUBLIC_*
-  secret hygiene, v-html XSS guard, Vitest + Playwright verification on
-  http://127.0.0.1:3000. Invoke when building or reviewing Vue or Nuxt UI.
+description: "Modern Vue 3.5+ and Nuxt 4.5.1+ / 3.21.10+ standards: <script setup lang=\"ts\">, Composition API, defineModel/defineProps/defineEmits, Pinia, Nuxt 4 useFetch/$fetch + Nitro server routes, Tailwind CSS 4 (@theme), NUXT_PUBLIC_* secret hygiene, v-html XSS guard, Vitest + Playwright verification on http://127.0.0.1:3000. Invoke when building or reviewing Vue or Nuxt UI."
 ---
 
 # Vue 3.5+ & Nuxt 4 Standards (2026)
