@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-29 · main · v3.25.2
+Fixed Grok Build 1.0.122+ peer wake-up: `_wake.ts` (`1.3.0`) falls back from `x.ai/session/interjection` to ACP `session/prompt` on Method not found, loads the session only if the TUI no longer holds it, and treats prompt silence as queued delivery. Documented in `README.md`, `svs-peers.md` (`1.2.1`), and `multi-instance-coordination` (`1.8.0`).
+
 ### 2026-12-29 · main · v3.25.1
 Closed three real-world Cursor/multi-target SVS workflow gaps surfaced by live transcript audits: generalized always-on read-first & `svs-finalize` rules across all targets (`policy-pack.md` `2.18.0`, `agents-md.ts`, `agents-skills.ts` `1.7.0`) requiring `.claude/skills/codebase-knowledge/_index.json` + connected domains before edits, full `documenter` + `domain-updater` + `_index.json`/`CLAUDE.md` finalize before `--push`, and forbidding hand-editing `.claude/state/sessions/*.json`; updated `stop-validator.ts` (`1.18.0`) to accept `--session <id>` / `--session=<id>` and `CLAUDE_SESSION_ID` fallback; bumped `CURSOR_RULES_VERSION` (`2.9.0`), `GROK_SKILLS_VERSION` (`2.11.0`), `AGENTS_SKILLS_VERSION` (`1.7.0`), and `KIMI_SKILLS_VERSION` (`2.8.0`).
 
@@ -56,9 +59,6 @@ Fixed Claude Code `.mcp.json` `CONNECTION_CLOSED` on `svs-peers`: Claude Code do
 
 ### 2026-12-28 · main · v3.21.0
 Upgraded the cross-model peer bus to full two-way team coordination: shipped persistent `0o600` `.claude/state/threads.jsonl` history (`_state.ts` v2.6.0, `_wake.ts` v1.1.0), `peers ask [--wait 60s]`, `peers reply <threadId>`, `peers history`, and `@role` addressing (`peers role <slug>` + `SVS_ROLE`, with instant `queued_no_wake` fast-fail on Cursor local IDE); added zero-dep stdio MCP server `svs-mcp.mjs` (`svs-peers`, 7 tools) + `svs mcp` CLI command auto-wired across all 5 targets (`mcp-export.ts` v2.2.0); added passive `svs doctor --wake` diagnostics across all 5 harnesses.
-
-### 2026-12-28 · main · v3.20.0
-Shipped active cross-session peer wake-up across all 5 targets via `_wake.ts` (v1.0.0) and `peers.ts` (v2.0.0): `peers.ts notify` now wakes idle peers natively by default (with `--queue-only` opt-out and automatic lossless SVS inbox fallback) via Claude `CLAUDE_CODE_MESSAGING_SOCKET` (0o600, scrubbed on archive), Codex `codex queue --thread` (+ `--resume`), Grok `~/.grok/leader.sock` ACP `x.ai/session/interjection`, Kimi KAP `POST /api/v1/sessions/{id}/prompts`, and Cursor Cloud `POST /v1/agents/{id}/runs` (+ 409 `delivery: "steer"`); Cursor local IDE falls back cleanly to lossless SVS inbox; `peers.ts list` shows wake capability badges.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

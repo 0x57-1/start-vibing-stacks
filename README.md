@@ -58,7 +58,7 @@ npx --yes start-vibing-stacks@latest doctor
 
 ## ✨ What's New in v3.x
 
-`v3.x` (latest: **`v3.25.0`**) consolidates a ground-up multi-agent architecture across all 5 coding harnesses and 8 stacks — while keeping `migrate --apply` 100% idempotent for existing repositories.
+`v3.x` (latest: **`v3.25.2`**) consolidates a ground-up multi-agent architecture across all 5 coding harnesses and 8 stacks — while keeping `migrate --apply` 100% idempotent for existing repositories.
 
 | Pillar | Highlights |
 |---|---|

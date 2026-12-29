@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-29 · main · v3.25.2
+Fixed Grok Build 1.0.122+ peer wake-up: `_wake.ts` (`1.3.0`) still tries `x.ai/session/interjection`, then falls back to ACP `session/prompt` on Method not found, and runs `session/load` only if the TUI no longer holds the session. Prompt silence counts as queued delivery so `notify` returns without waiting for the full turn. Documented in `README.md`, `svs-peers.md` (`1.2.1`), and `multi-instance-coordination` (`1.8.0`); covered in `test/flow-simulation.test.ts`.
+
 ### 2026-12-29 · main · v3.25.1
 Closed three real-world Cursor/multi-target SVS workflow gaps surfaced by live session transcript audits: (1) generalized always-on read-first & `svs-finalize` rules across all targets in `stacks/_shared/targets/policy-pack.md` (`2.18.0`), `src/targets/agents-md.ts`, and `src/targets/agents-skills.ts` (`1.7.0`) — requiring reading `.claude/skills/codebase-knowledge/_index.json` (never `domains/_index.json`) + connected `## Connections` domains before edits, full `documenter` + `domain-updater` + `_index.json`/`_INDEX.md`/`CLAUDE.md` finalize before `--push`, and forbidding hand-editing `.claude/state/sessions/*.json`; (2) fixed `stacks/_shared/hooks/stop-validator.ts` (`1.18.0`) to accept `--session <id>` / `--session=<id>` CLI flags and `CLAUDE_SESSION_ID` env fallback (plus TTY fast-path) so manual CLI validation no longer silently false-passes with `sessionId=undefined`; (3) bumped `CURSOR_RULES_VERSION` (`2.9.0`), `GROK_SKILLS_VERSION` (`2.11.0`), `AGENTS_SKILLS_VERSION` (`1.7.0`), and `KIMI_SKILLS_VERSION` (`2.8.0`) so `migrate --apply` refreshes all targets, with regression tests in `test/repo-lint.test.ts` and `test/flow-simulation.test.ts`.
 
@@ -36,9 +39,6 @@ Fixed Claude Code `.mcp.json` `CONNECTION_CLOSED` on `svs-peers`: Claude Code on
 
 ### 2026-12-28 · main · v3.21.0
 Upgraded the peer bus into full two-way team coordination: persistent `0o600` `.claude/state/threads.jsonl` (`_state.ts` v2.6.0, `_wake.ts` v1.1.0), `peers ask [--wait 60s]`, `peers reply <threadId>`, `peers history`, and `@role` addressing (`peers role` / `SVS_ROLE`, fast-fail `queued_no_wake` on Cursor local IDE); zero-dep stdio MCP server `svs-mcp.mjs` (`v1.0.0`, 7 tools) + `svs mcp`, auto-wired across all 5 targets (`mcp-export.ts` v2.2.0); and passive `svs doctor --wake` diagnostics (`src/doctor.ts`) with full E2E tests.
-
-### 2026-12-28 · main · v3.20.0
-Shipped active cross-session peer wake-up across all 5 targets via new zero-dep `stacks/_shared/hooks/_wake.ts` (v1.0.0) and `peers.ts` (v2.0.0): `peers.ts notify` now wakes idle peers natively by default (with `--queue-only` opt-out and automatic lossless SVS inbox fallback) using Claude Code's per-session inbox socket (`CLAUDE_CODE_MESSAGING_SOCKET` + `CLAUDE_CODE_MESSAGING_TOKEN`, stored `0o600` in `_state.ts` v2.5.0 and scrubbed on archive, captured in `session-start.ts` v1.6.0 / `user-prompt-submit.ts` v1.42.0), Codex CLI `codex queue --thread` (+ `--resume` retry), Grok Build `~/.grok/leader.sock` 4-byte BE framed ACP `x.ai/session/interjection`, Kimi Code local KAP REST (`POST /api/v1/sessions/{id}/prompts`), and Cursor Cloud Agents API (`POST /v1/agents/{id}/runs` + 409 `delivery: "steer"`); Cursor local IDE has no external wake IPC and falls back cleanly to the lossless SVS inbox; `peers.ts list` now displays live wake capability badges; added live socket/HTTP/CLI E2E tests in `test/flow-simulation.test.ts`.
 
 ---
 
