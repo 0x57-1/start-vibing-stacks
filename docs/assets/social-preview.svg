@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="start-vibing-stacks: One CLI. 5 AI Coding Agents. Sync skills, MCP, hooks, file leases and peer wake-up across Claude Code, Codex CLI, Cursor, Kimi, and Grok — zero app edits.">
+  <title>start-vibing-stacks — One CLI. 5 AI Coding Agents.</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B0F17"/>
+      <stop offset="55%" stop-color="#0D1117"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <radialGradient id="glowLeft" cx="18%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#9F7AEA" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#9F7AEA" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="85%" cy="82%" r="46%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9F7AEA"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#48BB78"/>
+    </linearGradient>
+    <linearGradient id="termHeader" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F2633"/>
+      <stop offset="100%" stop-color="#161B22"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#30363D" stroke-opacity="0.22" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+  <rect width="1280" height="640" fill="url(#glowLeft)"/>
+  <rect width="1280" height="640" fill="url(#glowRight)"/>
+
+  <!-- Top accent bar -->
+  <rect x="0" y="0" width="1280" height="6" fill="url(#accent)"/>
+
+  <!-- Outer subtle frame -->
+  <rect x="32" y="30" width="1216" height="580" rx="20" fill="none" stroke="#30363D" stroke-width="1.5"/>
+
+  <!-- Brand eyebrow pill -->
+  <rect x="76" y="68" width="286" height="38" rx="19" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <circle cx="98" cy="87" r="5.5" fill="#48BB78"/>
+  <text x="116" y="93" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="18" font-weight="700" fill="#E6EDF3">start-vibing-stacks</text>
+
+  <!-- Right-side zero-deps signal -->
+  <text x="1204" y="93" text-anchor="end" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="17" font-weight="600" fill="#8B949E">MIT · 4 deps · 13 offline test suites</text>
+
+  <!-- Main Headline -->
+  <text x="76" y="182" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="62" font-weight="800" letter-spacing="-1.5" fill="#F0F6FC">One CLI. <tspan fill="#38BDF8">5 AI Coding Agents.</tspan></text>
+
+  <!-- Subheadline -->
+  <text x="76" y="232" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="500" fill="#9CA3AF">Sync skills, MCP, hooks, file leases &amp; peer wake-up — zero edits to app code.</text>
+
+  <!-- Terminal showcase box -->
+  <rect x="76" y="274" width="1128" height="220" rx="14" fill="#0D1117" stroke="#30363D" stroke-width="1.8"/>
+  <path d="M 90 274 H 1190 A 14 14 0 0 1 1204 288 V 318 H 76 V 288 A 14 14 0 0 1 90 274 Z" fill="url(#termHeader)"/>
+  <line x1="76" y1="318" x2="1204" y2="318" stroke="#30363D" stroke-width="1.2"/>
+
+  <!-- Traffic lights -->
+  <circle cx="104" cy="296" r="6.5" fill="#FF5F56"/>
+  <circle cx="126" cy="296" r="6.5" fill="#FFBD2E"/>
+  <circle cx="148" cy="296" r="6.5" fill="#27C93F"/>
+  <text x="640" y="301" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="600" fill="#8B949E">~/your-project — zsh</text>
+
+  <!-- Terminal lines -->
+  <text x="108" y="362" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="22" font-weight="700">
+    <tspan fill="#9F7AEA">$</tspan>
+    <tspan fill="#F0F6FC"> npx --yes start-vibing-stacks@latest</tspan>
+  </text>
+  <text x="108" y="408" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="20" font-weight="500">
+    <tspan fill="#48BB78" font-weight="700">✓ Synced </tspan>
+    <tspan fill="#C9D1D9"> CLAUDE.md · AGENTS.md · .agents/skills/ · MCP · hooks</tspan>
+  </text>
+  <text x="108" y="454" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="20" font-weight="500">
+    <tspan fill="#38BDF8" font-weight="700">✓ Doctor </tspan>
+    <tspan fill="#C9D1D9"> 0 fail · file leases · peer wake-up · offline CVE check</tspan>
+  </text>
+
+  <!-- Bottom pills row (4 balanced badges) -->
+  <!-- Pill 1: Harnesses -->
+  <rect x="76" y="528" width="446" height="48" rx="10" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <text x="299" y="558" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#E6EDF3">Claude · Codex · Cursor · Kimi · Grok</text>
+
+  <!-- Pill 2: 8 Stacks -->
+  <rect x="542" y="528" width="168" height="48" rx="10" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <text x="626" y="558" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#9F7AEA">8 Stacks</text>
+
+  <!-- Pill 3: Active Peer Wake-Up -->
+  <rect x="730" y="528" width="256" height="48" rx="10" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <text x="858" y="558" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#38BDF8">Active Peer Wake-Up</text>
+
+  <!-- Pill 4: Offline Doctor -->
+  <rect x="1006" y="528" width="198" height="48" rx="10" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <text x="1105" y="558" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#48BB78">Offline Doctor</text>
+</svg>
