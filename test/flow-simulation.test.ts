@@ -1051,7 +1051,37 @@ function makeSocketAddr(dir: string, name: string): string {
   if (process.platform === 'win32') {
     return `\\\\.\\pipe\\svs-${name}-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
   }
-  return path.join(dir, `${name}.sock`);
+  // Darwin sockaddr_un.sun_path is 104 bytes including the terminating NUL.
+  const maxUnixPath = 103;
+  const preferred = path.join(dir, `${name}.sock`);
+  if (preferred.length <= maxUnixPath) return preferred;
+  const compact = path.join(dir, 'w.sock');
+  if (compact.length <= maxUnixPath) return compact;
+  return path.join('/tmp', `svs-${process.pid.toString(36)}-${Date.now().toString(36)}.sock`);
+}
+
+function listenSocket(server: net.Server, sockAddr: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onError = (err: Error) => {
+      server.off('error', onError);
+      reject(err);
+    };
+    server.once('error', onError);
+    server.listen(sockAddr, () => {
+      server.off('error', onError);
+      resolve();
+    });
+  });
+}
+
+function cleanupSocket(sockAddr: string, dir: string): void {
+  if (process.platform === 'win32') return;
+  if (sockAddr === dir || sockAddr.startsWith(`${dir}${path.sep}`)) return;
+  try {
+    fs.unlinkSync(sockAddr);
+  } catch {
+    // already removed with the temp project, or never created
+  }
 }
 
 await (async () => {
@@ -1073,7 +1103,7 @@ await (async () => {
         });
       });
 
-      await new Promise<void>((resolve) => server.listen(sockAddr, resolve));
+      await listenSocket(server, sockAddr);
       try {
         const stateDir = getStateDir(dir);
         const start = runClaudeHook(
@@ -1135,6 +1165,7 @@ await (async () => {
         assert.equal(archived!.messagingSocket, undefined);
       } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
+        cleanupSocket(sockAddr, dir);
         fs.rmSync(dir, { recursive: true, force: true });
       }
     },
@@ -1272,7 +1303,7 @@ process.exit(0);
         });
       });
 
-      await new Promise<void>((resolve) => server.listen(sockAddr, resolve));
+      await listenSocket(server, sockAddr);
       try {
         const session = {
           sessionId: 'grok-sess-42',
@@ -1304,6 +1335,7 @@ process.exit(0);
         assert.match(refused.detail, /session not found/);
       } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
+        cleanupSocket(sockAddr, dir);
         fs.rmSync(dir, { recursive: true, force: true });
       }
     },
@@ -1362,7 +1394,7 @@ process.exit(0);
         });
       });
 
-      await new Promise<void>((resolve) => server.listen(sockAddr, resolve));
+      await listenSocket(server, sockAddr);
       try {
         const session = {
           sessionId: 'grok-sess-122',
@@ -1386,6 +1418,7 @@ process.exit(0);
         assert.deepEqual(seenMethods, ['initialize', 'x.ai/session/interjection', 'session/prompt']);
       } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
+        cleanupSocket(sockAddr, dir);
         fs.rmSync(dir, { recursive: true, force: true });
       }
     },
@@ -1438,7 +1471,7 @@ process.exit(0);
         });
       });
 
-      await new Promise<void>((resolve) => server.listen(sockAddr, resolve));
+      await listenSocket(server, sockAddr);
       try {
         const session = {
           sessionId: 'grok-sess-122-silence',
@@ -1462,6 +1495,7 @@ process.exit(0);
         assert.deepEqual(seenMethods, ['initialize', 'x.ai/session/interjection', 'session/prompt']);
       } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
+        cleanupSocket(sockAddr, dir);
         fs.rmSync(dir, { recursive: true, force: true });
       }
     },
