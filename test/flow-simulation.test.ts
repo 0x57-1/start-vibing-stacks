@@ -1833,5 +1833,164 @@ process.exit(0);
     },
   );
 
+  // 12j. v3.23.0: External Webhook Peers (`@grokbot` via env, 0o600 ~/.svs/webhooks.json, per-call override, SSRF/redirect/secret guards)
+  await testAsync(
+    'v3.23.0: external webhook peers (@grokbot) deliver Bearer JSON payload, persist 0o600, fast-fail ask --wait, and block unsafe URLs',
+    async () => {
+      const dir = makeProject('svs-webhook-peer');
+      const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'svs-wh-home-'));
+      const received: Array<{ path: string; auth?: string; body: Record<string, unknown> }> = [];
+      const httpServer = http.createServer((req, res) => {
+        if (req.url === '/redirect') {
+          res.writeHead(302, { Location: 'https://example.invalid/steal' });
+          res.end();
+          return;
+        }
+        let body = '';
+        req.on('data', (c) => {
+          body += String(c);
+        });
+        req.on('end', () => {
+          received.push({
+            path: req.url || '',
+            auth: req.headers['authorization'],
+            body: JSON.parse(body || '{}'),
+          });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true }));
+        });
+      });
+      await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+      const addr = httpServer.address() as net.AddressInfo;
+      const hookUrl = `http://127.0.0.1:${addr.port}/automations/webhook/11111111-2222-4333-8444-555555555555`;
+      const redirectUrl = `http://127.0.0.1:${addr.port}/redirect`;
+
+      try {
+        // Register a local Grok session as sender
+        runBridge(dir, 'grok', 'session-start', { session_id: '01a2bf57-grok-caller', cwd: dir });
+        const svsRun = path.join(dir, '.claude', 'hooks', 'svs-run.mjs');
+        const baseEnv = {
+          ...process.env,
+          HOME: fakeHome,
+          CLAUDE_PROJECT_DIR: dir,
+          SVS_SESSION_ID: '01a2bf57-grok-caller',
+          GROKBOT_WEBHOOK_ID: '',
+          GROKBOT_WEBHOOK_URL: '',
+          GROKBOT_WEBHOOK_SECRET: '',
+        };
+
+        const runSvs = (cliArgs: string[], env: NodeJS.ProcessEnv) =>
+          new Promise<{ status: number; stdout: string; stderr: string }>((resolve) => {
+            const child = spawn(process.execPath, [svsRun, ...cliArgs], {
+              cwd: dir,
+              env,
+              stdio: ['ignore', 'pipe', 'pipe'],
+            });
+            let stdout = '';
+            let stderr = '';
+            child.stdout.on('data', (c) => {
+              stdout += String(c);
+            });
+            child.stderr.on('data', (c) => {
+              stderr += String(c);
+            });
+            child.on('close', (code) => resolve({ status: code ?? 1, stdout, stderr }));
+          });
+
+        // 1) Save @grokbot via `peers webhook set` into 0o600 ~/.svs/webhooks.json (with secretEnv indirection)
+        const setRes = await runSvs(
+          ['peers', 'webhook', 'set', 'grokbot', '--url', hookUrl, '--secret-env', 'GROKBOT_WEBHOOK_SECRET', '--json'],
+          baseEnv,
+        );
+        assert.equal(setRes.status, 0, setRes.stderr);
+        const cfgFile = path.join(fakeHome, '.svs', 'webhooks.json');
+        assert.ok(fs.existsSync(cfgFile), '~/.svs/webhooks.json must be created');
+        if (process.platform !== 'win32') {
+          assert.equal(fs.statSync(cfgFile).mode & 0o777, 0o600, 'webhooks.json must be 0o600');
+        }
+
+        // 2) Missing secret must fail cleanly without hitting the network
+        const noSecret = await runSvs(
+          ['peers', 'notify', '@grokbot', 'Should not send without secret', '--json'],
+          baseEnv,
+        );
+        assert.equal(noSecret.status, 1);
+        const noSecretJson = JSON.parse(noSecret.stdout.trim());
+        assert.equal(noSecretJson.ok, false);
+        assert.match(noSecretJson.error, /GROKBOT_WEBHOOK_SECRET/);
+        assert.equal(received.length, 0);
+
+        // 3) `peers list --json` exposes @grokbot with wake:webhook (never exposing secret)
+        const authedEnv = { ...baseEnv, GROKBOT_WEBHOOK_SECRET: 'super-secret-bearer-token' };
+        const listRes = await runSvs(['peers', 'list', '--json'], authedEnv);
+        assert.equal(listRes.status, 0, listRes.stderr);
+        assert.ok(!listRes.stdout.includes('super-secret-bearer-token'), 'list must never leak secret');
+        const listJson = JSON.parse(listRes.stdout.trim());
+        assert.equal(listJson.webhookPeers.length, 1);
+        assert.equal(listJson.webhookPeers[0].handle, '@grokbot');
+        assert.equal(listJson.webhookPeers[0].wakeCapability, 'wake:webhook');
+
+        // 4) `peers notify @grokbot` sends exact GrokBot JSON contract + Bearer header & logs to threads.jsonl without secret
+        const notifyRes = await runSvs(
+          ['peers', 'notify', '@grokbot', 'teste de ping', '--json'],
+          authedEnv,
+        );
+        assert.equal(notifyRes.status, 0, `${notifyRes.stdout} ${notifyRes.stderr}`);
+        const notifyJson = JSON.parse(notifyRes.stdout.trim());
+        assert.equal(notifyJson.ok, true);
+        assert.equal(notifyJson.delivery, 'woke');
+        assert.equal(notifyJson.transport, 'webhook');
+        assert.equal(received.length, 1);
+        assert.equal(received[0]!.auth, 'Bearer super-secret-bearer-token');
+        assert.equal(received[0]!.body.from, 'grok');
+        assert.equal(received[0]!.body.project, path.basename(dir));
+        assert.equal(received[0]!.body.session_id, '01a2bf57');
+        assert.equal(received[0]!.body.message, 'teste de ping');
+        assert.equal(received[0]!.body.kind, 'notify');
+        const threadsRaw = fs.readFileSync(path.join(dir, '.claude', 'state', 'threads.jsonl'), 'utf8');
+        assert.ok(!threadsRaw.includes('super-secret-bearer-token'), 'threads.jsonl must never store secret');
+
+        // 5) `peers ask @grokbot --wait 10s` fast-fails cleanly (remote webhook replies in user chat, not local threads.jsonl)
+        const t0 = Date.now();
+        const askRes = await runSvs(
+          ['peers', 'ask', '@grokbot', 'Pode revisar o deploy?', '--wait', '10s', '--json'],
+          authedEnv,
+        );
+        assert.equal(askRes.status, 0, `${askRes.stdout} ${askRes.stderr}`);
+        const askJson = JSON.parse(askRes.stdout.trim());
+        assert.equal(askJson.status, 'webhook_dispatched_no_local_reply');
+        assert.ok(Date.now() - t0 < 5000, 'ask --wait on webhook must fast-fail without burning wait window');
+        assert.equal(received.length, 2);
+        assert.equal(received[1]!.body.kind, 'ask');
+
+        // 6) Redirects are refused (never forward Bearer token to redirect Location) & metadata/http remote URLs rejected
+        const redirRes = await runSvs(
+          ['peers', 'notify', '@grokbot', '--webhook-url', redirectUrl, 'redirect test', '--json'],
+          authedEnv,
+        );
+        assert.equal(redirRes.status, 1);
+        assert.match(redirRes.stdout, /redirect HTTP 302/i);
+
+        const ssrfRes = await runSvs(
+          ['peers', 'notify', '@grokbot', '--webhook-url', 'https://169.254.169.254/latest/meta-data', 'bad', '--json'],
+          authedEnv,
+        );
+        assert.equal(ssrfRes.status, 1);
+        assert.match(ssrfRes.stdout, /Invalid webhook_url/i);
+
+        const badIdRes = await runSvs(
+          ['peers', 'notify', '@grokbot', '--webhook-id', '../evil?x=1', 'bad', '--json'],
+          authedEnv,
+        );
+        assert.equal(badIdRes.status, 1);
+        assert.match(badIdRes.stdout, /Invalid webhook_id/i);
+      } finally {
+        await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.rmSync(fakeHome, { recursive: true, force: true });
+      }
+    },
+  );
+
   console.log(`\n${passed} passed`);
 })();

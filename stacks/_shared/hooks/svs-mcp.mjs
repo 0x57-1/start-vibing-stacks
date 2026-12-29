@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.1.0
+// @sv-version: 1.2.0
 /**
  * SVS Local Multi-Instance Coordination MCP Server (stdio JSON-RPC 2.0)
  *
@@ -72,7 +72,7 @@ const TOOLS = [
   {
     name: 'list_peers',
     description:
-      'List active and idle peer agent sessions in this repository (Claude, Codex, Cursor, Grok, Kimi), including @role tags, wake capability badges, and touched files.',
+      'List active and idle peer agent sessions in this repository (Claude, Codex, Cursor, Grok, Kimi) plus configured external webhook peers (e.g. @grokbot), including @role tags, wake capability badges, and touched files.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -105,13 +105,13 @@ const TOOLS = [
   {
     name: 'notify_peer',
     description:
-      'Send a message to a peer session by ID prefix, @role, title substring, or target name. Actively wakes idle peers natively by default with automatic lossless SVS inbox fallback.',
+      'Send a message to a local peer session (by ID prefix, @role, title substring, or harness name) OR to a configured external webhook peer (e.g. "@grokbot"). Actively wakes idle peers natively by default with automatic lossless SVS inbox fallback.',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          description: 'Peer ID prefix, @role (e.g. "@reviewer"), title substring, or harness name.',
+          description: 'Peer ID prefix, @role (e.g. "@reviewer", "@grokbot"), title substring, or harness name.',
         },
         message: {
           type: 'string',
@@ -120,6 +120,14 @@ const TOOLS = [
         queue_only: {
           type: 'boolean',
           description: 'If true, queue in the peer SVS inbox without attempting active wake-up.',
+        },
+        webhook_id: {
+          type: 'string',
+          description: 'Optional Cursor Automation/Routine webhook ID override (expands to https://api2.cursor.sh/automations/webhook/<id>); omit to use GROKBOT_WEBHOOK_ID or ~/.svs/webhooks.json.',
+        },
+        webhook_url: {
+          type: 'string',
+          description: 'Optional explicit HTTPS webhook URL override (overrides webhook_id and stored config).',
         },
         from_session: {
           type: 'string',
@@ -133,13 +141,13 @@ const TOOLS = [
   {
     name: 'ask_peer',
     description:
-      'Start a tracked Q&A thread (threadId) with a peer, wake them with reply instructions, and optionally wait for their reply. Fast-fails cleanly on inbox-only peers unless force_wait=true.',
+      'Start a tracked Q&A thread (threadId) with a peer (or external webhook peer like "@grokbot"), wake them with reply instructions, and optionally wait for their reply. Fast-fails cleanly on inbox-only peers and one-way webhooks unless force_wait=true.',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          description: 'Peer ID prefix, @role (e.g. "@reviewer"), title substring, or harness name.',
+          description: 'Peer ID prefix, @role (e.g. "@reviewer", "@grokbot"), title substring, or harness name.',
         },
         question: {
           type: 'string',
@@ -151,11 +159,19 @@ const TOOLS = [
         },
         force_wait: {
           type: 'boolean',
-          description: 'Wait even if active wake was unavailable (e.g. local Cursor IDE inbox-only).',
+          description: 'Wait even if active wake was unavailable (e.g. local Cursor IDE inbox-only) or target is a one-way webhook.',
         },
         queue_only: {
           type: 'boolean',
           description: 'Queue without attempting active wake.',
+        },
+        webhook_id: {
+          type: 'string',
+          description: 'Optional Cursor Automation/Routine webhook ID override; omit to use GROKBOT_WEBHOOK_ID or ~/.svs/webhooks.json.',
+        },
+        webhook_url: {
+          type: 'string',
+          description: 'Optional explicit HTTPS webhook URL override.',
         },
         from_session: {
           type: 'string',
@@ -376,6 +392,12 @@ async function handleToolCall(name, rawArgs, ctx) {
       }
       const cli = ['notify', ...commonFlags];
       if (args.queue_only) cli.push('--queue-only');
+      if (typeof args.webhook_id === 'string' && args.webhook_id.trim()) {
+        cli.push('--webhook-id', args.webhook_id.trim());
+      }
+      if (typeof args.webhook_url === 'string' && args.webhook_url.trim()) {
+        cli.push('--webhook-url', args.webhook_url.trim());
+      }
       cli.push(args.target, args.message);
       const res = await runPeersAsync(ctx.projectDir, ctx.peersScript, cli, 20_000);
       const data = parseJsonOutput(res.stdout, res.stderr);
@@ -397,6 +419,12 @@ async function handleToolCall(name, rawArgs, ctx) {
       if (waitSec > 0) cli.push('--wait', `${waitSec}s`);
       if (args.force_wait) cli.push('--force-wait');
       if (args.queue_only) cli.push('--queue-only');
+      if (typeof args.webhook_id === 'string' && args.webhook_id.trim()) {
+        cli.push('--webhook-id', args.webhook_id.trim());
+      }
+      if (typeof args.webhook_url === 'string' && args.webhook_url.trim()) {
+        cli.push('--webhook-url', args.webhook_url.trim());
+      }
       cli.push(args.target, args.question);
       const timeoutMs = Math.max(25_000, Math.round(waitSec * 1000) + 15_000);
       const res = await runPeersAsync(ctx.projectDir, ctx.peersScript, cli, timeoutMs);

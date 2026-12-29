@@ -1,6 +1,6 @@
 ---
 name: multi-instance-coordination
-version: 1.6.1
+version: 1.7.0
 description: >
   Coordination when multiple Claude / Codex / Cursor / Grok / Kimi sessions share a project folder.
   Shared bus under `.claude/state/`, `@role` addressing, active cross-session wake-up (`peers.ts notify|ask|reply`),
@@ -42,6 +42,13 @@ Need divergent long-lived branches? **`git worktree add`** so each session has i
 | **Grok Build** | `~/.grok/leader.sock` ACP `x.ai/session/interjection` (`use_leader = true` / `grok --leader`) | SVS inbox (next prompt/tool) |
 | **Kimi Code** | Local KAP server (`~/.kimi-code/server/instances/*.json` + `server.token` → `POST /api/v1/sessions/{id}/prompts`) | SVS inbox (next prompt/tool) |
 | **Cursor** | Cloud Agents (`bc-*` + `CURSOR_API_KEY` → `POST /v1/agents/{id}/runs`, `delivery: "steer"` on 409) | Local IDE has no external wake IPC → lossless SVS inbox (`postToolUse`/`sessionStart`) |
+| **External Webhooks (`@grokbot`, etc.)** | HTTPS `POST` with `Authorization: Bearer <secret>` (`GROKBOT_WEBHOOK_ID` / `GROKBOT_WEBHOOK_URL` + `GROKBOT_WEBHOOK_SECRET`, `0o600 ~/.svs/webhooks.json`, or per-call `webhook_id`) | Fails explicitly with actionable hint (no secret ever logged or committed) |
+
+### External webhook peers (e.g. `@grokbot`)
+
+- **3-tier config precedence:** per-call `webhook_id`/`webhook_url` → shell env (`GROKBOT_WEBHOOK_ID` / `GROKBOT_WEBHOOK_URL` + `GROKBOT_WEBHOOK_SECRET`, or `SVS_WEBHOOK_<NAME>_*`) → user-local `0o600` `~/.svs/webhooks.json` (shared across all repos & GUI apps like Cursor IDE that don't inherit `~/.zshrc`).
+- **Setup:** `npx tsx .claude/hooks/peers.ts webhook set grokbot --id <id> --secret-env GROKBOT_WEBHOOK_SECRET` (or `--secret <token>` stored in `0o600` `~/.svs/webhooks.json`).
+- **Usage:** `notify_peer(target="@grokbot", message="...")` or `peers.ts notify @grokbot "..."`. `ask_peer` with `wait_seconds` fast-fails cleanly (`webhook_dispatched_no_local_reply`) because remote webhooks reply in the user's chat rather than local `threads.jsonl`.
 
 **Slash name:** SVS command is **`/svs-peers`**. Do **not** install a project command named `/peers` — it shadows Claude’s native alias.
 

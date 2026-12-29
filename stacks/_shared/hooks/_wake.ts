@@ -1,6 +1,6 @@
-// @sv-version: 1.1.0
+// @sv-version: 1.2.0
 /**
- * Active Cross-Session Peer Wake-Up Transports (Claude / Codex / Grok / Kimi / Cursor)
+ * Active Cross-Session Peer Wake-Up Transports (Claude / Codex / Grok / Kimi / Cursor / Webhooks)
  *
  * Attempts native active wake-up so `peers.ts notify` actually starts a new turn on an
  * idle peer (or injects mid-turn into a busy peer) instead of only queuing a passive file:
@@ -17,17 +17,30 @@
  *   - Cursor: Cloud Agents (`bc-*` + `CURSOR_API_KEY`) via `POST /v1/agents/{id}/runs` (with
  *     automatic `delivery: "steer"` retry on 409 `agent_busy`). Local Cursor IDE has no external
  *     wake IPC and cleanly falls back to the lossless SVS inbox (delivered on next postToolUse/sessionStart).
+ *   - External Webhook Peers (e.g. `@grokbot` Cursor Automation Routine webhook): HTTPS `POST`
+ *     with `Authorization: Bearer <secret>` resolved from env (`GROKBOT_WEBHOOK_ID` /
+ *     `GROKBOT_WEBHOOK_URL` + `GROKBOT_WEBHOOK_SECRET`, or `SVS_WEBHOOK_<NAME>_*`),
+ *     user-local `0o600` `~/.svs/webhooks.json`, or per-call `webhook_id`/`webhook_url`.
  *
  * Zero external dependencies — pure Node.js (`node:net`, `node:child_process`, `node:fs`, `fetch`).
  * Always fail-open with structured diagnostics so `peers.ts notify` can fall back to the SVS inbox.
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import net from 'node:net';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
-import type { PeerMessageKind, SessionRecord, SvsTarget } from './_state.js';
+import { dirname, join } from 'node:path';
+import { normalizeRole, type PeerMessageKind, type SessionRecord, type SvsTarget } from './_state.js';
 
 export interface WakeMessageMeta {
   kind?: PeerMessageKind;
@@ -41,6 +54,7 @@ export type WakeTransport =
   | 'grok-leader'
   | 'kimi-kap'
   | 'cursor-cloud'
+  | 'webhook'
   | 'inbox-only';
 
 export interface WakeResult {
@@ -874,6 +888,475 @@ export async function wakeCursorSession(
       wokeAgent: false,
       transport: 'cursor-cloud',
       detail: `Cursor Cloud API error: ${(err as Error).message}`,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6. External Webhook Peers (e.g. `@grokbot` Cursor Automation Routine webhook)
+// ---------------------------------------------------------------------------
+
+export const CURSOR_AUTOMATIONS_WEBHOOK_BASE = 'https://api2.cursor.sh/automations/webhook';
+
+const WEBHOOK_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/;
+const BLOCKED_METADATA_HOSTS = new Set([
+  '169.254.169.254',
+  '169.254.170.2',
+  'metadata.google.internal',
+  'metadata.goog',
+  '100.100.100.200',
+]);
+
+export interface StoredWebhookPeerEntry {
+  /** Automation/routine webhook ID (expanded under CURSOR_AUTOMATIONS_WEBHOOK_BASE unless `url` is set). */
+  id?: string;
+  /** Explicit HTTPS webhook URL (overrides `id`). */
+  url?: string;
+  /** Optional raw Bearer secret (stored only in 0o600 ~/.svs/webhooks.json). */
+  secret?: string;
+  /** Optional env var name holding the Bearer secret (e.g. `GROKBOT_WEBHOOK_SECRET`). */
+  secretEnv?: string;
+  /** Allow POST without Authorization header (default false). */
+  allowUnauthenticated?: boolean;
+  /** Optional human label (e.g. "GrokBot Cursor Routine"). */
+  label?: string;
+}
+
+export interface WebhookPeerConfig {
+  /** Normalized peer slug (e.g. `grokbot`). Addressed via `@grokbot` or `grokbot`. */
+  name: string;
+  /** Resolved validated webhook URL. */
+  url: string;
+  /** Resolved host for safe display (never exposes secret or path token). */
+  host: string;
+  /** Resolved Bearer secret (in-memory only; never log or serialize to thread history). */
+  secret?: string;
+  /** Env var name expected for the secret (used in helpful error messages). */
+  secretEnvHint?: string;
+  /** Whether unauthenticated POST is explicitly permitted. */
+  allowUnauthenticated?: boolean;
+  /** Human label for display. */
+  label?: string;
+  /** Where this peer config was loaded from. */
+  source: 'override' | 'env' | 'file' | 'env+file';
+}
+
+export interface WebhookPeerSummary {
+  name: string;
+  handle: string;
+  host: string;
+  label: string;
+  hasSecret: boolean;
+  allowUnauthenticated: boolean;
+  source: WebhookPeerConfig['source'];
+  wakeCapability: string;
+}
+
+export interface WebhookPayload {
+  from: string;
+  project: string;
+  session_id: string;
+  message: string;
+  thread_id?: string;
+  kind?: PeerMessageKind;
+  from_role?: string;
+  from_title?: string;
+  advisory?: boolean;
+}
+
+function resolveUserHome(homeOverride?: string): string {
+  return homeOverride || process.env['HOME'] || process.env['USERPROFILE'] || homedir();
+}
+
+export function getWebhooksConfigPath(homeOverride?: string): string {
+  return join(resolveUserHome(homeOverride), '.svs', 'webhooks.json');
+}
+
+/** Validate a bare Cursor Automation / Routine webhook ID (UUID or safe slug). */
+export function validateWebhookId(raw: string | undefined | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!WEBHOOK_ID_RE.test(trimmed)) return null;
+  return trimmed;
+}
+
+/**
+ * Validate a webhook target URL:
+ * - Remote targets MUST use `https:`.
+ * - Plain `http:` is allowed ONLY on loopback (`127.0.0.1`, `localhost`, `[::1]`) for local dev/tests.
+ * - Cloud metadata hosts (`169.254.169.254`, etc.) and embedded userinfo credentials are rejected.
+ */
+export function validateWebhookUrl(raw: string | undefined | null): { url: string; host: string } | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.username || parsed.password) return null;
+  const hostLower = parsed.hostname.toLowerCase();
+  if (BLOCKED_METADATA_HOSTS.has(hostLower)) return null;
+
+  if (parsed.protocol === 'https:') {
+    return { url: parsed.toString(), host: parsed.host };
+  }
+  if (parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(hostLower)) {
+    return { url: parsed.toString(), host: parsed.host };
+  }
+  return null;
+}
+
+export function buildWebhookUrl(spec: {
+  id?: string | null;
+  url?: string | null;
+  baseUrl?: string;
+}): { url: string; host: string } | null {
+  if (spec.url && spec.url.trim()) {
+    return validateWebhookUrl(spec.url);
+  }
+  const id = validateWebhookId(spec.id);
+  if (!id) return null;
+  const base = (spec.baseUrl || CURSOR_AUTOMATIONS_WEBHOOK_BASE).replace(/\/+$/, '');
+  return validateWebhookUrl(`${base}/${id}`);
+}
+
+function defaultSecretEnvForName(name: string): string {
+  const upper = name.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+  return name === 'grokbot' ? 'GROKBOT_WEBHOOK_SECRET' : `SVS_WEBHOOK_${upper}_SECRET`;
+}
+
+export function readStoredWebhooksFile(homeOverride?: string): Record<string, StoredWebhookPeerEntry> {
+  const cfgPath = getWebhooksConfigPath(homeOverride);
+  if (!existsSync(cfgPath)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(cfgPath, 'utf8')) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    // Accept either `{ webhooks: { grokbot: {...} } }` or flat `{ grokbot: {...} }`
+    const rec = parsed as Record<string, unknown>;
+    const rawMap =
+      rec['webhooks'] && typeof rec['webhooks'] === 'object' && !Array.isArray(rec['webhooks'])
+        ? (rec['webhooks'] as Record<string, unknown>)
+        : rec;
+    const out: Record<string, StoredWebhookPeerEntry> = {};
+    for (const [k, v] of Object.entries(rawMap)) {
+      const slug = normalizeRole(k);
+      if (!slug || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+      out[slug] = v as StoredWebhookPeerEntry;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveWebhookPeer(
+  rawName: string,
+  entry: StoredWebhookPeerEntry,
+  opts: { homeDir?: string } = {}
+): { ok: boolean; name?: string; path: string; error?: string } {
+  const name = normalizeRole(rawName);
+  const cfgPath = getWebhooksConfigPath(opts.homeDir);
+  if (!name) {
+    return { ok: false, path: cfgPath, error: `Invalid webhook peer name "${rawName}". Use alphanumeric/hyphen slug (e.g. grokbot).` };
+  }
+  const built = buildWebhookUrl({ id: entry.id, url: entry.url });
+  if (!built) {
+    return {
+      ok: false,
+      path: cfgPath,
+      error: entry.url
+        ? 'Invalid webhook URL (must be HTTPS, or HTTP on loopback, without metadata host or credentials).'
+        : 'Invalid or missing webhook ID (must be 8-128 chars of [A-Za-z0-9_-]) or HTTPS URL.',
+    };
+  }
+  const existing = readStoredWebhooksFile(opts.homeDir);
+  const clean: StoredWebhookPeerEntry = {
+    ...(entry.url ? { url: built.url } : { id: validateWebhookId(entry.id)! }),
+    ...(entry.secret ? { secret: entry.secret } : {}),
+    ...(entry.secretEnv ? { secretEnv: entry.secretEnv } : {}),
+    ...(entry.allowUnauthenticated ? { allowUnauthenticated: true } : {}),
+    ...(entry.label ? { label: entry.label } : {}),
+  };
+  existing[name] = clean;
+
+  const dir = dirname(cfgPath);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    chmodSync(dir, 0o700);
+  } catch {
+    /* ignore on Windows */
+  }
+  const tmpPath = `${cfgPath}.svs.${process.pid}.tmp`;
+  writeFileSync(tmpPath, JSON.stringify({ webhooks: existing }, null, 2) + '\n', {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
+  try {
+    chmodSync(tmpPath, 0o600);
+  } catch {
+    /* ignore on Windows */
+  }
+  renameSync(tmpPath, cfgPath);
+  return { ok: true, name, path: cfgPath };
+}
+
+export function removeWebhookPeer(
+  rawName: string,
+  opts: { homeDir?: string } = {}
+): { ok: boolean; removed: boolean; name?: string; path: string } {
+  const name = normalizeRole(rawName);
+  const cfgPath = getWebhooksConfigPath(opts.homeDir);
+  if (!name) return { ok: false, removed: false, path: cfgPath };
+  const existing = readStoredWebhooksFile(opts.homeDir);
+  if (!(name in existing)) return { ok: true, removed: false, name, path: cfgPath };
+  delete existing[name];
+  const tmpPath = `${cfgPath}.svs.${process.pid}.tmp`;
+  writeFileSync(tmpPath, JSON.stringify({ webhooks: existing }, null, 2) + '\n', {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
+  try {
+    chmodSync(tmpPath, 0o600);
+  } catch {
+    /* ignore */
+  }
+  renameSync(tmpPath, cfgPath);
+  return { ok: true, removed: true, name, path: cfgPath };
+}
+
+/**
+ * Load all configured external webhook peers from:
+ *   1. User-local `0o600` `~/.svs/webhooks.json`
+ *   2. Environment variables (override file):
+ *      - `GROKBOT_WEBHOOK_ID` / `GROKBOT_WEBHOOK_URL` + `GROKBOT_WEBHOOK_SECRET` → `@grokbot`
+ *      - `SVS_WEBHOOK_<NAME>_ID` / `SVS_WEBHOOK_<NAME>_URL` + `SVS_WEBHOOK_<NAME>_SECRET` → `@<name>`
+ */
+export function loadWebhookPeers(
+  opts: { env?: NodeJS.ProcessEnv; homeDir?: string; baseUrl?: string } = {}
+): Map<string, WebhookPeerConfig> {
+  const env = opts.env ?? process.env;
+  const stored = readStoredWebhooksFile(opts.homeDir);
+  const byName = new Map<string, { entry: StoredWebhookPeerEntry; fromFile: boolean; fromEnv: boolean }>();
+
+  for (const [name, entry] of Object.entries(stored)) {
+    byName.set(name, { entry: { ...entry }, fromFile: true, fromEnv: false });
+  }
+
+  // Shorthand env vars for `@grokbot`: GROKBOT_WEBHOOK_ID | GROKBOT_WEBHOOK_URL | GROKBOT_WEBHOOK_SECRET
+  const gbId = env['GROKBOT_WEBHOOK_ID']?.trim();
+  const gbUrl = env['GROKBOT_WEBHOOK_URL']?.trim();
+  const gbSecret = env['GROKBOT_WEBHOOK_SECRET']?.trim();
+  if (gbId || gbUrl || gbSecret) {
+    const prev = byName.get('grokbot');
+    const merged: StoredWebhookPeerEntry = {
+      ...(prev?.entry || {}),
+      ...(gbId ? { id: gbId, ...(gbUrl ? {} : { url: undefined }) } : {}),
+      ...(gbUrl ? { url: gbUrl } : {}),
+      ...(gbSecret ? { secret: gbSecret } : {}),
+      secretEnv: prev?.entry.secretEnv || 'GROKBOT_WEBHOOK_SECRET',
+      label: prev?.entry.label || 'GrokBot',
+    };
+    byName.set('grokbot', { entry: merged, fromFile: Boolean(prev?.fromFile), fromEnv: true });
+  }
+
+  // Generic env vars: SVS_WEBHOOK_<NAME>_{ID,URL,SECRET}
+  const genericNames = new Set<string>();
+  for (const key of Object.keys(env)) {
+    const m = /^SVS_WEBHOOK_([A-Z0-9_]+)_(ID|URL|SECRET)$/.exec(key);
+    if (m?.[1]) genericNames.add(m[1]);
+  }
+  for (const rawUpper of genericNames) {
+    const slug = normalizeRole(rawUpper.toLowerCase().replace(/_/g, '-'));
+    if (!slug) continue;
+    const idVal = env[`SVS_WEBHOOK_${rawUpper}_ID`]?.trim();
+    const urlVal = env[`SVS_WEBHOOK_${rawUpper}_URL`]?.trim();
+    const secVal = env[`SVS_WEBHOOK_${rawUpper}_SECRET`]?.trim();
+    if (!idVal && !urlVal && !secVal) continue;
+    const prev = byName.get(slug);
+    const merged: StoredWebhookPeerEntry = {
+      ...(prev?.entry || {}),
+      ...(idVal ? { id: idVal, ...(urlVal ? {} : { url: undefined }) } : {}),
+      ...(urlVal ? { url: urlVal } : {}),
+      ...(secVal ? { secret: secVal } : {}),
+      secretEnv: prev?.entry.secretEnv || `SVS_WEBHOOK_${rawUpper}_SECRET`,
+    };
+    byName.set(slug, { entry: merged, fromFile: Boolean(prev?.fromFile), fromEnv: true });
+  }
+
+  const resolved = new Map<string, WebhookPeerConfig>();
+  for (const [name, { entry, fromFile, fromEnv }] of byName.entries()) {
+    const built = buildWebhookUrl({ id: entry.id, url: entry.url, baseUrl: opts.baseUrl });
+    if (!built) continue;
+    const secretEnvHint = entry.secretEnv || defaultSecretEnvForName(name);
+    const secret = entry.secret?.trim() || env[secretEnvHint]?.trim() || undefined;
+    const source: WebhookPeerConfig['source'] =
+      fromFile && fromEnv ? 'env+file' : fromEnv ? 'env' : 'file';
+    resolved.set(name, {
+      name,
+      url: built.url,
+      host: built.host,
+      ...(secret ? { secret } : {}),
+      secretEnvHint,
+      allowUnauthenticated: Boolean(entry.allowUnauthenticated),
+      label: entry.label || (name === 'grokbot' ? 'GrokBot' : name),
+      source,
+    });
+  }
+  return resolved;
+}
+
+/** Resolve a webhook peer by target name (`@grokbot` / `grokbot`) plus optional per-call ID/URL override. */
+export function resolveWebhookPeer(
+  rawTarget: string,
+  opts: {
+    webhookId?: string;
+    webhookUrl?: string;
+    env?: NodeJS.ProcessEnv;
+    homeDir?: string;
+    baseUrl?: string;
+  } = {}
+): { peer?: WebhookPeerConfig; error?: string } {
+  const env = opts.env ?? process.env;
+  const slug = normalizeRole(rawTarget);
+  const peers = loadWebhookPeers({ env, homeDir: opts.homeDir, baseUrl: opts.baseUrl });
+
+  if (opts.webhookId || opts.webhookUrl) {
+    const name = slug || 'webhook';
+    const built = buildWebhookUrl({
+      id: opts.webhookId,
+      url: opts.webhookUrl,
+      baseUrl: opts.baseUrl,
+    });
+    if (!built) {
+      return {
+        error: opts.webhookUrl
+          ? `Invalid webhook_url "${opts.webhookUrl}" (must be HTTPS, or HTTP on loopback, without metadata hosts/credentials).`
+          : `Invalid webhook_id "${opts.webhookId}" (expected 8-128 chars of [A-Za-z0-9_-]).`,
+      };
+    }
+    const existing = slug ? peers.get(slug) : undefined;
+    const secretEnvHint = existing?.secretEnvHint || defaultSecretEnvForName(name);
+    const secret = existing?.secret || env[secretEnvHint]?.trim() || env['GROKBOT_WEBHOOK_SECRET']?.trim() || undefined;
+    return {
+      peer: {
+        name,
+        url: built.url,
+        host: built.host,
+        ...(secret ? { secret } : {}),
+        secretEnvHint,
+        allowUnauthenticated: existing?.allowUnauthenticated,
+        label: existing?.label || (name === 'grokbot' ? 'GrokBot' : name),
+        source: 'override',
+      },
+    };
+  }
+
+  if (slug && peers.has(slug)) {
+    return { peer: peers.get(slug)! };
+  }
+
+  if (slug === 'grokbot') {
+    return {
+      error:
+        'Webhook peer @grokbot is not configured yet. Set GROKBOT_WEBHOOK_ID (or GROKBOT_WEBHOOK_URL) + GROKBOT_WEBHOOK_SECRET in your environment, run `peers webhook set grokbot --id <id> --secret-env GROKBOT_WEBHOOK_SECRET`, or pass webhook_id directly.',
+    };
+  }
+
+  return {};
+}
+
+export function summarizeWebhookPeer(peer: WebhookPeerConfig): WebhookPeerSummary {
+  const hasSecret = Boolean(peer.secret);
+  return {
+    name: peer.name,
+    handle: `@${peer.name}`,
+    host: peer.host,
+    label: peer.label || peer.name,
+    hasSecret,
+    allowUnauthenticated: Boolean(peer.allowUnauthenticated),
+    source: peer.source,
+    wakeCapability:
+      hasSecret || peer.allowUnauthenticated ? 'wake:webhook' : 'wake:webhook(no-secret)',
+  };
+}
+
+export async function wakeWebhookPeer(
+  peer: WebhookPeerConfig,
+  payload: WebhookPayload,
+  opts: { timeoutMs?: number } = {}
+): Promise<WakeResult> {
+  const valid = validateWebhookUrl(peer.url);
+  if (!valid) {
+    return {
+      delivered: false,
+      wokeAgent: false,
+      transport: 'webhook',
+      detail: `refused invalid or unsafe webhook URL for @${peer.name}`,
+    };
+  }
+
+  if (!peer.secret && !peer.allowUnauthenticated) {
+    const hint = peer.secretEnvHint || defaultSecretEnvForName(peer.name);
+    return {
+      delivered: false,
+      wokeAgent: false,
+      transport: 'webhook',
+      detail: `missing Bearer secret for @${peer.name} — set ${hint} in your shell env or configure secret in ~/.svs/webhooks.json`,
+    };
+  }
+
+  const timeoutMs = opts.timeoutMs ?? 8000;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'start-vibing-stacks/svs-peers',
+  };
+  if (peer.secret) {
+    headers['Authorization'] = `Bearer ${peer.secret}`;
+  }
+
+  try {
+    const res = await fetch(valid.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (res.status >= 300 && res.status < 400) {
+      return {
+        delivered: false,
+        wokeAgent: false,
+        transport: 'webhook',
+        detail: `webhook @${peer.name} (${valid.host}) returned redirect HTTP ${res.status} (refused to follow redirects with Bearer auth)`,
+      };
+    }
+
+    if (res.ok) {
+      return {
+        delivered: true,
+        wokeAgent: true,
+        transport: 'webhook',
+        detail: `posted to webhook @${peer.name} (${valid.host}, HTTP ${res.status})`,
+      };
+    }
+
+    const bodySnippet = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 120);
+    return {
+      delivered: false,
+      wokeAgent: false,
+      transport: 'webhook',
+      detail: `webhook @${peer.name} (${valid.host}) returned HTTP ${res.status}${bodySnippet ? `: ${bodySnippet}` : ''}`,
+    };
+  } catch (err) {
+    return {
+      delivered: false,
+      wokeAgent: false,
+      transport: 'webhook',
+      detail: `webhook @${peer.name} (${valid.host}) request error: ${(err as Error).message}`,
     };
   }
 }

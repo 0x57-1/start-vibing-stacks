@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-// @sv-version: 2.2.0
+// @sv-version: 2.3.0
 /**
- * `peers` — CLI for the multi-instance coordination layer (Claude / Codex / Cursor / Grok / Kimi).
+ * `peers` — CLI for the multi-instance coordination layer (Claude / Codex / Cursor / Grok / Kimi / Webhooks).
  *
  * Usage:
- *   peers list [--json]                                                 List active + idle peer sessions, @roles & wake badges.
+ *   peers list [--json]                                                 List active + idle peer sessions, @roles, webhook peers & wake badges.
  *   peers role <slug|--clear> [--session <id>] [--json]                 Declare/clear a session role for `@role` addressing.
- *   peers notify [--queue-only] <id|@role|title|target> "<msg>"         Actively wake & deliver to peer (lossless SVS inbox fallback).
- *   peers ask [--wait [60s]] [--force-wait] [--queue-only] <target> "<q>"
+ *   peers notify [--queue-only] [--webhook-id <id>] [--webhook-url <u>] <id|@role|@grokbot|title|target> "<msg>"
+ *                                                                       Actively wake & deliver to peer or external webhook peer (e.g. `@grokbot`).
+ *   peers ask [--wait [60s]] [--force-wait] [--queue-only] [--webhook-id <id>] [--webhook-url <u>] <target> "<q>"
  *                                                                       Start a tracked Q&A thread (threadId), wake peer with reply
  *                                                                       instructions, and optionally wait for the reply.
  *   peers reply [--no-wake] [--queue-only] <threadId> "<answer>"        Reply to a tracked thread (wakes/notifies the requester).
  *   peers history [--thread <id>] [--limit 20] [--json]                 Read persistent conversation history (.claude/state/threads.jsonl).
+ *   peers webhook <list|set|remove> [...]                               Manage user-local external webhook peers (`~/.svs/webhooks.json`, 0o600).
  *   peers locks [--minutes 10] [--json]                                 Show active file leases + recent touches.
  *   peers claim <file...> [--json]                                      Acquire explicit file lease(s) before editing.
  *   peers release <file...|--all> [--json]                              Release file lease(s) immediately.
@@ -67,7 +69,17 @@ import {
   type SvsTarget,
   type ThreadEntry,
 } from './_state.js';
-import { describeWakeCapability, wakePeerSession } from './_wake.js';
+import {
+  describeWakeCapability,
+  loadWebhookPeers,
+  removeWebhookPeer,
+  resolveWebhookPeer,
+  saveWebhookPeer,
+  summarizeWebhookPeer,
+  wakePeerSession,
+  wakeWebhookPeer,
+  type WebhookPeerConfig,
+} from './_wake.js';
 
 interface CommonFlags {
   json: boolean;
@@ -258,6 +270,7 @@ function cmdList(stateDir: string, common: CommonFlags): number {
   const all = loadSessions(stateDir);
   const fresh = all.filter((s) => ageMs(s.lastSeenAt) < IDLE_MS);
   fresh.sort((a, b) => ageMs(a.lastSeenAt) - ageMs(b.lastSeenAt));
+  const webhookPeers = [...loadWebhookPeers().values()].map(summarizeWebhookPeer);
 
   if (common.json) {
     printJson({
@@ -274,17 +287,33 @@ function cmdList(stateDir: string, common: CommonFlags): number {
         wakeCapability: describeWakeCapability(s),
         filesTouched: s.filesTouched || [],
       })),
+      webhookPeers,
     });
-    return fresh.length === 0 ? 2 : 0;
+    return fresh.length === 0 && webhookPeers.length === 0 ? 2 : 0;
   }
 
-  if (fresh.length === 0) {
+  if (fresh.length === 0 && webhookPeers.length === 0) {
     console.log('No peer sessions in this project.');
     return 2;
   }
-  console.log(`Sessions registered for ${getProjectDir()}:`);
-  for (const s of fresh) {
-    console.log(`  ${formatPeer(s)} · ${describeWakeCapability(s)}`);
+  if (fresh.length > 0) {
+    console.log(`Sessions registered for ${getProjectDir()}:`);
+    for (const s of fresh) {
+      console.log(`  ${formatPeer(s)} · ${describeWakeCapability(s)}`);
+    }
+  } else {
+    console.log(`No local peer sessions registered for ${getProjectDir()}.`);
+  }
+  if (webhookPeers.length > 0) {
+    console.log('External webhook peers:');
+    for (const w of webhookPeers) {
+      const authTag = w.hasSecret
+        ? 'bearer-auth'
+        : w.allowUnauthenticated
+          ? 'unauthenticated'
+          : 'missing-secret';
+      console.log(`  ${w.handle} [webhook] "${w.label}" -> ${w.host} (${authTag}, ${w.source}) · ${w.wakeCapability}`);
+    }
   }
   return 0;
 }
@@ -361,21 +390,184 @@ function cmdRole(stateDir: string, args: string[], common: CommonFlags): number 
   return 0;
 }
 
+async function dispatchWebhookPeer(
+  stateDir: string,
+  webhookPeer: WebhookPeerConfig,
+  kind: 'notify' | 'ask',
+  message: string,
+  fromSessionId: string,
+  fromRec: SessionRecord | undefined,
+  common: CommonFlags,
+  opts: { waitRequested?: boolean; forceWait?: boolean; waitMs?: number } = {}
+): Promise<number> {
+  const projectDir = getProjectDir();
+  const projectName = basename(projectDir);
+  const fromTarget = fromRec?.target || common.targetHint;
+  const fromTitle = fromRec?.title;
+  const fromRole = fromRec?.role;
+  const threadId = newThreadId();
+  const ts = nowIso();
+
+  const wake = await wakeWebhookPeer(webhookPeer, {
+    from: fromTarget || 'cli',
+    project: projectName,
+    session_id: shortId(fromSessionId),
+    message,
+    thread_id: threadId,
+    kind,
+    ...(fromRole ? { from_role: fromRole } : {}),
+    ...(fromTitle ? { from_title: fromTitle } : {}),
+    advisory: true,
+  });
+
+  if (!wake.delivered) {
+    if (common.json) {
+      printJson({
+        ok: false,
+        threadId,
+        delivery: 'failed',
+        transport: wake.transport,
+        error: wake.detail,
+        to: {
+          handle: `@${webhookPeer.name}`,
+          target: 'webhook',
+          host: webhookPeer.host,
+          label: webhookPeer.label || webhookPeer.name,
+        },
+      });
+    } else {
+      console.error(`Failed to deliver to webhook @${webhookPeer.name}: ${wake.detail}`);
+    }
+    return 1;
+  }
+
+  appendThreadEntry(stateDir, {
+    id: newMessageId(),
+    threadId,
+    kind,
+    ts,
+    fromSessionId,
+    fromTitle,
+    fromTarget,
+    fromRole,
+    toSessionId: `webhook:${webhookPeer.name}`,
+    toTitle: webhookPeer.label || webhookPeer.name,
+    toTarget: 'webhook',
+    toRole: webhookPeer.name,
+    message,
+    delivery: 'woke',
+    transport: 'webhook',
+  });
+
+  if (kind === 'ask' && opts.waitRequested && !opts.forceWait) {
+    if (common.json) {
+      printJson({
+        ok: true,
+        status: 'webhook_dispatched_no_local_reply',
+        threadId,
+        delivery: 'woke',
+        transport: 'webhook',
+        detail: wake.detail,
+        reply: null,
+        hint: `Webhook @${webhookPeer.name} was woken asynchronously (${webhookPeer.host}); remote webhooks report back in the user's chat rather than local threads.jsonl.`,
+        to: {
+          handle: `@${webhookPeer.name}`,
+          target: 'webhook',
+          host: webhookPeer.host,
+          label: webhookPeer.label || webhookPeer.name,
+        },
+      });
+    } else {
+      console.log(
+        `Dispatched to webhook @${webhookPeer.name} (${webhookPeer.host}) on thread ${threadId} (${wake.detail}).\n` +
+          `Skipped --wait because remote webhooks reply in the user's chat rather than local threads.jsonl.`
+      );
+    }
+    return 0;
+  }
+
+  if (kind === 'ask' && opts.waitRequested && opts.forceWait && opts.waitMs) {
+    const reply = await waitForThreadReply(stateDir, threadId, ts, fromSessionId, opts.waitMs);
+    if (reply) {
+      if (common.json) {
+        printJson({
+          ok: true,
+          status: 'replied',
+          threadId,
+          delivery: 'woke',
+          transport: 'webhook',
+          reply: {
+            id: reply.id,
+            ts: reply.ts,
+            fromSessionId: reply.fromSessionId,
+            fromTitle: reply.fromTitle || null,
+            fromTarget: reply.fromTarget || null,
+            fromRole: reply.fromRole || null,
+            message: reply.message,
+          },
+        });
+      } else {
+        console.log(`Reply on thread ${threadId} from ${shortId(reply.fromSessionId)}:\n${reply.message}`);
+      }
+      return 0;
+    }
+    if (common.json) {
+      printJson({ ok: false, status: 'timeout', threadId, delivery: 'woke', transport: 'webhook', waitMs: opts.waitMs, reply: null });
+    } else {
+      console.error(`Timed out after ${Math.round(opts.waitMs / 1000)}s waiting for reply on thread ${threadId}.`);
+    }
+    return 3;
+  }
+
+  if (common.json) {
+    printJson({
+      ok: true,
+      ...(kind === 'ask' ? { status: 'woke_no_wait', reply: null } : {}),
+      threadId,
+      delivery: 'woke',
+      transport: 'webhook',
+      detail: wake.detail,
+      to: {
+        handle: `@${webhookPeer.name}`,
+        target: 'webhook',
+        host: webhookPeer.host,
+        label: webhookPeer.label || webhookPeer.name,
+      },
+    });
+  } else {
+    console.log(
+      `Woke & delivered to webhook @${webhookPeer.name} "${webhookPeer.label || webhookPeer.name}" via webhook (${wake.detail}).`
+    );
+  }
+  return 0;
+}
+
 async function cmdNotify(stateDir: string, args: string[], common: CommonFlags): Promise<number> {
   let queueOnly = false;
+  let webhookId: string | undefined;
+  let webhookUrl: string | undefined;
   const positional: string[] = [];
-  for (const a of args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
     if (a === '--queue-only' || a === '--passive') {
       queueOnly = true;
     } else if (a === '--wake' || a === '--active') {
       queueOnly = false;
+    } else if (a === '--webhook-id' && args[i + 1]) {
+      webhookId = args[++i];
+    } else if (a.startsWith('--webhook-id=')) {
+      webhookId = a.slice('--webhook-id='.length);
+    } else if (a === '--webhook-url' && args[i + 1]) {
+      webhookUrl = args[++i];
+    } else if (a.startsWith('--webhook-url=')) {
+      webhookUrl = a.slice('--webhook-url='.length);
     } else {
       positional.push(a);
     }
   }
 
   if (positional.length < 2) {
-    const msg = 'Usage: peers notify [--queue-only] <id|@role|title|target> "<message>"';
+    const msg = 'Usage: peers notify [--queue-only] [--webhook-id <id>] [--webhook-url <url>] <id|@role|@grokbot|title|target> "<message>"';
     if (common.json) printJson({ ok: false, error: msg });
     else console.error(msg);
     return 1;
@@ -390,16 +582,33 @@ async function cmdNotify(stateDir: string, args: string[], common: CommonFlags):
   }
 
   const fromSessionId = findCurrentSessionId(stateDir, common.fromSession, common.targetHint) || 'cli';
+  const fromRec = loadSessions(stateDir).find((s) => s.sessionId === fromSessionId);
+
+  if (webhookId || webhookUrl) {
+    const wh = resolveWebhookPeer(targetArg, { webhookId, webhookUrl });
+    if (!wh.peer) {
+      if (common.json) printJson({ ok: false, error: wh.error || 'Failed to resolve webhook peer.' });
+      else console.error(wh.error || 'Failed to resolve webhook peer.');
+      return 1;
+    }
+    return dispatchWebhookPeer(stateDir, wh.peer, 'notify', message, fromSessionId, fromRec, common);
+  }
+
   const resolved = resolveTargetPeer(stateDir, targetArg, fromSessionId === 'cli' ? null : fromSessionId);
   if (!resolved.peer) {
+    const wh = resolveWebhookPeer(targetArg);
+    if (wh.peer) {
+      return dispatchWebhookPeer(stateDir, wh.peer, 'notify', message, fromSessionId, fromRec, common);
+    }
+    const errMsg = wh.error || resolved.error;
     if (common.json) {
       printJson({
         ok: false,
-        error: resolved.error,
+        error: errMsg,
         matches: resolved.matches?.map((m) => formatPeer(m)),
       });
     } else {
-      console.error(resolved.error);
+      console.error(errMsg);
       if (resolved.matches) {
         for (const m of resolved.matches) console.error(`  - ${formatPeer(m)}`);
         console.error('Use a longer id prefix to disambiguate.');
@@ -409,7 +618,6 @@ async function cmdNotify(stateDir: string, args: string[], common: CommonFlags):
   }
 
   const target_ = resolved.peer;
-  const fromRec = loadSessions(stateDir).find((s) => s.sessionId === fromSessionId);
   const fromTitle = fromRec?.title;
   const fromTarget = fromRec?.target || common.targetHint;
   const fromRole = fromRec?.role;
@@ -601,6 +809,8 @@ async function cmdAsk(stateDir: string, args: string[], common: CommonFlags): Pr
   let forceWait = false;
   let waitMs = 0;
   let waitRequested = false;
+  let webhookId: string | undefined;
+  let webhookUrl: string | undefined;
   const positional: string[] = [];
 
   for (let i = 0; i < args.length; i++) {
@@ -609,6 +819,14 @@ async function cmdAsk(stateDir: string, args: string[], common: CommonFlags): Pr
       queueOnly = true;
     } else if (a === '--force-wait') {
       forceWait = true;
+    } else if (a === '--webhook-id' && args[i + 1]) {
+      webhookId = args[++i];
+    } else if (a.startsWith('--webhook-id=')) {
+      webhookId = a.slice('--webhook-id='.length);
+    } else if (a === '--webhook-url' && args[i + 1]) {
+      webhookUrl = args[++i];
+    } else if (a.startsWith('--webhook-url=')) {
+      webhookUrl = a.slice('--webhook-url='.length);
     } else if (a === '--wait') {
       waitRequested = true;
       const next = args[i + 1];
@@ -634,7 +852,7 @@ async function cmdAsk(stateDir: string, args: string[], common: CommonFlags): Pr
   }
 
   if (positional.length < 2) {
-    const msg = 'Usage: peers ask [--wait [60s]] [--force-wait] [--queue-only] <id|@role|title|target> "<question>"';
+    const msg = 'Usage: peers ask [--wait [60s]] [--force-wait] [--queue-only] [--webhook-id <id>] [--webhook-url <url>] <id|@role|@grokbot|title|target> "<question>"';
     if (common.json) printJson({ ok: false, error: msg });
     else console.error(msg);
     return 1;
@@ -650,12 +868,37 @@ async function cmdAsk(stateDir: string, args: string[], common: CommonFlags): Pr
   }
 
   const fromSessionId = findCurrentSessionId(stateDir, common.fromSession, common.targetHint) || 'cli';
+  const fromRec = loadSessions(stateDir).find((s) => s.sessionId === fromSessionId);
+
+  if (webhookId || webhookUrl) {
+    const wh = resolveWebhookPeer(targetArg, { webhookId, webhookUrl });
+    if (!wh.peer) {
+      if (common.json) printJson({ ok: false, error: wh.error || 'Failed to resolve webhook peer.' });
+      else console.error(wh.error || 'Failed to resolve webhook peer.');
+      return 1;
+    }
+    return dispatchWebhookPeer(stateDir, wh.peer, 'ask', question, fromSessionId, fromRec, common, {
+      waitRequested,
+      forceWait,
+      waitMs,
+    });
+  }
+
   const resolved = resolveTargetPeer(stateDir, targetArg, fromSessionId === 'cli' ? null : fromSessionId);
   if (!resolved.peer) {
+    const wh = resolveWebhookPeer(targetArg);
+    if (wh.peer) {
+      return dispatchWebhookPeer(stateDir, wh.peer, 'ask', question, fromSessionId, fromRec, common, {
+        waitRequested,
+        forceWait,
+        waitMs,
+      });
+    }
+    const errMsg = wh.error || resolved.error;
     if (common.json) {
-      printJson({ ok: false, error: resolved.error, matches: resolved.matches?.map((m) => formatPeer(m)) });
+      printJson({ ok: false, error: errMsg, matches: resolved.matches?.map((m) => formatPeer(m)) });
     } else {
-      console.error(resolved.error);
+      console.error(errMsg);
       if (resolved.matches) {
         for (const m of resolved.matches) console.error(`  - ${formatPeer(m)}`);
       }
@@ -664,7 +907,6 @@ async function cmdAsk(stateDir: string, args: string[], common: CommonFlags): Pr
   }
 
   const target_ = resolved.peer;
-  const fromRec = loadSessions(stateDir).find((s) => s.sessionId === fromSessionId);
   const fromTitle = fromRec?.title;
   const fromTarget = fromRec?.target || common.targetHint;
   const fromRole = fromRec?.role;
@@ -1238,16 +1480,131 @@ function cmdCleanup(stateDir: string, common: CommonFlags): number {
   return 0;
 }
 
+function cmdWebhook(args: string[], common: CommonFlags): number {
+  const sub = args[0];
+  const rest = args.slice(1);
+
+  if (!sub || sub === 'list') {
+    const list = [...loadWebhookPeers().values()].map(summarizeWebhookPeer);
+    if (common.json) {
+      printJson({ ok: true, count: list.length, webhookPeers: list });
+      return 0;
+    }
+    if (list.length === 0) {
+      console.log(
+        'No external webhook peers configured. Set GROKBOT_WEBHOOK_ID + GROKBOT_WEBHOOK_SECRET or run:\n' +
+          '  peers webhook set grokbot --id <webhook-id> --secret-env GROKBOT_WEBHOOK_SECRET'
+      );
+      return 0;
+    }
+    console.log(`Configured external webhook peers (${list.length}):`);
+    for (const w of list) {
+      const auth = w.hasSecret ? 'bearer-auth' : w.allowUnauthenticated ? 'unauthenticated' : 'missing-secret';
+      console.log(`  ${w.handle} "${w.label}" -> ${w.host} (${auth}, ${w.source}) · ${w.wakeCapability}`);
+    }
+    return 0;
+  }
+
+  if (sub === 'set' || sub === 'add') {
+    let id: string | undefined;
+    let url: string | undefined;
+    let secret: string | undefined;
+    let secretEnv: string | undefined;
+    let label: string | undefined;
+    let allowUnauthenticated = false;
+    const positional: string[] = [];
+
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i]!;
+      if (a === '--id' && rest[i + 1]) id = rest[++i];
+      else if (a.startsWith('--id=')) id = a.slice('--id='.length);
+      else if (a === '--url' && rest[i + 1]) url = rest[++i];
+      else if (a.startsWith('--url=')) url = a.slice('--url='.length);
+      else if (a === '--secret' && rest[i + 1]) secret = rest[++i];
+      else if (a.startsWith('--secret=')) secret = a.slice('--secret='.length);
+      else if (a === '--secret-env' && rest[i + 1]) secretEnv = rest[++i];
+      else if (a.startsWith('--secret-env=')) secretEnv = a.slice('--secret-env='.length);
+      else if (a === '--label' && rest[i + 1]) label = rest[++i];
+      else if (a.startsWith('--label=')) label = a.slice('--label='.length);
+      else if (a === '--allow-unauthenticated') allowUnauthenticated = true;
+      else positional.push(a);
+    }
+
+    const name = positional[0];
+    if (!name || (!id && !url)) {
+      const msg =
+        'Usage: peers webhook set <name> (--id <webhook-id> | --url <https-url>) [--secret <val> | --secret-env <ENV_VAR>] [--label <text>]';
+      if (common.json) printJson({ ok: false, error: msg });
+      else console.error(msg);
+      return 1;
+    }
+
+    const res = saveWebhookPeer(name, {
+      id,
+      url,
+      secret,
+      secretEnv,
+      label,
+      allowUnauthenticated,
+    });
+    if (!res.ok) {
+      if (common.json) printJson({ ok: false, error: res.error });
+      else console.error(res.error);
+      return 1;
+    }
+
+    const loaded = loadWebhookPeers().get(res.name!);
+    const summary = loaded ? summarizeWebhookPeer(loaded) : null;
+    if (common.json) {
+      printJson({ ok: true, path: res.path, peer: summary });
+    } else {
+      console.log(`Saved webhook peer @${res.name} in ${res.path} (0o600).`);
+      if (summary && !summary.hasSecret && !summary.allowUnauthenticated) {
+        console.log(
+          `Note: Bearer secret is not set yet. Export ${secretEnv || 'GROKBOT_WEBHOOK_SECRET'} in your shell or add "secret" to ${res.path}.`
+        );
+      }
+    }
+    return 0;
+  }
+
+  if (sub === 'remove' || sub === 'rm' || sub === 'delete') {
+    const name = rest[0];
+    if (!name) {
+      const msg = 'Usage: peers webhook remove <name>';
+      if (common.json) printJson({ ok: false, error: msg });
+      else console.error(msg);
+      return 1;
+    }
+    const res = removeWebhookPeer(name);
+    if (!res.ok) {
+      const msg = `Invalid webhook peer name "${name}".`;
+      if (common.json) printJson({ ok: false, error: msg });
+      else console.error(msg);
+      return 1;
+    }
+    if (common.json) printJson({ ok: true, removed: res.removed, name: res.name, path: res.path });
+    else console.log(res.removed ? `Removed webhook peer @${res.name} from ${res.path}.` : `Webhook peer @${res.name} was not stored in ${res.path}.`);
+    return 0;
+  }
+
+  const msg = `Unknown webhook subcommand "${sub}". Use: list | set | remove`;
+  if (common.json) printJson({ ok: false, error: msg });
+  else console.error(msg);
+  return 1;
+}
+
 function usage(): void {
-  console.log(`peers — multi-instance coordination CLI (Claude / Codex / Cursor / Grok / Kimi)
+  console.log(`peers — multi-instance coordination CLI (Claude / Codex / Cursor / Grok / Kimi / Webhooks)
 
 Commands:
   peers list [--json]
   peers role <slug|--clear> [--session <id>] [--json]
-  peers notify [--queue-only] <id|@role|title|target> "<message>"
-  peers ask [--wait [60s]] [--force-wait] [--queue-only] <id|@role|title|target> "<question>"
+  peers notify [--queue-only] [--webhook-id <id>] [--webhook-url <url>] <id|@role|@grokbot|title|target> "<message>"
+  peers ask [--wait [60s]] [--force-wait] [--queue-only] [--webhook-id <id>] [--webhook-url <url>] <id|@role|@grokbot|title|target> "<question>"
   peers reply [--no-wake] [--queue-only] <threadId> "<answer>"
   peers history [--thread <id>] [--limit 20] [--json]
+  peers webhook <list|set|remove> [...]
   peers locks [--minutes 10] [--json]
   peers claim <file...> [--json]
   peers release <file...|--all> [--json]
@@ -1280,6 +1637,9 @@ async function main(): Promise<void> {
       break;
     case 'history':
       process.exit(cmdHistory(stateDir, rest, common));
+      break;
+    case 'webhook':
+      process.exit(cmdWebhook(rest, common));
       break;
     case 'locks':
       process.exit(cmdLocks(stateDir, rest, common));

@@ -1234,6 +1234,90 @@ export function checkWakeChannels(
       : 'Cursor: local IDE uses lossless SVS inbox (no external wake IPC); set CURSOR_API_KEY to enable Cloud Agents (bc-*) wake/steer',
   });
 
+  // 6. External Webhook Peers (`@grokbot` / `SVS_WEBHOOK_<NAME>_*` / `0o600 ~/.svs/webhooks.json`)
+  const webhookFilePath = join(home, '.svs', 'webhooks.json');
+  const webhookMap = new Map<string, { hasEndpoint: boolean; hasSecret: boolean; allowUnauth: boolean; secretEnv: string }>();
+  if (existsSync(webhookFilePath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(webhookFilePath, 'utf8')) as Record<string, unknown>;
+      const rawMap =
+        parsed && typeof parsed === 'object' && parsed['webhooks'] && typeof parsed['webhooks'] === 'object'
+          ? (parsed['webhooks'] as Record<string, unknown>)
+          : parsed;
+      if (rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap)) {
+        for (const [k, v] of Object.entries(rawMap)) {
+          const slug = k.trim().replace(/^@+/, '').toLowerCase();
+          if (!slug || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+          const rec = v as { id?: string; url?: string; secret?: string; secretEnv?: string; allowUnauthenticated?: boolean };
+          const sEnv = rec.secretEnv || (slug === 'grokbot' ? 'GROKBOT_WEBHOOK_SECRET' : `SVS_WEBHOOK_${slug.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_SECRET`);
+          webhookMap.set(slug, {
+            hasEndpoint: Boolean((rec.id && rec.id.trim()) || (rec.url && rec.url.trim())),
+            hasSecret: Boolean((rec.secret && rec.secret.trim()) || (env[sEnv] && env[sEnv]!.trim())),
+            allowUnauth: Boolean(rec.allowUnauthenticated),
+            secretEnv: sEnv,
+          });
+        }
+      }
+    } catch {
+      /* ignore malformed webhooks.json */
+    }
+  }
+  const envGbEndpoint = Boolean((env['GROKBOT_WEBHOOK_ID'] || '').trim() || (env['GROKBOT_WEBHOOK_URL'] || '').trim());
+  const envGbSecret = Boolean((env['GROKBOT_WEBHOOK_SECRET'] || '').trim());
+  if (envGbEndpoint || envGbSecret) {
+    const prev = webhookMap.get('grokbot');
+    webhookMap.set('grokbot', {
+      hasEndpoint: envGbEndpoint || Boolean(prev?.hasEndpoint),
+      hasSecret: envGbSecret || Boolean(prev?.hasSecret),
+      allowUnauth: Boolean(prev?.allowUnauth),
+      secretEnv: prev?.secretEnv || 'GROKBOT_WEBHOOK_SECRET',
+    });
+  }
+  for (const key of Object.keys(env)) {
+    const m = /^SVS_WEBHOOK_([A-Z0-9_]+)_(ID|URL|SECRET)$/.exec(key);
+    if (!m?.[1]) continue;
+    const rawUpper = m[1];
+    const slug = rawUpper.toLowerCase().replace(/_/g, '-');
+    const prev = webhookMap.get(slug);
+    const sEnv = `SVS_WEBHOOK_${rawUpper}_SECRET`;
+    webhookMap.set(slug, {
+      hasEndpoint:
+        Boolean((env[`SVS_WEBHOOK_${rawUpper}_ID`] || '').trim() || (env[`SVS_WEBHOOK_${rawUpper}_URL`] || '').trim()) ||
+        Boolean(prev?.hasEndpoint),
+      hasSecret: Boolean((env[sEnv] || '').trim()) || Boolean(prev?.hasSecret),
+      allowUnauth: Boolean(prev?.allowUnauth),
+      secretEnv: prev?.secretEnv || sEnv,
+    });
+  }
+
+  const configuredWebhooks = [...webhookMap.entries()].filter(([, w]) => w.hasEndpoint);
+  const missingSecretWebhooks = configuredWebhooks.filter(([, w]) => !w.hasSecret && !w.allowUnauth);
+  if (configuredWebhooks.length === 0) {
+    checks.push({
+      id: 'wake.webhooks',
+      category: 'Wake',
+      severity: 'ok',
+      message: 'External webhooks: none configured (optional — set GROKBOT_WEBHOOK_ID + GROKBOT_WEBHOOK_SECRET or ~/.svs/webhooks.json for @grokbot)',
+    });
+  } else if (missingSecretWebhooks.length > 0) {
+    const names = missingSecretWebhooks.map(([n, w]) => `@${n} (missing ${w.secretEnv})`).join(', ');
+    checks.push({
+      id: 'wake.webhooks',
+      category: 'Wake',
+      severity: 'warn',
+      message: `External webhooks: endpoint configured, but Bearer secret missing for ${names}`,
+      fix: 'Export the secret env var (e.g. GROKBOT_WEBHOOK_SECRET in ~/.zshrc) or store it in 0o600 ~/.svs/webhooks.json.',
+    });
+  } else {
+    const handles = configuredWebhooks.map(([n]) => `@${n}`).join(', ');
+    checks.push({
+      id: 'wake.webhooks',
+      category: 'Wake',
+      severity: 'ok',
+      message: `External webhooks: READY (${handles} configured with Bearer auth)`,
+    });
+  }
+
   return checks;
 }
 

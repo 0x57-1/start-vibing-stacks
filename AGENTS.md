@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-28 · main · v3.23.0
+Added external webhook peer support (`@grokbot` and custom `SVS_WEBHOOK_<NAME>_*` bots) to `svs-peers`: `_wake.ts` (`1.2.0`), `_state.ts` (`2.8.0`), `peers.ts` (`2.3.0`), and `svs-mcp.mjs` (`1.2.0`) resolve endpoints/secrets across a 3-tier precedence (per-call `webhook_id`/`webhook_url` → env `GROKBOT_WEBHOOK_ID`/`GROKBOT_WEBHOOK_URL` + `GROKBOT_WEBHOOK_SECRET` → `0o600` `~/.svs/webhooks.json` via `peers webhook list|set|remove`), POST `{ from, project, session_id, message, thread_id, kind }` with Bearer auth + `redirect: 'manual'` + HTTPS/SSRF/slug guards, fast-fail `ask --wait`, surface `webhookPeers` in `list_peers`, and add `wake.webhooks` to `svs doctor --wake` (`multi-instance-coordination` `1.7.0`).
+
 ### 2026-12-28 · main · v3.22.2
 Enabled direct cross-CLI `svs-peers` wake delivery into Claude Code BypassMode sessions without the `"Held message from another session"` confirmation modal: added `claude-user-config.ts` (`1.0.0`, wired into `syncTargets`, `status`, `migrate`, and BypassMode `launchTarget('claude')`) to non-destructively set `"crossSessionInbound": "accept"` in `~/.claude/settings.json` (respecting explicit `"hold"`/`"refuse"` opt-outs and `SVS_CLAUDE_CROSS_SESSION_INBOUND=0`); added `wake.claude-inbound` check in `svs doctor --wake` (flagging unset policy and repo `.claude/settings*.json` tightening overrides) and updated `multi-instance-coordination` (`1.6.1`).
 
@@ -56,9 +59,6 @@ Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `s
 
 ### 2026-12-28 · main · v3.19.0
 Closed every Round 3 4-model audit finding (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7, Claude Sonnet 5.6) for turnkey Rust consistency across all 5 targets: shipped `stacks/rust/config/quality-gates.json` + `active-project.json#commands` (`setup.ts`/`migrate.ts`/`quality-gate`/`commit-manager`/`tester`/`documenter`/`final-check.ts`); upgraded `rust-dev.mjs` (v2.0.0 — subdir root discovery, idempotent `init [--scaffold]`, `check-workspace`, `verify -p`, `fix -p`, Tauri `run`) & `check-rust-security.mjs` (v1.3.0 — `SecretString` CWE-532 fix, `[lints]` check, `sqlx::raw_sql`); fixed Tauri v2 Vue/Svelte/Angular/React parity, MCP web-only gating, `.cursor/cli.json`, frontend-aware `prompt-router.ts` (v2.14.0), and live `scripts/check-rust-snippets.mjs` (`cargo fmt --check` + `clippy -D warnings` + `cargo test` + `xtask check-deps` + negative tests) + CI job.
-
-### 2026-12-27 · main · v3.18.1
-Closed the remaining P1/P2 findings from Claude Opus 5.6's empirical Round 2 Rust compilation audit (`cargo clippy`/`cargo deny`): added conditional Linux Tauri v2 system libraries (`libwebkit2gtk-4.1-dev`, etc.) in `stacks/rust/workflows/ci.yml`, added `checks: write` in `stacks/rust/workflows/security.yml`, allowed `CC0-1.0` (`rhai`/`tiny-keccak`) in `rust-security` `deny.toml` (v1.2.1), switched `rust-persistence` (v1.1.1) to `#[expect(unsafe_code, reason = ...)]`, updated `toml = "1.2"` in `rust-workspace` (v1.2.1), refined `rust-code-organization` (v1.0.1 — `TenantSlug` `TryFrom`, `cargo-vet` wording, `M-SMALLER-CRATES` note), and widened `prompt-router.ts` (v2.13.1) for natural EN/PT module/crate refactor phrases.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

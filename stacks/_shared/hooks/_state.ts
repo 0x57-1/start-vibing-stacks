@@ -1,4 +1,4 @@
-// @sv-version: 2.7.0
+// @sv-version: 2.8.0
 /**
  * Multi-Instance Coordination — Shared State Library
  *
@@ -226,7 +226,7 @@ export interface ThreadEntry {
   fromRole?: string;
   toSessionId: string;
   toTitle?: string;
-  toTarget?: SvsTarget;
+  toTarget?: SvsTarget | 'webhook';
   toRole?: string;
   message: string;
   delivery: 'woke' | 'queued' | 'recorded';

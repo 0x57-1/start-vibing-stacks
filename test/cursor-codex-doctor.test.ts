@@ -825,6 +825,32 @@ test('v3.21.0: runDoctor --wake diagnoses ready & misconfigured wake channels pa
     const repoHoldCheck = repoHoldReport.checks.find((c) => c.id === 'wake.claude-inbound');
     assert.equal(repoHoldCheck?.severity, 'warn');
     assert.match(repoHoldCheck?.message || '', /settings\.local\.json.*hold/);
+
+    // Case 4: External webhook peer (@grokbot) ready vs missing secret
+    const whWarn = runDoctor(dir, {
+      wake: true,
+      wakeOverrides: {
+        homeDir: fakeHome,
+        env: { GROKBOT_WEBHOOK_ID: '11111111-2222-4333-8444-555555555555' },
+        probeBinary: () => false,
+      },
+    });
+    assert.equal(whWarn.checks.find((c) => c.id === 'wake.webhooks')?.severity, 'warn');
+    assert.match(whWarn.checks.find((c) => c.id === 'wake.webhooks')?.message || '', /@grokbot.*GROKBOT_WEBHOOK_SECRET/);
+
+    const whOk = runDoctor(dir, {
+      wake: true,
+      wakeOverrides: {
+        homeDir: fakeHome,
+        env: {
+          GROKBOT_WEBHOOK_ID: '11111111-2222-4333-8444-555555555555',
+          GROKBOT_WEBHOOK_SECRET: 'test-secret',
+        },
+        probeBinary: () => false,
+      },
+    });
+    assert.equal(whOk.checks.find((c) => c.id === 'wake.webhooks')?.severity, 'ok');
+    assert.match(whOk.checks.find((c) => c.id === 'wake.webhooks')?.message || '', /READY.*@grokbot/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(fakeHome, { recursive: true, force: true });
