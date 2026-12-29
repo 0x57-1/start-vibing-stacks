@@ -1,6 +1,6 @@
 ---
 name: expo-official
-version: 1.0.0
+version: 1.1.0
 description: >-
   Official Expo skills (expo/skills, Anthropic-verified plugin
   expo@claude-plugins-official) for writing and running a React Native
@@ -13,7 +13,7 @@ description: >-
 
 The files under `upstream/` are an unmodified copy of
 [expo/skills](https://github.com/expo/skills) `plugins/expo/skills` at
-`dfdebcc6c4c1bf7a9471cefd6b6f39c7ba6c884d` (2026-11-15).
+`759923e0f388dbdab41d014a47fbf87a74bf6621` (2026-12-17, 24 bundled skills including SDK 59, `@expo/agent-cli`, and security fixes).
 License: `UPSTREAM-LICENSE` (MIT, Copyright 2025-present 650 Industries, Inc.).
 
 Anthropic lists that plugin as `expo@claude-plugins-official`.

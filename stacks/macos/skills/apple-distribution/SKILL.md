@@ -1,6 +1,6 @@
 ---
 name: apple-distribution
-version: 1.1.0
+version: 1.2.0
 description: >
   Signing, Hardened Runtime, notarization (notarytool), DMG / PKG / Sparkle
   updates, App Store Connect uploads, and Background Assets for large local
@@ -46,12 +46,17 @@ xcrun stapler validate build/export/MyApp.app
 - Use **Apple Background Assets** (App Store / TestFlight) or a signed manifest (ML-DSA-65 / EdDSA) with **SHA-384 / SHA-256 verification** into `Application Support/<BundleID>/Models/` (marked `isExcludedFromBackup = true` so Time Machine / iCloud don't upload gigabytes of regenerable weights).
 - Always verify model file checksums and manifest signatures before loading into MLX or Core ML.
 
-## 4. Auto-Updates (Direct macOS)
+## 4. Auto-Updates & Direct macOS Release Pipeline (Sparkle 2 / Homebrew / SwiftPM)
 
-- For outside-App-Store distribution, use **Sparkle 2** with EdDSA (`edSignature`) keys stored in Keychain/CI secrets and HTTPS-only appcasts (TLS 1.3 PQ hybrid via OpenSSL 3.5+ / CDN).
-- For Mac App Store / iOS App Store, distribute via `xcrun altool` / App Store Connect API (`asc` / Xcode Cloud).
+- **Sparkle 2 (`SPUStandardUpdaterController`):** initialize once at startup (guarded with `#if !DEBUG` so dev builds never nag or self-replace), set `SUFeedURL` (HTTPS only, TLS 1.3 PQ hybrid) and `SUPublicEDKey` (EdDSA Ed25519) in `Info.plist`. For menu-bar (`LSUIElement`) apps, switch activation policy to `.regular` before presenting Sparkle update sheets so dialogs are never buried behind other apps.
+- **Appcast generation & verification:** sign archives with `sign_update`, generate `appcast.xml` via `generate_appcast`, and verify signature validity, enclosure HTTPS URL, and strictly increasing `CFBundleVersion` before publishing.
+- **Draft-first GitHub Releases + dSYM:** create a **draft** GitHub Release, upload notarized & stapled `.dmg`/`.zip` plus zipped `.dSYM` symbols (for `atos` crash symbolication), verify SHA-256 digests, and only then flip the release to published.
+- **Isolated CI signing keychain:** import Developer ID `.p12` into a temporary keychain (`security create-keychain` + `set-key-partition-list`) in CI, never the login keychain, and delete it in an `always()` cleanup step.
+- **SwiftPM `.app` & Homebrew Cask:** for SwiftPM-only macOS apps without `.xcodeproj`, assemble `App.app/Contents/{MacOS,Resources,Info.plist}`, sign inside-out with `--options runtime --timestamp`, and bump the Homebrew Cask `version` + `sha256` after the release is live.
+- **App Store / TestFlight:** distribute via `app-store-connect-cli` (`asc`) or Xcode Cloud.
 
 ## See Also
 
+- `app-store-connect-cli` — `asc` CLI metadata sync, screenshots, TestFlight, and pre-submission health checks
 - `apple-security` — macOS/iOS 26 CryptoKit PQC, Keychain/Secure Enclave, ATS, entitlements
 - `crypto-post-quantum` — cross-stack PQC & crypto-agility standards

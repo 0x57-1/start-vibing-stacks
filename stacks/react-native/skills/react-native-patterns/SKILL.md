@@ -1,6 +1,6 @@
 ---
 name: react-native-patterns
-version: 1.1.0
+version: 1.2.0
 description: >-
   React Native / Expo SDK 58 UI, performance, on-device vector DB (expo-sqlite
   + sqlite-vec + FTS5), and native Swift/Metal/UIKit/Apple AI module patterns.
@@ -24,6 +24,14 @@ This stack is **native views**, not a website.
 - Mobile (375): **lists with dividers**, one primary CTA, bottom tabs or a stack. Do not port web card dashboards.
 - Keep **Hermes** and **React Compiler** enabled (Expo SDK 58 / RN 0.88); prefer `@shopify/flash-list` (or tuned `FlatList` with stable `keyExtractor` and `getItemLayout`) for long feeds; avoid inline object/closure churn in list rows.
 - Profile JS/UI frame drops and native memory in a **development build** (never benchmark in Expo Go or `__DEV__` with debug logging enabled).
+
+### High-Impact Runtime & React Compiler Guardrails
+
+- **No falsy `&&` crashes:** NEVER write `{count && <Text>{count}</Text>}` or `{title && <Text>{title}</Text>}` — `0` or `""` outside `<Text>` crashes native renderers. Always coerce explicitly (`{count > 0 ? <Text>{count}</Text> : null}`).
+- **React Compiler + Reanimated:** never destructure shared values or mutate `.value` during render; pass shared values into `useAnimatedStyle` / `useDerivedValue` worklets and animate **GPU-composited properties** (`transform`, `opacity`) instead of layout (`width`, `height`, `top`, `margin`).
+- **Scroll & Safe Area:** inside `ScrollView`/`FlashList`, prefer `contentInsetAdjustmentBehavior="automatic"` on iOS over wrapping every scrollable screen in nested `SafeAreaView` containers that cause jump/flicker on transition.
+- **Hoist `Intl` formatters:** instantiate `Intl.DateTimeFormat` / `Intl.NumberFormat` at module scope (not inside list row renderers).
+- **Monorepo hygiene:** install packages with native code directly in the mobile app's `package.json` so autolinking resolves them, and pin single React/RN versions across workspace packages.
 
 ## On-Device Vector DB (`expo-sqlite` + `sqlite-vec` + FTS5)
 

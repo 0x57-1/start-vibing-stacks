@@ -58,6 +58,10 @@
         "apple-ai",
         "apple-testing",
         "apple-distribution",
+        "swift-concurrency",
+        "apple-profiling",
+        "app-store-connect-cli",
+        "mobile-device-loop",
         "mobile-exploratory-qa"
       ]
     }
@@ -89,6 +93,10 @@
     "apple-ai",
     "apple-testing",
     "apple-distribution",
+    "swift-concurrency",
+    "apple-profiling",
+    "app-store-connect-cli",
+    "mobile-device-loop",
     "mobile-exploratory-qa"
   ],
   "requirements": []

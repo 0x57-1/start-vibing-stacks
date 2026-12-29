@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-29 · main · v3.25.0
+Shipped Wave 1 + Wave 2 multi-stack skill expansion across all 8 stacks & 5 targets: added 16 focused stack-scoped skills (`laravel-boost`, `laravel-ai-mcp`, `vercel-ai-sdk`, `better-auth`, `cloudflare-workers`, `python-astral-toolchain`, `pydantic-ai-agents`, `rust-performance-profiling`, `rust-fuzzing-verification`, `android-performance`, `kotlin-coroutines-flow`, shared Apple `swift-concurrency` / `apple-profiling` / `app-store-connect-cli`, `macos-gui-qa`, and shared cross-mobile `mobile-device-loop`), upgraded 10 existing skills (including synced `expo-official` `1.1.0` to `expo/skills` `759923e`, `playwright-automation` `2.3.0`, FastAPI 2026, Hypothesis PBT, `laravel/pao`, Sparkle 2, MLX `ModelContainer`), wired `prompt-router.ts` (`2.17.0`) and target packs (`GROK 2.10.0`, `AGENTS 1.6.0`, `KIMI 2.7.0`), and updated `README.md`.
+
 ### 2026-12-29 · main · v3.24.0
 Added optional, non-blocking exploratory mobile QA skill `mobile-exploratory-qa` (`1.0.0`, backed by `pierridotite/mobile-agent-testers` & Android ECR → Maestro) under `stacks/react-native/skills/mobile-exploratory-qa/SKILL.md` shared across `react-native`, `ios`, and `android` (`setup.ts`, `migrate.ts`, `grok-skills.ts` `2.9.0`, `agents-skills.ts` `1.5.0`, `kimi-skills.ts` `2.6.0`), cross-linked from `expo-testing` (`1.0.4`), `android-testing` (`1.1.1`), and `ios-app` (`1.3.1`), routed in `prompt-router.ts` (`2.16.0`), and documented in `README.md`.
 
@@ -56,9 +59,6 @@ Shipped active cross-session peer wake-up across all 5 targets via `_wake.ts` (v
 
 ### 2026-12-28 · main · v3.19.2
 Fixed Cursor bridge silent peer-inbox & post-compact restore loss: `svs-bridge.mjs` (v2.2.0) marks Cursor `beforeSubmitPrompt` and `afterFileEdit` with `svs_can_deliver_context: false` so `user-prompt-submit.ts` (v1.41.0) and `post-tool-use.ts` (v2.2.0) never drain & drop queued messages on non-delivering Cursor events, and delivers inbox + `needsPostCompactReinject` on any `postToolUse` / `postToolUseFailure` tool call (with an O(1) pure-Node fast-path for non-edit tools when empty); `hooks-export.ts` (`2.2.0`) unscoped Cursor `postToolUse` and wired `postToolUseFailure`.
-
-### 2026-12-28 · main · v3.19.1
-Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `semver` manifest floor `^7.6.0` → `^7.8.6` (`CVE-2026-137201`), upgraded `inquirer` → `^14.3.2`, `ora` → `^9.4.1`, `chalk` → `^5.6.2` (removing 42 legacy transitive packages: `color-convert`, `color-name`, `bl`, `ansi-regex@5`, `ora@5`, `chalk@4`, `rxjs`); added regression checks in `test/package-security.test.ts`.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

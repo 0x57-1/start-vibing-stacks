@@ -74,6 +74,7 @@
     "expo-testing",
     "expo-device",
     "expo-official",
+    "mobile-device-loop",
     "mobile-exploratory-qa",
     "react-native-security",
     "react-native-secure-coding",

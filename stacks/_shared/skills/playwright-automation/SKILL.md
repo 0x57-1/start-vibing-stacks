@@ -1,6 +1,6 @@
 ---
 name: playwright-automation
-version: 2.2.1
+version: 2.3.0
 description: "Playwright headless on 127.0.0.1 before a PHP or React screen is done. The agent boots artisan and Vite itself and does not ask. Node and Python the same. Expo, iOS, Android, and macOS stay off this browser."
 ---
 
@@ -16,11 +16,20 @@ Three tools. They are not substitutes.
 
 | Tool | Use it for | Skip it for |
 |---|---|---|
-| **Playwright plugin** (`browser_navigate`, `browser_click`, `browser_fill_form`, `browser_evaluate`, `browser_take_screenshot`, `browser_console_messages`, `browser_snapshot`, `browser_resize`, `browser_close`) | Walking a flow. The tree tells the next click. Console shows the JS error. | A single picture. A third-party site. |
-| **`playwright-cli`** (`@playwright/cli` **0.1.22**, same line as Playwright 1.64) | One screenshot. `playwright-cli open http://127.0.0.1:<port>` then `playwright-cli screenshot --filename=page.png`. Smaller context than the plugin tree. | A flow that depends on what the page contains. |
+| **Playwright plugin** (`browser_navigate`, `browser_click`, `browser_fill_form`, `browser_evaluate`, `browser_take_screenshot`, `browser_console_messages`, `browser_snapshot`, `browser_resize`, `browser_close`) | Walking interactive flows when the MCP plugin is already loaded. Console + accessibility tree in one loop. | Third-party sites. Long multi-step loops where full MCP snapshots bloat context. |
+| **`playwright-cli`** (`@playwright/cli` — official Microsoft Playwright CLI) | **Token-efficient interactive loops & screenshots** (`open`, `snapshot`, `click <ref>`, `fill <ref> <val> --submit`, `storage-state`, `route`/request mocking, tracing, `screenshot`, test generation) at a fraction of MCP context cost. | Third-party sites. Never substitute a non-Playwright browser stack. |
 | **Measure script** (`browser_evaluate` + `getComputedStyle`, or a short local script) | Contrast and computed color. Numbers, not a guess from the picture. | The only check of a flow. |
 
-Order: boot the local target, walk with the plugin, measure only when the question is numeric, close the browser.
+Order: boot the local target, walk with either `playwright-cli` (lowest token cost via `@ref` snapshots + saved `storage-state`) or the Playwright plugin, measure only when the question is numeric, close the browser.
+
+```bash
+# Token-efficient interactive loop with @playwright/cli (127.0.0.1 only)
+playwright-cli open http://127.0.0.1:3000
+playwright-cli snapshot                      # compact element refs (e.g. e12, e15)
+playwright-cli fill e12 "user@example.test" && playwright-cli click e15
+playwright-cli screenshot --filename=/tmp/after-submit.png
+playwright-cli close
+```
 
 The plugin name depends on the client (`mcp__plugin_playwright_playwright__…` or `mcp__playwright__…` from `@playwright/mcp` in `.claude/settings.json`). Call the action. Do not invent a second browser stack.
 

@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-29 · main · v3.25.0
+Shipped Wave 1 + Wave 2 multi-stack skill expansion across all 8 stacks & 5 targets (zero boot bloat, MIT-clean): added 16 focused stack-scoped skills (`laravel-boost`, `laravel-ai-mcp`, `vercel-ai-sdk`, `better-auth`, `cloudflare-workers`, `python-astral-toolchain`, `pydantic-ai-agents`, `rust-performance-profiling`, `rust-fuzzing-verification`, `android-performance`, `kotlin-coroutines-flow`, shared Apple `swift-concurrency` / `apple-profiling` / `app-store-connect-cli`, `macos-gui-qa`, and shared cross-mobile `mobile-device-loop`), upgraded 10 existing skills (`playwright-automation` `2.3.0`, synced `expo-official` `1.1.0` to `expo/skills` `759923e`, `react-native-performance` `1.1.0`, `react-native-patterns` `1.2.0`, `react-patterns` `2.2.0`, `nextjs-app-router` `1.7.0`, `fastapi-patterns` `2.2.0`, `pytest-testing` `2.1.0`, `phpunit-testing` `2.1.0`, `phpstan-analysis` `2.1.0`, `apple-distribution` `1.2.0`, `apple-ai` `1.3.0`), wired zero-duplication sharing + `prompt-router.ts` (`2.17.0`) + target packs (`GROK 2.10.0`, `AGENTS 1.6.0`, `KIMI 2.7.0`), updated `README.md`, and added full regression tests.
+
 ### 2026-12-29 · main · v3.24.0
 Added optional, non-blocking exploratory mobile QA skill `mobile-exploratory-qa` (`v1.0.0`, backed by `pierridotite/mobile-agent-testers` multi-persona GitHub Actions QA & Android Explore-Compile-Replay → Maestro) as a single source under `stacks/react-native/skills/mobile-exploratory-qa/SKILL.md` shared cleanly with `ios` and `android` (`setup.ts`, `migrate.ts`, `grok-skills.ts` `2.9.0`, `agents-skills.ts` `1.5.0`, `kimi-skills.ts` `2.6.0`, `stack.json` for `react-native`/`ios`/`android`), cross-linked from `expo-testing` (`1.0.4`), `android-testing` (`1.1.1`), and `ios-app` (`1.3.1`), routed on demand in `prompt-router.ts` (`2.16.0`) strictly for mobile stacks, updated `README.md`, and added lint/router/setup-migrate tests.
 
@@ -36,9 +39,6 @@ Shipped active cross-session peer wake-up across all 5 targets via new zero-dep 
 
 ### 2026-12-28 · main · v3.19.2
 Fixed Cursor bridge silent peer-inbox & post-compact restore loss: `svs-bridge.mjs` (v2.2.0) now tags Cursor `beforeSubmitPrompt` and observe-only `afterFileEdit` with `svs_can_deliver_context: false` (since Cursor's schema only accepts `additional_context` on `sessionStart`, `postToolUse`, and `postToolUseFailure`), `user-prompt-submit.ts` (v1.41.0) and `post-tool-use.ts` (v2.2.0) preserve queued inbox messages and `needsPostCompactReinject` on non-delivering events and deliver them on any `postToolUse` / `postToolUseFailure` tool call (including non-edit `Read`/`Grep`/`Shell` without recording file touches/leases, with an O(1) pure-Node fast-path in `svs-bridge.mjs` when empty), and `hooks-export.ts` (`HOOKS_EXPORT_VERSION = 2.2.0`) unscoped Cursor `postToolUse` and wired `postToolUseFailure`; added full E2E regressions in `test/flow-simulation.test.ts` and `test/cursor-codex-doctor.test.ts`.
-
-### 2026-12-28 · main · v3.19.1
-Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `package.json` `semver` floor from `^7.6.0` → `^7.8.6` (directly closes `CVE-2026-137201` ReDoS in range parsing + `CVE-2022-25883` / `CVE-2015-8855` at the manifest level), upgraded `inquirer` `^9.2.0` → `^14.3.2` (migrated `type: 'list'` → `type: 'select'` in `wizard.ts`/`reopen.ts`, dropped `@types/inquirer`, clean `ExitPromptError` exit in `index.ts`), `ora` `^7.0.0` → `^9.4.1`, and `chalk` `^5.3.0` → `^5.6.2` — removing 42 legacy transitive packages including `color-convert` (`CVE-2025-59162`), `color-name` (`CVE-2025-59145`), `bl` (`CVE-2020-8244`), and `ansi-regex@5` (`CVE-2021-3807`); added runtime dependency floor assertions in `test/package-security.test.ts`.
 
 ---
 

@@ -1,4 +1,4 @@
-// @sv-version: 2.16.0
+// @sv-version: 2.17.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -472,7 +472,33 @@ export function routePrompt(
     });
   }
 
-  // 4c-mobile-qa. Optional multi-persona exploratory mobile QA (react-native, ios, android only)
+  if (
+    stackNorm === 'android' &&
+    /\b(baseline\s*profiles?|macrobenchmark|startuptimingmetric|frametimingmetric|reportdrawn|r8\s+full|proguard|keep[- ]rules?|16\s*kb\s+page|anr\b|perfetto|recomposition|strong\s+skipping|apk\s+size|aab\s+size)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'android-performance',
+      memories: [],
+      skills: ['android-performance'],
+    });
+  }
+
+  if (
+    stackNorm === 'android' &&
+    /\b(coroutines?|stateflow|sharedflow|mutablestateflow|sharingstarted|viewmodelscope|repeatonlifecycle|collectasstatewithlifecycle|runblocking|globalscope|cancellationexception|turbine|dispatchers\.)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'kotlin-coroutines-flow',
+      memories: [],
+      skills: ['kotlin-coroutines-flow'],
+    });
+  }
+
+  // 4c-mobile-qa. Optional multi-persona exploratory mobile QA & interactive device loop (react-native, ios, android only)
   if (
     (stackNorm === 'react-native' || stackNorm === 'ios' || stackNorm === 'android') &&
     /\b(mobile[- ]agent[- ]testers|exploratory\s+(?:mobile\s+)?(?:qa|test(?:ing|s)?)|qa\s+explorat[oó]ri[oa]|testes?\s+explorat[oó]rios?|persona(?:s)?\s+(?:qa|test(?:er|ing|s)?|mobile)|testes?\s+(?:com|por|de)\s+personas?|explore[- ]compile[- ]replay|\becr\b[^\r\n]{0,40}\bmaestro\b|maestro\b[^\r\n]{0,40}\breplay|20\s+(?:ai\s+)?testers|agent[- ]testers\.yml|collect\.sh)\b/i.test(
@@ -483,6 +509,19 @@ export function routePrompt(
       domain: 'mobile-exploratory-qa',
       memories: [],
       skills: ['mobile-exploratory-qa'],
+    });
+  }
+
+  if (
+    (stackNorm === 'react-native' || stackNorm === 'ios' || stackNorm === 'android') &&
+    /\b(agent[- ]device|device\s+loop|accessibility[- ]tree\s+snapshot|@ref\s+snapshot|revenuecat|storekit\s*2|play\s+billing)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'mobile-device-loop',
+      memories: [],
+      skills: ['mobile-device-loop'],
     });
   }
 
@@ -589,8 +628,34 @@ export function routePrompt(
   }
 
   if (
+    stackNorm === 'rust' &&
+    /\b(flamegraph|cargo[- ]bloat|llvm[- ]lines|criterion|divan|build\s+--timings|tokio[- ]console|cranelift|mold\b|lld\b|sccache|pgo\b|monomorphization|compile\s+time|binary\s+size|tempo\s+de\s+compila[cç][aã]o)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'rust-performance-profiling',
+      memories: [],
+      skills: ['rust-performance-profiling'],
+    });
+  }
+
+  if (
+    stackNorm === 'rust' &&
+    /\b(cargo[- ]fuzz|libfuzzer|miri\b|sanitizer|asan\b|tsan\b|unsafe\s+extern|ffi\s+soundness|stacked\s+borrows|tree\s+borrows|fuzz(?:ing|er)?|undefined\s+behavior)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'rust-fuzzing-verification',
+      memories: [],
+      skills: ['rust-fuzzing-verification'],
+    });
+  }
+
+  if (
     (stackNorm === 'macos' || stackNorm === 'ios') &&
-    /\b(foundation\s*models|languagemodelsession|@generable|@guide|mlx\s*swift|mlxllm|core\s*ml|mltensor|speechanalyzer|speechtranscriber|recognizedocumentsrequest|nlcontextualembedding|translationsession|app\s*intents|apple\s+intelligence|on[- ]device\s+(llm|ai|model))\b/i.test(
+    /\b(foundation\s*models|languagemodelsession|@generable|@guide|mlx\s*swift|mlxllm|mlxvlm|loracontainer|modelcontainer|chatsession|core\s*ml|mltensor|speechanalyzer|speechtranscriber|recognizedocumentsrequest|nlcontextualembedding|translationsession|app\s*intents|apple\s+intelligence|on[- ]device\s+(llm|ai|model))\b/i.test(
       clean
     )
   ) {
@@ -598,6 +663,58 @@ export function routePrompt(
       domain: 'apple-ai',
       memories: [],
       skills: ['apple-ai'],
+    });
+  }
+
+  if (
+    (stackNorm === 'macos' || stackNorm === 'ios') &&
+    /\b(swift\s*6(?:\.2)?|sendable|@unchecked\s+sendable|@mainactor|@concurrent|nonisolated|actor\s+reentrancy|approachable\s+concurrency|default_actor_isolation|taskgroup|data[- ]race)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'swift-concurrency',
+      memories: [],
+      skills: ['swift-concurrency'],
+    });
+  }
+
+  if (
+    (stackNorm === 'macos' || stackNorm === 'ios') &&
+    /\b(xctrace|instruments|vmmap|atos\b|os_signpost|hitch(?:es)?|view[- ]invalidation|build\s+timing|warn-long-function-bodies|warn-long-expression|memory\s+leak|profiling\s+(?:ios|macos|swiftui))\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'apple-profiling',
+      memories: [],
+      skills: ['apple-profiling'],
+    });
+  }
+
+  if (
+    (stackNorm === 'macos' || stackNorm === 'ios') &&
+    /\b(app\s+store\s+connect|\basc\s+(?:auth|apps|builds|submit|metadata)|\.asc\/workflow\.json|privacyinfo\.xcprivacy|testflight\s+(?:upload|group|beta)|app\s+review\s+readiness|metadata\s+sync)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'app-store-connect-cli',
+      memories: [],
+      skills: ['app-store-connect-cli'],
+    });
+  }
+
+  if (
+    stackNorm === 'macos' &&
+    /\b(peekaboo|macos\s+gui\s+qa|ax\s+tree|accessibility\s+tree|menubarextra|tcc\s+permission|screen\s+recording\s+permission)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'macos-gui-qa',
+      memories: [],
+      skills: ['macos-gui-qa'],
     });
   }
 
@@ -642,6 +759,42 @@ export function routePrompt(
     });
   }
   if (
+    stackNorm === 'nodejs' &&
+    /\b(vercel\s+ai\s+sdk|@ai-sdk\/|toolloopagent|streamtext|generatetext|usechat|output\.object|ai\/test)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'vercel-ai-sdk',
+      memories: [],
+      skills: ['vercel-ai-sdk'],
+    });
+  }
+  if (
+    stackNorm === 'nodejs' &&
+    /\b(better[- ]auth|better_auth_secret|drizzleadapter|trustedorigins|tonextjshandler|npx\s+auth@latest)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'better-auth',
+      memories: [],
+      skills: ['better-auth'],
+    });
+  }
+  if (
+    stackNorm === 'nodejs' &&
+    /\b(cloudflare\s+workers?|wrangler(?:\.jsonc|\.toml|\s+types)?|durable\s+objects?|\bd1\b|\br2\b|waituntil|workers\s+kv)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'cloudflare-workers',
+      memories: [],
+      skills: ['cloudflare-workers'],
+    });
+  }
+  if (
     stackNorm === 'python' &&
     /\b(uv\s+run|pep\s*723|typer|httpx|automa[cç][aã]o|automations?|rotina\s+local|cron|launchd|systemd|flock|batch\s+script|scraper|etl|cli\s+python)\b/i.test(
       clean
@@ -655,12 +808,58 @@ export function routePrompt(
   }
   if (
     stackNorm === 'python' &&
+    /\b(astral|\buv\s+(?:add|sync|lock)|ruff\s+(?:check|format)|\bty\s+check|\[tool\.ty|\[tool\.ruff|pyproject\.toml)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'python-astral-toolchain',
+      memories: [],
+      skills: ['python-astral-toolchain'],
+    });
+  }
+  if (
+    stackNorm === 'python' &&
+    /\b(pydantic[- ]?ai|runcontext|output_type|usagelimits|pydantic[- ]evals|logfire)\b/i.test(clean)
+  ) {
+    addMatch({
+      domain: 'pydantic-ai-agents',
+      memories: [],
+      skills: ['pydantic-ai-agents'],
+    });
+  }
+  if (
+    stackNorm === 'python' &&
     /\b(sqlalchemy|alembic|async_sessionmaker|selectinload|asyncsession|declarativebase)\b/i.test(clean)
   ) {
     addMatch({
       domain: 'python-orm',
       memories: [],
       skills: ['sqlalchemy-alembic'],
+    });
+  }
+  if (
+    stackNorm === 'php' &&
+    /\b(laravel\/boost|boost:install|laravel[- ]boost|searchdocs|databaseschema|resources\/boost\/skills)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'laravel-boost',
+      memories: [],
+      skills: ['laravel-boost'],
+    });
+  }
+  if (
+    stackNorm === 'php' &&
+    /\b(laravel\/ai|laravel\/mcp|make:mcp-|hasstructuredoutput|conversationbelongsto|promptable|agent::fake|routes\/ai\.php)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'laravel-ai-mcp',
+      memories: [],
+      skills: ['laravel-ai-mcp'],
     });
   }
 

@@ -1,6 +1,6 @@
 ---
 name: pytest-testing
-version: 2.0.0
+version: 2.1.0
 description: "Pytest 9 (Nov 2025) testing patterns for Python 3.13/3.14. Covers conftest fixtures with autouse cleanup, parametrize + the new pytest 9 subtests API, async testing with pytest-asyncio 1.0 (May 2025 — `event_loop` fixture removed) and AnyIO for backend-agnostic tests, httpx.AsyncClient + ASGITransport as the FastAPI test client, DB rollback fixtures, mocking with `unittest.mock.AsyncMock`, parallel runs with pytest-xdist + sharding for CI, coverage with `--cov-fail-under` gate, and uv-friendly invocation. Invoke after writing any feature, fixture, or before merging."
 ---
 
@@ -208,6 +208,31 @@ uv run pytest --shard-id=$SHARD_INDEX --num-shards=$TOTAL_SHARDS
 ```
 
 `pytest-xdist` distributes tests across processes; `pytest-split` (or the built-in `--shard` style on newer versions) splits across CI runners.
+
+## Property-Based Testing with Hypothesis
+
+For parsers, serializers, pricing/money math, permission evaluators, state machines, and Pydantic validators, pair example-based tests with **Hypothesis** (`uv add --dev hypothesis`) instead of guessing edge cases by hand:
+
+- **Property strength hierarchy (aim as high as possible):**
+  1. **Roundtrip / Inverse:** `decode(encode(x)) == x` (parsers, serializers, crypto envelopes).
+  2. **Oracle / Differential:** `fast_impl(x) == simple_reference(x)` (optimizations, refactors).
+  3. **Idempotence:** `normalize(normalize(x)) == normalize(x)` (sanitizers, formatters, upserts).
+  4. **Invariant:** structural/domain guarantees hold for all valid inputs (e.g., totals never negative, sorted output preserves length & multiset).
+  5. **No-crash / Bounded failure:** untrusted input never raises unexpected exceptions (`ValueError`/`ValidationError` only).
+- **Anti-tautology rule:** never re-implement the production formula inside the test assertion — assert an independent mathematical/domain property.
+- **Pure-core seams:** extract pure calculation/parsing functions from DB/HTTP layers so Hypothesis runs hundreds of examples in milliseconds without network or database I/O; use `st.builds(...)` / `st.from_type(...)` for Pydantic models.
+- **Shrinking & regression lock:** when Hypothesis shrinks a failure to a minimal counterexample, promote that counterexample into an `@example(...)` decorator alongside `@given(...)` so it runs on every future CI build.
+
+```python
+from hypothesis import example, given, strategies as st
+
+@given(st.text(max_size=200))
+@example("")
+def test_slugify_is_idempotent_and_ascii(raw: str) -> None:
+    once = slugify(raw)
+    assert slugify(once) == once
+    assert once.isascii()
+```
 
 ## FORBIDDEN
 

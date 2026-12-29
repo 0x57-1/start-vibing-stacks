@@ -1398,6 +1398,93 @@ await testAsync('mobile-exploratory-qa ships on react-native + migrates onto and
   }
 });
 
+await test('v3.25.0 shared Apple/mobile & stack-scoped Wave 2 skills install without leakage', async () => {
+  const iosDir = mkdtempSync(join(tmpdir(), 'svs-ios-w2-'));
+  const androidDir = mkdtempSync(join(tmpdir(), 'svs-and-w2-'));
+  const macDir = mkdtempSync(join(tmpdir(), 'svs-mac-w2-'));
+  try {
+    // iOS gets shared Apple + cross-mobile skills, NOT macos-gui-qa or android skills
+    const okIos = await setupProject(
+      iosDir,
+      {
+        name: 'DemoIOS',
+        stack: 'ios',
+        framework: 'swiftui-uikit',
+        database: 'swiftdata',
+        frontend: 'none',
+        deploy: 'testflight',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true }
+    );
+    assert.equal(okIos, true);
+    for (const s of ['swift-concurrency', 'apple-profiling', 'app-store-connect-cli', 'mobile-device-loop']) {
+      assert.equal(existsSync(join(iosDir, `.claude/skills/${s}/SKILL.md`)), true, `ios missing .claude ${s}`);
+      assert.equal(existsSync(join(iosDir, `.agents/skills/${s}/SKILL.md`)), true, `ios missing .agents ${s}`);
+      assert.equal(existsSync(join(iosDir, `.grok/skills/${s}/SKILL.md`)), true, `ios missing .grok ${s}`);
+      assert.equal(existsSync(join(iosDir, `.kimi-code/skills/${s}/SKILL.md`)), true, `ios missing .kimi ${s}`);
+    }
+    assert.equal(existsSync(join(iosDir, '.claude/skills/macos-gui-qa/SKILL.md')), false, 'ios must not get macos-gui-qa');
+    assert.equal(existsSync(join(iosDir, '.claude/skills/android-performance/SKILL.md')), false, 'ios must not get android-performance');
+
+    // Delete swift-concurrency & mobile-device-loop and confirm migrate --apply restores both
+    rmSync(join(iosDir, '.claude/skills/swift-concurrency'), { recursive: true, force: true });
+    rmSync(join(iosDir, '.claude/skills/mobile-device-loop'), { recursive: true, force: true });
+    await runMigrate(iosDir, { apply: true, noLaunch: true });
+    assert.equal(existsSync(join(iosDir, '.claude/skills/swift-concurrency/SKILL.md')), true);
+    assert.equal(existsSync(join(iosDir, '.claude/skills/mobile-device-loop/SKILL.md')), true);
+
+    // Android gets android-performance, kotlin-coroutines-flow, mobile-device-loop, NOT swift-concurrency
+    const okAnd = await setupProject(
+      androidDir,
+      {
+        name: 'DemoAndroid',
+        stack: 'android',
+        framework: 'compose-m3',
+        database: 'room',
+        frontend: 'none',
+        deploy: 'play-internal',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true }
+    );
+    assert.equal(okAnd, true);
+    for (const s of ['android-performance', 'kotlin-coroutines-flow', 'mobile-device-loop']) {
+      assert.equal(existsSync(join(androidDir, `.claude/skills/${s}/SKILL.md`)), true, `android missing ${s}`);
+      assert.equal(existsSync(join(androidDir, `.agents/skills/${s}/SKILL.md`)), true, `android missing .agents ${s}`);
+    }
+    assert.equal(existsSync(join(androidDir, '.claude/skills/swift-concurrency/SKILL.md')), false);
+
+    // macOS gets macos-gui-qa + shared Apple skills, NOT mobile-device-loop
+    const okMac = await setupProject(
+      macDir,
+      {
+        name: 'DemoMac',
+        stack: 'macos',
+        framework: 'swiftui-appkit',
+        database: 'swiftdata',
+        frontend: 'none',
+        deploy: 'dmg',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true }
+    );
+    assert.equal(okMac, true);
+    for (const s of ['swift-concurrency', 'apple-profiling', 'app-store-connect-cli', 'macos-gui-qa']) {
+      assert.equal(existsSync(join(macDir, `.claude/skills/${s}/SKILL.md`)), true, `macos missing ${s}`);
+      assert.equal(existsSync(join(macDir, `.agents/skills/${s}/SKILL.md`)), true, `macos missing .agents ${s}`);
+    }
+    assert.equal(existsSync(join(macDir, '.claude/skills/mobile-device-loop/SKILL.md')), false);
+  } finally {
+    rmSync(iosDir, { recursive: true, force: true });
+    rmSync(androidDir, { recursive: true, force: true });
+    rmSync(macDir, { recursive: true, force: true });
+  }
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

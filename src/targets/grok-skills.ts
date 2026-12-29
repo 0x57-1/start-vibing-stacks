@@ -32,7 +32,7 @@ const __dirname = dirname(__filename);
 const PACKAGE_ROOT = resolve(__dirname, '../..');
 const POLICY_PACK = join(PACKAGE_ROOT, 'stacks', '_shared', 'targets', 'policy-pack.md');
 
-export const GROK_SKILLS_VERSION = '2.9.0';
+export const GROK_SKILLS_VERSION = '2.10.0';
 export const GROK_NATIVE_SKILL_REL = '.grok/skills/svs-policy/SKILL.md';
 export const GROK_SKILLS_DIR_REL = '.grok/skills';
 export const GROK_SKILLS_MANIFEST_REL = '.grok/skills/.svs-managed.json';
@@ -95,9 +95,13 @@ const STACK_BUNDLED_EXTRA: Record<string, readonly string[]> = {
     'apple-ai',
     'apple-testing',
     'apple-distribution',
+    'swift-concurrency',
+    'apple-profiling',
+    'app-store-connect-cli',
+    'mobile-device-loop',
     'mobile-exploratory-qa',
   ],
-  android: ['mobile-exploratory-qa'],
+  android: ['mobile-device-loop', 'mobile-exploratory-qa'],
   'react-native': ['typescript-strict'],
 };
 
@@ -107,6 +111,8 @@ export const GROK_CURATED_SKILL_NAMES = [
   'laravel-octane',
   'laravel-patterns',
   'laravel-api-architecture',
+  'laravel-boost',
+  'laravel-ai-mcp',
   'api-security',
   'external-api-patterns',
   'axios-laravel-api',
@@ -115,6 +121,9 @@ export const GROK_CURATED_SKILL_NAMES = [
   'api-security-node',
   'fastify-api',
   'hono-api',
+  'vercel-ai-sdk',
+  'better-auth',
+  'cloudflare-workers',
   'trpc-api',
   'drizzle-prisma-orm',
   'mongoose-patterns',
@@ -139,6 +148,8 @@ export const GROK_CURATED_SKILL_NAMES = [
   'pydantic-validation',
   'api-security-python',
   'python-patterns',
+  'python-astral-toolchain',
+  'pydantic-ai-agents',
   'rust-workspace',
   'rust-code-organization',
   'rust-async-axum',
@@ -147,15 +158,19 @@ export const GROK_CURATED_SKILL_NAMES = [
   'rust-security',
   'rust-ui-tui-tauri',
   'rust-testing',
+  'rust-performance-profiling',
+  'rust-fuzzing-verification',
   'expo-router',
   'expo-modules',
   'expo-testing',
   'expo-device',
   'expo-official',
+  'mobile-device-loop',
   'mobile-exploratory-qa',
   'swift-macos',
   'macos-app',
   'macos-ui-hig',
+  'macos-gui-qa',
   'ios-app',
   'ios-ui-hig',
   'ios-security-attest',
@@ -165,6 +180,8 @@ export const GROK_CURATED_SKILL_NAMES = [
   'android-security-integrity',
   'android-persistence',
   'android-testing',
+  'android-performance',
+  'kotlin-coroutines-flow',
   'kotlin-android',
   'apple-security',
   'apple-metal',
@@ -174,6 +191,9 @@ export const GROK_CURATED_SKILL_NAMES = [
   'apple-ai',
   'apple-testing',
   'apple-distribution',
+  'swift-concurrency',
+  'apple-profiling',
+  'app-store-connect-cli',
   'react-native-security',
   'react-native-secure-coding',
   'react-native-http',

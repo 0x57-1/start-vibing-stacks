@@ -1,6 +1,6 @@
 ---
 name: apple-ai
-version: 1.2.0
+version: 1.3.0
 description: >-
   On-device AI & modern Apple platform libraries on Mac and iPhone (Dec 2026):
   Apple Foundation Models (SystemLanguageModel, LanguageModelSession,
@@ -79,8 +79,9 @@ func summarize(_ text: String) async throws -> TaskSummary? {
 
 Use MLX Swift when you need custom open-weights models, local embeddings (`MLXEmbedders`), reasoning models, or offline execution independent of Apple Intelligence eligibility:
 
-- Add `mlx-swift-lm` via Swift Package Manager (`MLXLLM`, `MLXLMCommon`, `MLXEmbedders`); on macOS/iOS 27 SDK (`@available(macOS 27.0, iOS 27.0, *)`), wrap with `MLXLanguageModel` and explicit `capabilities: [.guidedGeneration, .toolCalling, .reasoning, .vision]` inside `LanguageModelSession(model:)`.
-- Set an explicit GPU cache cap on constrained devices (`MLX.GPU.set(cacheLimit: 512 * 1024 * 1024)`) and evict model containers on memory warnings / app backgrounding.
+- Add `mlx-swift-lm` via Swift Package Manager (`MLXLLM`, `MLXLMCommon`, `MLXVLM`, `MLXEmbedders`); on macOS/iOS 27 SDK (`@available(macOS 27.0, iOS 27.0, *)`), wrap with `MLXLanguageModel` and explicit `capabilities: [.guidedGeneration, .toolCalling, .reasoning, .vision]` inside `LanguageModelSession(model:)`.
+- **Official `ml-explore/mlx-swift-lm` workflow:** prefer `ModelContainer` + `ChatSession` for stateful multi-turn streaming, configure downloads/tokenizers via `#hubDownloader()` and `#huggingFaceTokenizerLoader()`, use `MLXVLM` for vision-language models, and `LoRAContainer` for on-device adapter loading or fine-tuning.
+- **Wired-memory & cache limits:** set an explicit GPU cache cap on constrained devices (`MLX.GPU.set(cacheLimit: 512 * 1024 * 1024)`), coordinate concurrent Apple Silicon model loads with MLX wired-memory policies/tickets, and evict model containers on memory warnings or app backgrounding.
 - Download 4-bit/8-bit weights into `Application Support/<BundleID>/Models/` with `isExcludedFromBackup = true` and verify SHA-384/SHA-256 checksums before loading — never commit gigabyte weights into git or inside `.app`.
 
 ## 3. Core ML (`MLTensor` + Neural Engine)

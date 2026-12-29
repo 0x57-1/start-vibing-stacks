@@ -1,6 +1,6 @@
 ---
 name: react-native-performance
-version: 1.0.0
+version: 1.1.0
 description: >
   React Native & Expo SDK 58+ runtime optimization — Hermes bytecode, New
   Architecture (Fabric/TurboModules), React Compiler, FlashList recycling,
@@ -51,3 +51,12 @@ Flipper / React DevTools Profiler / Xcode Instruments before micro-optimizing.
 - Audit bundle with `npx expo export --platform ios --dump-sourcemap` + `source-map-explorer`.
 - Never import barrel files that pull entire icon packs (`lucide-react-native` named imports only).
 - Do not run network waterfalls in `_layout.tsx` before hiding the splash screen — hydrate auth state from `SecureStore` + cached query data from MMKV, hide splash immediately, revalidate in background.
+
+## 6. Measure → Optimize → Re-Measure Profiling Loop
+
+Never optimize blind. Profile in a **release or development build** (never Expo Go or `__DEV__` with debug logging enabled):
+
+- **Frame drops & commits:** capture JS vs UI FPS and React commit timelines via React DevTools Profiler; trace native bottlenecks with **Xcode Instruments** (Time Profiler / Core Animation) on iOS and **Perfetto / Android System Trace** on Android.
+- **TTI & memory leaks:** instrument Time-to-Interactive markers (`performance.mark` + `ReportDrawn` / first interactive render), capture Hermes heap snapshots before/after repeated screen navigation to catch retained listeners/closures, and check native Allocations/LeakCanary for unfreed media/image buffers.
+- **Android release hardening:** enable R8 full shrinking + resource shrinking (`enableProguardInReleaseBuilds`) and verify **Android 16 KB page-size alignment** for all bundled `.so` native libraries (mandatory on Google Play Android 15+/16 devices).
+- **Bundle audits:** eliminate barrel re-exports in internal packages, enable tree shaking, and verify native asset compression (WebP/AVIF for large bitmaps).

@@ -363,6 +363,9 @@ function listSkillSources(
       'apple-ai',
       'apple-testing',
       'apple-distribution',
+      'swift-concurrency',
+      'apple-profiling',
+      'app-store-connect-cli',
     ];
     for (const name of sharedAppleSkills) {
       if (seen.has(name)) continue;
@@ -374,12 +377,15 @@ function listSkillSources(
     }
   }
 
-  // iOS and Android share mobile-exploratory-qa from react-native/skills without duplicating the folder
-  if ((stack === 'ios' || stack === 'android') && !seen.has('mobile-exploratory-qa')) {
-    const mobileQa = join(CLI_ROOT, 'stacks', 'react-native', 'skills', 'mobile-exploratory-qa', 'SKILL.md');
-    if (existsSync(mobileQa)) {
-      seen.add('mobile-exploratory-qa');
-      out.push({ source: mobileQa, name: 'mobile-exploratory-qa' });
+  // iOS and Android share cross-mobile QA/device-loop skills from react-native/skills without duplicating the folders
+  if (stack === 'ios' || stack === 'android') {
+    for (const name of ['mobile-exploratory-qa', 'mobile-device-loop']) {
+      if (seen.has(name)) continue;
+      const p = join(CLI_ROOT, 'stacks', 'react-native', 'skills', name, 'SKILL.md');
+      if (existsSync(p)) {
+        seen.add(name);
+        out.push({ source: p, name });
+      }
     }
   }
   return out;

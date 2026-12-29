@@ -204,6 +204,9 @@ export async function setupProject(
         'apple-ai',
         'apple-testing',
         'apple-distribution',
+        'swift-concurrency',
+        'apple-profiling',
+        'app-store-connect-cli',
       ];
       for (const skillName of sharedAppleSkills) {
         const src = join(PACKAGE_ROOT, 'stacks', 'macos', 'skills', skillName);
@@ -213,15 +216,18 @@ export async function setupProject(
       }
     }
 
-    // iOS and Android share mobile-exploratory-qa from react-native/skills without duplicating the folder
+    // iOS and Android share cross-mobile QA/device-loop skills from react-native/skills without duplicating the folders
     if (config.stack === 'ios' || config.stack === 'android') {
-      const mobileQaSrc = join(PACKAGE_ROOT, 'stacks', 'react-native', 'skills', 'mobile-exploratory-qa');
-      if (existsSync(mobileQaSrc)) {
-        stackSkillCount += copyDirRecursive(
-          mobileQaSrc,
-          join(claudeDir, 'skills', 'mobile-exploratory-qa'),
-          options.force
-        );
+      const sharedMobileSkills = ['mobile-exploratory-qa', 'mobile-device-loop'];
+      for (const skillName of sharedMobileSkills) {
+        const src = join(PACKAGE_ROOT, 'stacks', 'react-native', 'skills', skillName);
+        if (existsSync(src)) {
+          stackSkillCount += copyDirRecursive(
+            src,
+            join(claudeDir, 'skills', skillName),
+            options.force
+          );
+        }
       }
     }
 

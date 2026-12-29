@@ -72,6 +72,8 @@
   ],
   "skills": [
     "python-patterns",
+    "python-astral-toolchain",
+    "pydantic-ai-agents",
     "scripting-automation",
     "sqlalchemy-alembic",
     "pydantic-validation",

@@ -1,6 +1,6 @@
 ---
 name: react-patterns
-version: 2.1.2
+version: 2.2.0
 description: "React 19.3 component architecture (19.3 stable 9 Sep 2026). Covers Actions (`useActionState`, `useOptimistic`, `useFormStatus`), `use()` for promises/Context, refs-as-props (no `forwardRef`), `<Activity>` (19.2), `useEffectEvent` (19.2), stable `<ViewTransition>` + Fragment refs + `use(browser())` + Trusted Types (19.3), document metadata, Server vs Client, axios client contract for SPAs, Error Boundaries, and the state-management matrix. Invoke for any new component, hook, state design, or React-architecture decision."
 ---
 
@@ -398,6 +398,15 @@ class ErrorBoundary extends Component<
 | **Client** (`'use client'`) | Interactivity, hooks, browser APIs | Forms, modals, dropdowns |
 | **Presentational** | Pure display, props only | `<Badge>`, `<Avatar>` |
 | **Container** | Logic + state, renders presentational | `<UserListContainer>` |
+
+## Impact-Ranked Performance & Composition Rules
+
+Prioritize fixes by real-world impact before micro-optimizing:
+
+1. **Async waterfalls (CRITICAL):** check cheap synchronous preconditions before `await` (`if (!isAuthorized) return`), start independent promises in parallel (`Promise.all`), and avoid chaining `await`s in parent layouts when child boundaries can stream via `<Suspense>`.
+2. **Bundle size & barrel hygiene (CRITICAL):** avoid importing from giant barrel `index.ts` re-export files (especially icon/UI packs); prefer direct subpath imports or bundler `optimizePackageImports`, and `React.lazy()` / `next/dynamic` heavy editors, charts, and PDF viewers behind user interaction.
+3. **Rerender discipline (HIGH):** narrow context providers or split state/dispatch contexts, pass primitive/stable callbacks to expensive memoized subtrees, and derive computed values during render instead of syncing them via `useEffect`.
+4. **Anti-boolean-prop composition (HIGH):** when a component accumulates 3+ mutually dependent boolean flags (`isCompact`, `hasFooter`, `showHeaderAction`, `isDismissible`), refactor into **explicit compound components** (`<Card><Card.Header>...</Card.Header><Card.Body>...</Card.Body></Card>`) or discrete variants via `cva()`.
 
 ## FORBIDDEN
 

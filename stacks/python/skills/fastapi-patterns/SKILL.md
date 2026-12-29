@@ -1,6 +1,6 @@
 ---
 name: fastapi-patterns
-version: 2.1.0
+version: 2.2.0
 description: "FastAPI patterns for Python 3.13/3.14 production APIs in 2026. Covers lifespan context manager (replaces deprecated @app.on_event), Pydantic V2 (Rust-backed), SQLAlchemy 2.0 async with Mapped[] type hints + async_sessionmaker(expire_on_commit=False) + pool_pre_ping, dependency injection with @lru_cache for settings and yield-based deps for cleanup, mandatory async/sync separation (NEVER mix sync DB driver in async def — freezes the worker), security headers + CORS via Starlette middleware, BackgroundTasks vs Celery/ARQ, deployment with uvicorn (production-ready since 2024 — gunicorn no longer required for most workloads). Invoke when writing FastAPI routes, dependencies, middleware, lifespan, or DB integration."
 ---
 
@@ -330,6 +330,16 @@ CMD ["/app/.venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8
 ```
 
 `uvicorn` is **production-ready** since the rewrite — `gunicorn` as a process manager is no longer required for most deployments. Use `--workers N` to fork. For Kubernetes, a single worker per pod + horizontal scaling is generally cleaner than multi-worker pods.
+
+## FastAPI 2026 Production Standards
+
+- **Anti-DoS body & form caps:** enforce explicit `max_body_size` (and multipart `form_limits` / file size caps) at the reverse proxy and FastAPI middleware layer so oversized JSON or multipart uploads cannot exhaust worker memory.
+- **Standard CLI & entrypoint:** declare `[tool.fastapi] entrypoint = "app.main:app"` in `pyproject.toml` and run `uv run fastapi dev` locally / `uv run fastapi run` (or `uvicorn --workers N`) in containers.
+- **Lifespan-scoped dependencies:** use `Depends(..., scope="lifespan")` (or `lifespan` `app.state`) for shared clients (`httpx.AsyncClient`, DB pools, ML models) instead of creating per-request pools.
+- **Typed parameter models:** group multi-field query/header/cookie filters into a single `Annotated[FilterParams, Query()]` Pydantic model for automatic validation and clean OpenAPI schemas.
+- **Streaming & SSE:** use `EventSourceResponse` (Server-Sent Events) or NDJSON streaming generators (`StreamingResponse` with `application/x-ndjson`) for LLM token streams and progress feeds — never buffer full streams in memory.
+- **MCP & Observability:** expose internal tools cleanly via FastAPI's MCP integration (`app.mcp()` / `FastMCP` mount with explicit auth scopes) and enable OpenTelemetry tracing (`FASTAPI_OTEL_AUTO_CONFIGURE` / OTLP exporter).
+- **JSON serializer hygiene:** avoid deprecated `ORJSONResponse` wrappers when FastAPI's built-in Pydantic v2 Rust JSON serializer (`model_dump_json` / `response_model`) already covers throughput without extra response-class drift.
 
 ## FORBIDDEN
 

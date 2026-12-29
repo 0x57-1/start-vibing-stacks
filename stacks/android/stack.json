@@ -51,7 +51,10 @@
         "android-security-integrity",
         "android-persistence",
         "android-testing",
+        "android-performance",
+        "kotlin-coroutines-flow",
         "kotlin-android",
+        "mobile-device-loop",
         "mobile-exploratory-qa"
       ]
     }
@@ -76,7 +79,10 @@
     "android-security-integrity",
     "android-persistence",
     "android-testing",
+    "android-performance",
+    "kotlin-coroutines-flow",
     "kotlin-android",
+    "mobile-device-loop",
     "mobile-exploratory-qa"
   ],
   "requirements": []

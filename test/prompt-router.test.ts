@@ -464,6 +464,44 @@ test('mobile-exploratory-qa routes on react-native, ios, and android only', () =
   }
 });
 
+test('v3.25.0 Wave 2 skills route strictly on their intended stacks', () => {
+  const cases: Array<{ stack: string; wrongStack: string; prompt: string; skill: string }> = [
+    { stack: 'php', wrongStack: 'nodejs', prompt: 'run php artisan boost:install and use laravel/boost SearchDocs', skill: 'laravel-boost' },
+    { stack: 'php', wrongStack: 'python', prompt: 'build a laravel/ai agent with HasStructuredOutput and conversationBelongsTo guard', skill: 'laravel-ai-mcp' },
+    { stack: 'nodejs', wrongStack: 'php', prompt: 'implement ToolLoopAgent with Vercel AI SDK streamText and Output.object', skill: 'vercel-ai-sdk' },
+    { stack: 'nodejs', wrongStack: 'python', prompt: 'configure Better Auth drizzleAdapter with BETTER_AUTH_SECRET and trustedOrigins', skill: 'better-auth' },
+    { stack: 'nodejs', wrongStack: 'rust', prompt: 'deploy a Cloudflare Workers API with wrangler types, Durable Objects, and waitUntil', skill: 'cloudflare-workers' },
+    { stack: 'python', wrongStack: 'nodejs', prompt: 'configure pyproject.toml with ruff check and ty check using uv add', skill: 'python-astral-toolchain' },
+    { stack: 'python', wrongStack: 'nodejs', prompt: 'create a PydanticAI agent with RunContext, output_type, and UsageLimits', skill: 'pydantic-ai-agents' },
+    { stack: 'rust', wrongStack: 'nodejs', prompt: 'profile Rust binary with cargo flamegraph, cargo-bloat, and tokio-console', skill: 'rust-performance-profiling' },
+    { stack: 'rust', wrongStack: 'python', prompt: 'run cargo-fuzz and miri on our unsafe extern FFI parser crate', skill: 'rust-fuzzing-verification' },
+    { stack: 'android', wrongStack: 'ios', prompt: 'add Android Baseline Profiles and Macrobenchmark StartupTimingMetric with R8 full mode', skill: 'android-performance' },
+    { stack: 'android', wrongStack: 'ios', prompt: 'refactor ViewModel StateFlow with SharingStarted.WhileSubscribed and collectAsStateWithLifecycle', skill: 'kotlin-coroutines-flow' },
+    { stack: 'ios', wrongStack: 'android', prompt: 'fix Swift 6.2 Sendable data-race and actor reentrancy with @concurrent', skill: 'swift-concurrency' },
+    { stack: 'macos', wrongStack: 'android', prompt: 'profile SwiftUI hitches with xcrun xctrace, vmmap, and atos', skill: 'apple-profiling' },
+    { stack: 'ios', wrongStack: 'android', prompt: 'sync App Store Connect metadata and TestFlight upload via asc auth and .asc/workflow.json', skill: 'app-store-connect-cli' },
+    { stack: 'macos', wrongStack: 'ios', prompt: 'inspect MenuBarExtra AX tree and TCC permission with Peekaboo on macOS', skill: 'macos-gui-qa' },
+    { stack: 'react-native', wrongStack: 'nodejs', prompt: 'run agent-device @ref snapshot device loop on the local iOS Simulator', skill: 'mobile-device-loop' },
+  ];
+
+  for (const tc of cases) {
+    const ok = routePrompt(tc.prompt, tc.stack);
+    assert.ok(ok, `${tc.skill} should match on ${tc.stack}`);
+    assert.ok(
+      renderRouteDirective(ok!, 'claude').includes(`.claude/skills/${tc.skill}/SKILL.md`),
+      `${tc.skill} missing from ${tc.stack} directive`
+    );
+
+    const bad = routePrompt(tc.prompt, tc.wrongStack);
+    if (bad) {
+      assert.ok(
+        !renderRouteDirective(bad, 'claude').includes(tc.skill),
+        `${tc.skill} must NOT leak to ${tc.wrongStack}`
+      );
+    }
+  }
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

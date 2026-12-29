@@ -1,6 +1,6 @@
 ---
 name: phpunit-testing
-version: 2.0.2
+version: 2.1.0
 description: "PHP testing for 2026 — covers PHPUnit 12 (released 2025, foundation for Pest 4) and Pest 4 (March 2026: 20-30% faster, browser testing via Playwright, visual regression, smoke testing, sharding for CI parallelization, mutation testing). Includes Unit / Feature / Browser / Architecture test layout, AAA pattern, data providers / datasets, mocking, fixtures, dataset sharding, coverage thresholds. Invoke when authoring tests, choosing PHPUnit vs Pest, configuring sharding/parallel, or wiring CI test stages."
 ---
 
@@ -292,6 +292,10 @@ steps:
 ```
 
 Realistic 2026 baseline: **70% line coverage minimum**, 100% on Services / Domain layer, lower for Controllers (covered by feature tests anyway).
+
+## Agent-Optimized Output (`laravel/pao`)
+
+When running Pest or PHPUnit from AI coding agents (Claude Code, Cursor, Codex, Grok, Kimi), consider **`laravel/pao`** (`composer require --dev laravel/pao`) so verbose stack traces and passing dot-progress lines collapse into constant-size structured JSON (up to 99%+ fewer context tokens). It auto-activates when `CLAUDECODE`, `CURSOR_AGENT`, or `AI_AGENT` is present; inside Docker/Sail containers where host env vars aren't forwarded, pass `PAO_FORCE=true` for agent runs.
 
 ## Rules
 

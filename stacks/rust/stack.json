@@ -178,6 +178,8 @@
     "rust-security",
     "rust-ui-tui-tauri",
     "rust-testing",
+    "rust-performance-profiling",
+    "rust-fuzzing-verification",
     "docker-patterns",
     "podman-patterns",
     "tool-resilience",

@@ -1,6 +1,6 @@
 ---
 name: nextjs-app-router
-version: 1.6.0
+version: 1.7.0
 description: "Next.js App Router on React 19.3 + Tailwind CSS 4.3. Server Components by default, Flight CVE floors, server `fetch` vs client axios, `@tailwindcss/webpack`, parallel routes, Server Actions. Invoke when writing Next.js pages, layouts, or server components."
 ---
 
@@ -670,6 +670,14 @@ export async function createCheckout(raw: { priceId: string }) {
   return { url: checkout.url };
 }
 ```
+
+## High-Impact App Router Performance Rules
+
+1. **Zero RSC waterfalls:** initiate independent server queries with `Promise.all(...)` inside Server Components, or push slower queries into nested async children wrapped in `<Suspense fallback={<Skeleton />}>` so above-the-fold HTML streams immediately.
+2. **Per-request deduplication:** wrap shared server data loaders (current user, tenant config, feature flags) in `React.cache(...)` so layouts and nested pages share one query per request without prop-drilling.
+3. **Non-blocking post-response work:** move analytics logging, audit events, and cache-warm webhooks out of the response critical path with Next.js `after(() => ...)` instead of awaiting them before returning HTML/JSON.
+4. **Bundle & barrel control:** configure `experimental.optimizePackageImports` (or direct imports) for large icon/component libraries, keep heavy markdown/chart/editor libs strictly in dynamic client chunks, and defer third-party scripts past hydration.
+5. **Minimal RSC → Client serialization:** pass only the fields a Client Component renders — never serialize whole ORM rows, secrets, or unprojected relations across the `'use client'` boundary.
 
 ## FORBIDDEN
 
