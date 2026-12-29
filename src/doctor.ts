@@ -32,6 +32,7 @@ import {
   isMysqlMissingEnv,
   mcpExportNeedsUpdate,
   packageManifestNeedsUpdate,
+  readClaudeCrossSessionInbound,
   recentChangesDrifted,
   SVS_PEERS_MCP_ID,
 } from './targets/index.js';
@@ -1044,6 +1045,68 @@ export function checkWakeChannels(
       severity: 'ok',
       message: 'Claude Code: not installed on PATH (skipped)',
     });
+  }
+
+  // 1b. Claude Code inbound delivery policy (`crossSessionInbound` in ~/.claude/settings.json)
+  // Repo settings can only tighten (`hold`/`refuse`), never relax to `accept`.
+  const claudeActiveOrInstalled =
+    Boolean(envClaudeSock && isLiveSocketOrPipe(envClaudeSock)) ||
+    liveClaudeSessionSockets > 0 ||
+    hasBin('claude');
+  if (claudeActiveOrInstalled) {
+    const repoSettingsFiles = [
+      join(projectDir, '.claude', 'settings.json'),
+      join(projectDir, '.claude', 'settings.local.json'),
+    ];
+    let repoTightening: { file: string; value: string } | null = null;
+    for (const sf of repoSettingsFiles) {
+      const st = readClaudeCrossSessionInbound(sf);
+      if (st.value === 'hold' || st.value === 'refuse' || st.value === 'invalid') {
+        repoTightening = { file: relative(projectDir, sf), value: st.value };
+        break;
+      }
+    }
+    const userClaudeInbound = readClaudeCrossSessionInbound(join(home, '.claude', 'settings.json'));
+    if (repoTightening) {
+      checks.push({
+        id: 'wake.claude-inbound',
+        category: 'Wake',
+        severity: 'warn',
+        message: `Claude Code inbound policy: ${repoTightening.file} sets crossSessionInbound="${repoTightening.value}" (repo settings override user "accept" and hold/refuse wakes)`,
+        fix: `Remove "crossSessionInbound" from ${repoTightening.file} and set "crossSessionInbound": "accept" in ~/.claude/settings.json.`,
+      });
+    } else if (userClaudeInbound.value === 'accept') {
+      checks.push({
+        id: 'wake.claude-inbound',
+        category: 'Wake',
+        severity: 'ok',
+        message: 'Claude Code inbound policy: READY (~/.claude/settings.json crossSessionInbound="accept")',
+      });
+    } else if (userClaudeInbound.value === 'hold' || userClaudeInbound.value === 'refuse') {
+      checks.push({
+        id: 'wake.claude-inbound',
+        category: 'Wake',
+        severity: 'warn',
+        message: `Claude Code inbound policy: ~/.claude/settings.json sets crossSessionInbound="${userClaudeInbound.value}" (cross-CLI wakes from Grok/Codex/Kimi will be held or refused)`,
+        fix: 'Set "crossSessionInbound": "accept" in ~/.claude/settings.json (or `/config → Messaging → Messages from your other sessions → Always deliver`).',
+      });
+    } else if (userClaudeInbound.value === 'invalid') {
+      checks.push({
+        id: 'wake.claude-inbound',
+        category: 'Wake',
+        severity: 'warn',
+        message: 'Claude Code inbound policy: ~/.claude/settings.json has an unrecognized or malformed crossSessionInbound value (Claude fails closed to hold)',
+        fix: 'Set "crossSessionInbound": "accept" (valid values: "accept", "hold", "refuse") in ~/.claude/settings.json.',
+      });
+    } else {
+      checks.push({
+        id: 'wake.claude-inbound',
+        category: 'Wake',
+        severity: 'warn',
+        message: 'Claude Code inbound policy: ~/.claude/settings.json lacks "crossSessionInbound": "accept" — BypassMode sessions hold wakes from Grok/Codex/Kimi behind a confirmation prompt',
+        fix: 'Run `npx --yes start-vibing-stacks@latest migrate --apply` or set "crossSessionInbound": "accept" in ~/.claude/settings.json (`/config → Messaging → Messages from your other sessions`).',
+      });
+    }
   }
 
   // 2. OpenAI Codex CLI (`codex queue --thread` >= 0.149.0)

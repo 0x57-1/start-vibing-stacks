@@ -56,6 +56,11 @@ import {
   AGENTS_SKILLS_NATIVE_REL,
 } from './agents-skills.js';
 import {
+  exportClaudeUserConfig,
+  claudeUserConfigNeedsUpdate,
+  CLAUDE_USER_CONFIG_VERSION,
+} from './claude-user-config.js';
+import {
   exportGrokUserConfig,
   grokUserConfigNeedsUpdate,
   GROK_USER_CONFIG_VERSION,
@@ -81,6 +86,7 @@ export interface SyncTargetsOptions {
   forceKimiLocal?: boolean;
   forceGrokSkills?: boolean;
   forceHooksExport?: boolean;
+  forceClaudeUserConfig?: boolean;
   forceGrokUserConfig?: boolean;
   forceGrokAgents?: boolean;
   updateIfNeeded?: boolean;
@@ -142,6 +148,11 @@ export interface SyncTargetsResult {
     grokCompatUpdated: boolean;
     codexHooksWritten: boolean;
     cursorHooksWritten: boolean;
+    version: string;
+    skippedReason?: string;
+  };
+  claudeUserConfig: {
+    written: boolean;
     version: string;
     skippedReason?: string;
   };
@@ -399,6 +410,22 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
         skippedReason: syncHooks ? 'Hooks export current' : 'skipped (target=claude)',
       };
 
+  const syncClaudeUser = target === 'all' || target === 'claude';
+  const shouldWriteClaudeUser =
+    syncClaudeUser &&
+    (opts.forceClaudeUserConfig === true ||
+      (updateIfNeeded && claudeUserConfigNeedsUpdate()));
+  const claudeUserConfig = shouldWriteClaudeUser
+    ? exportClaudeUserConfig({ force: opts.forceClaudeUserConfig === true })
+    : {
+        written: false,
+        version: CLAUDE_USER_CONFIG_VERSION,
+        path: '',
+        skippedReason: syncClaudeUser
+          ? 'Claude crossSessionInbound current'
+          : 'skipped (target≠claude/all)',
+      };
+
   const syncGrokUser = target === 'all' || target === 'grok';
   const shouldWriteGrokUser =
     syncGrokUser &&
@@ -543,6 +570,12 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
     manifest.hooksExport = prev.hooksExport;
   }
 
+  if (claudeUserConfig.written || !claudeUserConfigNeedsUpdate()) {
+    manifest.claudeUserConfig = { version: CLAUDE_USER_CONFIG_VERSION };
+  } else if (prev?.claudeUserConfig) {
+    manifest.claudeUserConfig = prev.claudeUserConfig;
+  }
+
   if (grokUserConfig.written || !grokUserConfigNeedsUpdate()) {
     manifest.grokUserConfig = { version: GROK_USER_CONFIG_VERSION };
   } else if (prev?.grokUserConfig) {
@@ -593,6 +626,11 @@ export function syncTargets(projectDir: string, opts: SyncTargetsOptions = {}): 
     },
     grokSkills,
     hooksExport,
+    claudeUserConfig: {
+      written: claudeUserConfig.written,
+      version: claudeUserConfig.version,
+      skippedReason: claudeUserConfig.skippedReason,
+    },
     grokUserConfig: {
       written: grokUserConfig.written,
       version: grokUserConfig.version,

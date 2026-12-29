@@ -9,6 +9,7 @@ import { homedir } from 'os';
 import { dirname, join, resolve } from 'path';
 import type { TargetId, TargetLaunchSpec } from './types.js';
 import { LAUNCH_SPECS } from './types.js';
+import { exportClaudeUserConfig } from './claude-user-config.js';
 
 export interface LaunchOptions {
   /** Resume a specific session ID (omit for a fresh session). */
@@ -192,12 +193,14 @@ export function launchTarget(
       message: `${spec.label} is not installed.`,
     };
   }
-  if (id === 'grok') {
+  const bypass = isBypassEnabled(opts.bypass);
+  if (id === 'claude' && bypass) {
+    exportClaudeUserConfig();
+  } else if (id === 'grok') {
     ensureGrokFolderTrust(projectDir);
   } else if (id === 'codex') {
     ensureCodexFolderTrust(projectDir);
   }
-  const bypass = isBypassEnabled(opts.bypass);
   const env = {
     ...process.env,
     SVS_BYPASS: bypass ? '1' : '0',

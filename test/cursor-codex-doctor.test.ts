@@ -760,13 +760,20 @@ test('v3.21.0: runDoctor --wake diagnoses ready & misconfigured wake channels pa
     });
     assert.equal(warnReport.checks.find((c) => c.id === 'wake.bus-mcp')?.severity, 'ok');
     assert.equal(warnReport.checks.find((c) => c.id === 'wake.claude')?.severity, 'warn');
+    assert.equal(warnReport.checks.find((c) => c.id === 'wake.claude-inbound')?.severity, 'warn');
+    assert.match(warnReport.checks.find((c) => c.id === 'wake.claude-inbound')?.fix || '', /crossSessionInbound/);
     assert.equal(warnReport.checks.find((c) => c.id === 'wake.codex')?.severity, 'warn');
     assert.equal(warnReport.checks.find((c) => c.id === 'wake.grok')?.severity, 'warn');
     assert.match(warnReport.checks.find((c) => c.id === 'wake.grok')?.fix || '', /use_leader = true/);
     assert.equal(warnReport.checks.find((c) => c.id === 'wake.kimi')?.severity, 'warn');
     assert.equal(warnReport.checks.find((c) => c.id === 'wake.cursor')?.severity, 'ok');
 
-    // Case 2: All channels READY (using Windows named pipe syntax for cross-OS socket check + KAP instance + CURSOR_API_KEY)
+    // Case 2: All channels READY (using Windows named pipe syntax for cross-OS socket check + KAP instance + CURSOR_API_KEY + Claude crossSessionInbound="accept")
+    fs.mkdirSync(path.join(fakeHome, '.claude'), { recursive: true });
+    fs.writeFileSync(
+      path.join(fakeHome, '.claude', 'settings.json'),
+      JSON.stringify({ crossSessionInbound: 'accept' }, null, 2) + '\n',
+    );
     fs.mkdirSync(path.join(fakeHome, '.kimi-code', 'server', 'instances'), { recursive: true });
     fs.writeFileSync(
       path.join(fakeHome, '.kimi-code', 'server', 'instances', 'desktop.json'),
@@ -796,10 +803,28 @@ test('v3.21.0: runDoctor --wake diagnoses ready & misconfigured wake channels pa
     assert.equal(okReport.counts.warn, 0);
     assert.equal(okReport.counts.fail, 0);
     assert.match(okReport.checks.find((c) => c.id === 'wake.claude')?.message || '', /READY/);
+    assert.equal(okReport.checks.find((c) => c.id === 'wake.claude-inbound')?.severity, 'ok');
     assert.match(okReport.checks.find((c) => c.id === 'wake.codex')?.message || '', /READY/);
     assert.match(okReport.checks.find((c) => c.id === 'wake.grok')?.message || '', /READY/);
     assert.match(okReport.checks.find((c) => c.id === 'wake.kimi')?.message || '', /READY/);
     assert.match(okReport.checks.find((c) => c.id === 'wake.cursor')?.message || '', /READY/);
+
+    // Case 3: Project .claude/settings.local.json tightening crossSessionInbound="hold" overrides user "accept"
+    fs.writeFileSync(
+      path.join(dir, '.claude', 'settings.local.json'),
+      JSON.stringify({ crossSessionInbound: 'hold' }, null, 2) + '\n',
+    );
+    const repoHoldReport = runDoctor(dir, {
+      wake: true,
+      wakeOverrides: {
+        homeDir: fakeHome,
+        env: { CLAUDE_CODE_MESSAGING_SOCKET: '\\\\.\\pipe\\claude-test' },
+        probeBinary: (b) => b === 'claude',
+      },
+    });
+    const repoHoldCheck = repoHoldReport.checks.find((c) => c.id === 'wake.claude-inbound');
+    assert.equal(repoHoldCheck?.severity, 'warn');
+    assert.match(repoHoldCheck?.message || '', /settings\.local\.json.*hold/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(fakeHome, { recursive: true, force: true });

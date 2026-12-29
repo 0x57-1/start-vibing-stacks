@@ -52,6 +52,7 @@ export interface SvsManifest {
   kimiLocal?: { version: string };
   grokSkills?: { version: string };
   hooksExport?: { version: string };
+  claudeUserConfig?: { version: string };
   grokUserConfig?: { version: string };
   grokAgents?: { version: string };
 }

@@ -1,6 +1,6 @@
 ---
 name: multi-instance-coordination
-version: 1.6.0
+version: 1.6.1
 description: >
   Coordination when multiple Claude / Codex / Cursor / Grok / Kimi sessions share a project folder.
   Shared bus under `.claude/state/`, `@role` addressing, active cross-session wake-up (`peers.ts notify|ask|reply`),
@@ -37,7 +37,7 @@ Need divergent long-lived branches? **`git worktree add`** so each session has i
 
 | Target | Active wake transport (starts a new turn if idle) | Fallback when unavailable |
 |---|---|---|
-| **Claude Code** | `CLAUDE_CODE_MESSAGING_SOCKET` (+ optional `CLAUDE_CODE_MESSAGING_TOKEN`) | SVS inbox (next prompt/tool) |
+| **Claude Code** | `CLAUDE_CODE_MESSAGING_SOCKET` (+ optional `CLAUDE_CODE_MESSAGING_TOKEN`; set `"crossSessionInbound": "accept"` in `~/.claude/settings.json` for direct delivery into BypassMode sessions) | SVS inbox (next prompt/tool) |
 | **Codex CLI** | `codex queue --thread <id> --message "..."` (+ `--resume` retry) | SVS inbox (next prompt/tool) |
 | **Grok Build** | `~/.grok/leader.sock` ACP `x.ai/session/interjection` (`use_leader = true` / `grok --leader`) | SVS inbox (next prompt/tool) |
 | **Kimi Code** | Local KAP server (`~/.kimi-code/server/instances/*.json` + `server.token` → `POST /api/v1/sessions/{id}/prompts`) | SVS inbox (next prompt/tool) |

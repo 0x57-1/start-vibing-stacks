@@ -7,6 +7,11 @@ import { spawnSync } from 'node:child_process';
 
 import { RETIRED_REL_PATHS } from '../src/memories-canon.js';
 import { ensureCliUseLeader, exportGrokUserConfig, grokUserCompatBlock } from '../src/targets/grok-user-config.js';
+import {
+  claudeUserConfigNeedsUpdate,
+  exportClaudeUserConfig,
+  readClaudeCrossSessionInbound,
+} from '../src/targets/claude-user-config.js';
 import { exportGrokHooks, GROK_HOOKS_REL } from '../src/targets/hooks-export.js';
 import {
   buildPostCompactRestore,
@@ -209,5 +214,66 @@ test('Grok user config and hooks export include compaction threshold, memory, le
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('exportClaudeUserConfig enables crossSessionInbound="accept" non-destructively and respects opt-outs', () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'svs-claude-home-'));
+  const settingsPath = join(fakeHome, '.claude', 'settings.json');
+  const prevEnv = process.env['SVS_CLAUDE_CROSS_SESSION_INBOUND'];
+  try {
+    delete process.env['SVS_CLAUDE_CROSS_SESSION_INBOUND'];
+
+    // 1. Missing file -> needs update -> creates with crossSessionInbound: "accept"
+    assert.equal(claudeUserConfigNeedsUpdate(fakeHome), true);
+    const created = exportClaudeUserConfig({ homeDir: fakeHome });
+    assert.equal(created.written, true);
+    assert.equal(created.value, 'accept');
+    assert.equal(readClaudeCrossSessionInbound(settingsPath).value, 'accept');
+    assert.equal(claudeUserConfigNeedsUpdate(fakeHome), false);
+
+    // 2. Idempotent second call -> no-op
+    const second = exportClaudeUserConfig({ homeDir: fakeHome });
+    assert.equal(second.written, false);
+
+    // 3. Preserves existing user keys when merging into an existing settings.json
+    writeFileSync(
+      settingsPath,
+      JSON.stringify({ model: 'opus', skipDangerousModePermissionPrompt: true }, null, 2) + '\n'
+    );
+    assert.equal(claudeUserConfigNeedsUpdate(fakeHome), true);
+    const merged = exportClaudeUserConfig({ homeDir: fakeHome });
+    assert.equal(merged.written, true);
+    const afterMerge = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    assert.equal(afterMerge.model, 'opus');
+    assert.equal(afterMerge.skipDangerousModePermissionPrompt, true);
+    assert.equal(afterMerge.crossSessionInbound, 'accept');
+
+    // 4. Respects explicit user "hold" and "refuse" opt-outs (never overwrites)
+    for (const optOutVal of ['hold', 'refuse'] as const) {
+      writeFileSync(settingsPath, JSON.stringify({ crossSessionInbound: optOutVal }, null, 2) + '\n');
+      assert.equal(claudeUserConfigNeedsUpdate(fakeHome), false);
+      const skipped = exportClaudeUserConfig({ homeDir: fakeHome, force: true });
+      assert.equal(skipped.written, false);
+      assert.equal(readClaudeCrossSessionInbound(settingsPath).value, optOutVal);
+    }
+
+    // 5. Fails open without corrupting malformed JSON
+    writeFileSync(settingsPath, '{ malformed json');
+    assert.equal(claudeUserConfigNeedsUpdate(fakeHome), false);
+    const bad = exportClaudeUserConfig({ homeDir: fakeHome, force: true });
+    assert.equal(bad.written, false);
+    assert.equal(readFileSync(settingsPath, 'utf8'), '{ malformed json');
+
+    // 6. Respects SVS_CLAUDE_CROSS_SESSION_INBOUND=0 env opt-out
+    writeFileSync(settingsPath, JSON.stringify({ model: 'opus' }) + '\n');
+    process.env['SVS_CLAUDE_CROSS_SESSION_INBOUND'] = '0';
+    assert.equal(claudeUserConfigNeedsUpdate(fakeHome), false);
+    const envSkipped = exportClaudeUserConfig({ homeDir: fakeHome, force: true });
+    assert.equal(envSkipped.written, false);
+  } finally {
+    if (prevEnv === undefined) delete process.env['SVS_CLAUDE_CROSS_SESSION_INBOUND'];
+    else process.env['SVS_CLAUDE_CROSS_SESSION_INBOUND'] = prevEnv;
+    rmSync(fakeHome, { recursive: true, force: true });
   }
 });

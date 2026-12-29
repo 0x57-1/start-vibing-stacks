@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-28 · main · v3.22.2
+Enabled direct cross-CLI `svs-peers` wake delivery into Claude Code BypassMode sessions without the `"Held message from another session"` confirmation modal: added `claude-user-config.ts` (`1.0.0`, wired into `syncTargets`, `status`, `migrate`, and BypassMode `launchTarget('claude')`) to non-destructively set `"crossSessionInbound": "accept"` in `~/.claude/settings.json` (respecting explicit `"hold"`/`"refuse"` opt-outs and `SVS_CLAUDE_CROSS_SESSION_INBOUND=0`); added `wake.claude-inbound` check in `svs doctor --wake` (flagging unset policy and repo `.claude/settings*.json` tightening overrides) and updated `multi-instance-coordination` (`1.6.1`).
+
 ### 2026-12-28 · main · v3.22.1
 Fixed two real-world `svs-peers` multi-instance gaps: (1) `grok-user-config.ts` (`1.3.0`) now enables `[cli] use_leader = true` in `~/.grok/config.toml` (clean merge without duplicating `[cli]`, respecting explicit `use_leader = false` opt-out) so new Grok sessions expose `~/.grok/leader.sock` for active wake-up; (2) `svs-run.mjs`, `svs-bridge.mjs`, `svs-mcp.mjs`, `_state.ts`, and `peers.ts` (`2.2.0`) propagate `SVS_HOST_PPID` and match `CLAUDE_CODE_MESSAGING_SOCKET` + host PID / `<pid>.sock` before targetHint fallback so concurrent Claude Code windows never misroute replies.
 
@@ -56,9 +59,6 @@ Closed every Round 3 4-model audit finding (Claude Opus 5.6, GPT 6.3 Astra, Grok
 
 ### 2026-12-27 · main · v3.18.1
 Closed the remaining P1/P2 findings from Claude Opus 5.6's empirical Round 2 Rust compilation audit (`cargo clippy`/`cargo deny`): added conditional Linux Tauri v2 system libraries (`libwebkit2gtk-4.1-dev`, etc.) in `stacks/rust/workflows/ci.yml`, added `checks: write` in `stacks/rust/workflows/security.yml`, allowed `CC0-1.0` (`rhai`/`tiny-keccak`) in `rust-security` `deny.toml` (v1.2.1), switched `rust-persistence` (v1.1.1) to `#[expect(unsafe_code, reason = ...)]`, updated `toml = "1.2"` in `rust-workspace` (v1.2.1), refined `rust-code-organization` (v1.0.1 — `TenantSlug` `TryFrom`, `cargo-vet` wording, `M-SMALLER-CRATES` note), and widened `prompt-router.ts` (v2.13.1) for natural EN/PT module/crate refactor phrases.
-
-### 2026-12-27 · main · v3.18.0
-Hardened the `rust` stack after a 2-round multi-model audit (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7) with live `rustc`/`clippy`/`cargo-deny` verification: shipped `rust-code-organization` (v1.0.0 — Microsoft Pragmatic Rust Guidelines + Rust API Guidelines + `cargo-machete`/`cargo-hakari`/`cargo-semver-checks`/`cargo-vet`/`secrecy`/`camino`/`etcetera`/`figment`/`bon`/`rstest`); fixed `xtask check-deps` (`--filter-platform` host-tuple + `.as_ref()`), `clippy.toml`, `[lints] workspace = true`, `undocumented_unsafe_blocks`, `TimeoutLayer::with_status_code`, `reqwest 0.13` `rustls`, `sqlite-vec` `rc == SQLITE_OK`, Tauri `State<'_, Arc<...>>`, and `deny.toml`; upgraded `rust-dev.mjs` (v1.2.1), `check-rust-security.mjs` (v1.2.1), `ci.yml`/`security.yml` (`--strict`, `src-tauri/`), `detector.ts`, `doctor.ts`, `ratatui` non-web isolation, `tauri-v2` 5-target React parity, `prompt-router.ts` (v2.13.0), `security-auditor` (v2.12.0), and `policy-pack` (v2.15.0).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

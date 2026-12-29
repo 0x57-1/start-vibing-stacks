@@ -23,6 +23,11 @@ import {
   CURSOR_HOOKS_REL,
   HOOKS_EXPORT_VERSION,
 } from './hooks-export.js';
+import {
+  claudeUserConfigNeedsUpdate,
+  claudeUserSettingsPath,
+  readClaudeCrossSessionInbound,
+} from './claude-user-config.js';
 import { grokUserConfigNeedsUpdate, GROK_USER_CONFIG_VERSION } from './grok-user-config.js';
 import { grokAgentsNeedsUpdate, GROK_AGENTS_REL, GROK_AGENTS_VERSION } from './grok-agents.js';
 import { isBinaryOnPath } from './launch.js';
@@ -140,6 +145,18 @@ export function collectTargetsStatus(projectDir: string): TargetStatusLine[] {
         : hooks.outdated
           ? `outdated → ${HOOKS_EXPORT_VERSION}`
           : `ok (${GROK_HOOKS_REL}, ${CODEX_HOOKS_REL}, ${CURSOR_HOOKS_REL}; export ${manifest?.hooksExport?.version ?? HOOKS_EXPORT_VERSION})`,
+  });
+
+  const claudeInboundStale = claudeUserConfigNeedsUpdate();
+  const claudeInboundState = readClaudeCrossSessionInbound(claudeUserSettingsPath());
+  lines.push({
+    id: 'Claude user inbound',
+    ok: !claudeInboundStale,
+    detail: claudeInboundStale
+      ? 'pending → ~/.claude/settings.json crossSessionInbound="accept"'
+      : claudeInboundState.value === 'hold' || claudeInboundState.value === 'refuse'
+        ? `ok (~/.claude crossSessionInbound="${claudeInboundState.value}" — user opt-out)`
+        : 'ok (~/.claude crossSessionInbound="accept")',
   });
 
   const userCompatStale = grokUserConfigNeedsUpdate();

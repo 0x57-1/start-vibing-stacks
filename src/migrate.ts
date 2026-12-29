@@ -1754,6 +1754,16 @@ export async function runMigrate(projectDir: string, opts: MigrateOptions): Prom
   ) {
     ui.info(`targets hooks: ${sync.hooksExport.skippedReason}`);
   }
+  if (sync.claudeUserConfig.written) {
+    ui.success(
+      `targets: ~/.claude/settings.json crossSessionInbound = "accept" (active peer wake without hold prompt)`
+    );
+  } else if (
+    sync.claudeUserConfig.skippedReason &&
+    (migrateTarget === 'all' || migrateTarget === 'claude')
+  ) {
+    ui.info(`targets Claude user config: ${sync.claudeUserConfig.skippedReason}`);
+  }
   if (sync.grokUserConfig.written) {
     ui.success(
       `targets: ~/.grok/config.toml SVS:COMPAT (disable Claude MCP dump + vercel plugin) svs-version ${sync.grokUserConfig.version}`

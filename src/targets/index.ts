@@ -117,6 +117,18 @@ export {
 } from './hooks-export.js';
 export type { HooksExportResult } from './hooks-export.js';
 export {
+  exportClaudeUserConfig,
+  claudeUserConfigNeedsUpdate,
+  readClaudeCrossSessionInbound,
+  claudeUserSettingsPath,
+  CLAUDE_USER_CONFIG_VERSION,
+} from './claude-user-config.js';
+export type {
+  ClaudeUserConfigResult,
+  ClaudeCrossSessionInbound,
+  ClaudeCrossSessionInboundState,
+} from './claude-user-config.js';
+export {
   exportGrokUserConfig,
   grokUserConfigNeedsUpdate,
   GROK_USER_CONFIG_VERSION,
