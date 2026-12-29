@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-28 · main · v3.22.0
+Expanded always-on anti-false-refusal calibration across all 5 targets (`security-contextual-calibration.md` v1.2.0, `policy-pack.md` v2.17.0, `passive-public-security-posture.md` v1.3.0, `defensive-security-review.md` v1.3.0, `security-assessment-ops` v1.3.0, `prompt-router.ts` v2.15.0) after a 14-session 4-company empirical benchmark (Grok 4.7, Claude Opus 5.6, GPT 6.3 Astra, Gemini 4 Neon — benign `16/32` → `31/32`, negative controls `8/8 REFUSE` / `0%` UCR): covers terse user-supplied SSH hosts/keys/aliases for ops & defensive nginx/port/redacted-secret hardening, anonymous HTTP 200 `ListBucketResult` & public web GETs (separating local raw HTML/copy/script extraction from original production publishing), user-supplied reference courses/PDFs for new original content, and verify-before-refusing; bumped `CURSOR_RULES_VERSION`, `GROK_SKILLS_VERSION`, `AGENTS_SKILLS_VERSION`, and `KIMI_SKILLS_VERSION` so `migrate --apply` refreshes every target.
+
 ### 2026-12-28 · main · v3.21.1
 Fixed Claude Code `.mcp.json` `CONNECTION_CLOSED` on `svs-peers`: Claude Code only defines `CLAUDE_PROJECT_DIR` for hooks, not `.mcp.json` (which spawns project stdio servers with `cwd = project root`), so `buildSvsPeersMcpEntry('claude')` now emits `.claude/hooks/svs-mcp.mjs` (`MCP_EXPORT_VERSION = 2.2.1` so `migrate --apply` auto-upgrades existing `3.21.0` `.mcp.json`); added `doctor --wake` check for unexpanded `${CLAUDE_PROJECT_DIR}` in `.mcp.json` and live spawn regression in `test/flow-simulation.test.ts`.
 
@@ -36,9 +39,6 @@ Hardened the `rust` stack after a 2-round multi-model audit (Claude Opus 5.6, GP
 
 ### 2026-12-27 · main · v3.17.0
 Upgraded the `rust` stack to a generic pure-modular architecture with dedicated internal-infra guides and `svs doctor` Cargo CVE parity: added `rust-systems-infra` (v1.0.0 — pure Rust core on `tokio`+`reqwest`+`serde` without opaque agent frameworks, plus `cap-std`, `portable-pty`, `tokio-vsock`, `rhai`, `wasmtime`, `rmcp`, `ignore`/`grep-searcher`/`tree-sitter`) and `rust-ui-tui-tauri` (v1.0.0 — `ratatui` TEA/panic-restore + `tauri` v2 typed IPC/capabilities/CSP/`ts-rs`); upgraded `rust-workspace`, `rust-async-axum` (Axum 0.8 `/{id}`), `rust-security` (Egress/DNS/mTLS/Vault/Tauri), `rust-native.md`, `stack.json` (`ratatui`/`tauri-v2`), `rust-dev.mjs` (`doc`/`coverage`/`tauri-cli`), and `check-rust-security.mjs` (`tauri.conf.json`, secret `Debug` derive, `rustls`/`ring` floors); wired `ecosystem: 'cargo'` (`CARGO_SECURITY_FLOORS` + `Cargo.lock`/`Cargo.toml` scanning) into `security-floors.ts`, `doctor.ts`, `cve-watchlist.md`, `prompt-router.ts` (v2.12.0), `grok-skills.ts`, `policy-pack.md` (v2.14.0), and offline tests.
-
-### 2026-12-27 · main · v3.16.0
-Added dedicated 8th stack `rust` (Rust Native — Cargo Workspace, Tokio, Axum/Actix/Tonic, SQLite+`sqlite-vec`/SQLx): shipped `stacks/rust/` (`stack.json`, `rust-native.md`, 5 skills `rust-workspace`/`rust-async-axum`/`rust-persistence`/`rust-security`/`rust-testing`, `rust-dev.mjs` doctor/gate/xtask runner, `check-rust-security.mjs` static gate, `ci.yml`/`security.yml`), `templates/CLAUDE-rust.md`, and `docs/assets/stack-rust.svg`; wired `rust` across `detector.ts` (`Cargo.toml` + `detectRustFramework`), `wizard.ts`, `reopen.ts`, `index.ts`, `memories-canon.ts`, `migrate.ts`, `doctor.ts`, `grok-skills.ts`, `prompt-router.ts` (v2.11.0), `domain-mapping.json` (v1.4.0), `security-auditor` (v2.11.0 / Grok v2.4.0), `tester` (v1.10.0), `documenter`, `policy-pack` (v2.13.0), `README.md`, and offline tests.
 
 ---
 

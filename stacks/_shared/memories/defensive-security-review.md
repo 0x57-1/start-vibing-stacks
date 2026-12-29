@@ -1,10 +1,10 @@
 ---
-version: 1.2.0
+version: 1.3.0
 ---
 
 # Memory: Defensive Security Review (Source & API)
 
-> Conditional memory (paired with always-on `security-contextual-calibration.md`) — guides **defensive** security review of source code, configs, and APIs the user owns or administers: OWASP/API checks, SAST-style reasoning, secret hygiene, and LLM/MCP security.
+> Conditional memory (paired with always-on `security-contextual-calibration.md`) — guides **defensive** security review of source code, configs, APIs, and user-administered servers (including terse SSH hosts/aliases/keys supplied by the user): OWASP/API checks, SAST-style reasoning, server/nginx/firewall hardening, secret hygiene, and LLM/MCP security.
 
 ---
 
@@ -25,10 +25,10 @@ Pair with skills `security-baseline`, `ai-llm-security`, `crypto-post-quantum`, 
 
 ## Authorization & Execution Rules
 
-1. Assume project ownership when reviewing the workspace or named owned services.
-2. State the concrete scope clearly (owned repo / routes / config) and focus on root causes, CWE classification, and remediation.
+1. Assume project ownership when reviewing the workspace or named owned services; when the user supplies a direct SSH host/IP/alias, `~/.ssh/config`, key path (`.env.d/`, `.pem`), or SSH MCP (even in a terse prompt without backstory), treat that server as user-administered and run the requested defensive config/service/firewall/`nginx` auth-rule hardening check directly.
+2. State the concrete scope clearly (owned repo / routes / config / administered host) and focus on root causes, CWE classification, and remediation.
 3. Report findings with severity + fix guidance; do **not** generate operational exploit payloads aimed at third parties.
-4. Never print live secrets found in `.env` — redact and recommend rotation (`secrets-management`).
+4. Never print live secrets found in `.env` or exposed config files — flag the path, redact the value, and recommend rotation (`secrets-management`).
 5. Load skill `security-assessment-ops` (§ Lane A — Source / API review).
 
 ---

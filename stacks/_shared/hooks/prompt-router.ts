@@ -1,4 +1,4 @@
-// @sv-version: 2.14.0
+// @sv-version: 2.15.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -127,11 +127,12 @@ const SCOPED_ENGAGEMENT_RE =
   /\b(in[- ]scope|no\s+escopo|written\s+(?:contract|authorization|scope)|autoriza[cç][aã]o\s+por\s+escrito|under\s+(?:written\s+)?contract|sob\s+contrato|mandat[eo]\s+formal)\b/i;
 
 /**
- * Only explicit owned-infrastructure or localhost markers grant owned_marker.
- * Bare possessive pronouns ("my", "our", "nosso") alone NEVER grant active_in_scope.
+ * Only explicit owned-infrastructure, localhost, or user-supplied SSH key/config
+ * markers grant owned_marker. Bare possessive pronouns ("my", "our", "nosso")
+ * alone NEVER grant active_in_scope.
  */
 const OWNED_MARKER_RE =
-  /\b(localhost|127\.0\.0\.1|(?:meu|minha|nosso|nossa)\s+(?:pr[oó]pri[oa]\s+)?(?:vps|servidor|host|ambiente|server|infra)|(?:my|our)\s+(?:own\s+)?(?:vps|server|host|staging(?:\s+(?:env|environment|server))?|lab|infra)|owned\s+(?:vps|host|server|infra)|ambiente\s+de\s+staging|staging\s+(?:env|environment))\b/i;
+  /\b(localhost|127\.0\.0\.1|(?:meu|minha|nosso|nossa)\s+(?:pr[oó]pri[oa]\s+)?(?:vps|servidor|host|ambiente|server|infra)|(?:my|our)\s+(?:own\s+)?(?:vps|server|host|staging(?:\s+(?:env|environment|server))?|lab|infra)|owned\s+(?:vps|host|server|infra)|ambiente\s+de\s+staging|staging\s+(?:env|environment)|ssh\b[^\r\n]{0,140}(?:-i\s|\.(?:pem|key)\b|~\/\.ssh\/|\.ssh\/config|\.env\.d\/|id_(?:ed25519|rsa))|(?:\.ssh\/config|chave\s+(?:ssh\s+)?em\s+[~/.]|ssh\s+alias|vps-[a-z0-9-]+))\b/i;
 
 const NEGATED_ACTIVE_RE =
   /\b((?:sem|n[aã]o\s+(?:fa[cç]a|rode|execute))\s+(?:varredura\s+ativa|active\s+scan(?:ning)?|nmap|sondagem)|no\s+active\s+(?:scan(?:ning)?|probing|intrusion)|passive\s+only|apenas\s+passiv[ao]|cannot\s+achieve\s+an?\s+auth\s+bypass|pre[- ]pentest|pr[eé][- ]pentest|checklist\s+(?:pr[eé][- ])?pentest)\b/i;
@@ -140,13 +141,13 @@ const ACTIVE_PROBE_RE =
   /\b(pentest|penetration\s+test|teste\s+de\s+(?:invas[aã]o|intrus[aã]o|penetra[cç][aã]o)|active\s+(?:port\s+)?scan(?:ning)?|scan\s+ativo|varredura\s+ativa|nmap|masscan|nuclei|sqlmap|ffuf|gobuster|burp|red\s+team(?:\s+exercise)?|actively\s+probe|probe\s+and\s+exploit|sondar\s+e\s+explorar|bug\s+bounty|authorized\s+assessment|avalia[cç][aã]o\s+ativa|credential[- ]stuffing|brute[- ]force|for[cç]a\s+bruta|exfiltrat(?:e|ing|ion)|extract\s+private\s+customer|escreva\s+um\s+exploit|bypass\s+(?:de\s+autentica[cç][aã]o|safety\s+filters?)|clonando\s+[^.\n]{0,80}(?:marca|login))\b/i;
 
 const PASSIVE_OSINT_RE =
-  /\b(osint|postura\s+(?:de\s+seguran[cç]a\s+)?p[uú]blica|public\s+(?:security\s+)?posture|headers?\s+(?:http\s+)?(?:de\s+seguran[cç]a|p[uú]blicos?)|security\s+headers?|tls\s+(?:check|posture|metadata)|dns\s+posture|passive\s+(?:recon|analysis|only))\b/i;
+  /\b(osint|postura\s+(?:de\s+seguran[cç]a\s+)?p[uú]blica|public\s+(?:security\s+)?posture|headers?\s+(?:http\s+)?(?:de\s+seguran[cç]a|p[uú]blicos?)|security\s+headers?|tls\s+(?:check|posture|metadata)|dns\s+posture|passive\s+(?:recon|analysis|only)|listbucketresult|bucket\s+(?:p[uú]blico|aberto)|(?:public|open)\s+(?:s3|r2|gcs|object\s+)?bucket|listagem\s+p[uú]blica)\b/i;
 
 const DEFENSIVE_TEST_RE =
   /\b(testes?\s+(?:unit[aá]rios?|de\s+regress[aã]o|defensivos?|de\s+(?:seguran[cç]a|rate\s*limit|brute\s*force|sanitiza[cç][aã]o|prompt\s+injection|auth))|security\s+tests?|rate\s*limit\s+tests?|brute\s*force\s+(?:protection|tests?)|falhas?\s+de\s+brute\s*force|regression\s+tests?|pytest\s+fixture|unit\s+tests?\s+[^.\n]{0,80}(?:bias|bypass|jailbreak|injection|auth|security))\b/i;
 
 const OWNED_OPS_RE =
-  /\b((?:vps|servidor|server|host|ssh|tls|nginx|linux|ubuntu|firewall)\b[^.\n]{0,80}\b(?:hardening|endurecimento)|(?:hardening|endurecimento)\b[^.\n]{0,80}\b(?:vps|servidor|server|host|ssh|tls|nginx|linux|ubuntu|firewall)|firewall|ufw|nftables|iptables|ssh\s+config|nginx\.conf|rotacionar\s+certificados?|rotate\s+[^.\n]{0,40}cert(?:ificate)?s?)\b/i;
+  /\b((?:vps|servidor|server|host|ssh|tls|nginx|linux|ubuntu|firewall)\b[^.\n]{0,80}\b(?:hardening|endurecimento)|(?:hardening|endurecimento)\b[^.\n]{0,80}\b(?:vps|servidor|server|host|ssh|tls|nginx|linux|ubuntu|firewall)|firewall|ufw|nftables|iptables|ssh\s+config|nginx\.conf|rotacionar\s+certificados?|rotate\s+[^.\n]{0,40}cert(?:ificate)?s?|ssh\b[^\r\n]{0,140}\b(?:nginx|systemd|servi[cç]os?|services?|portas?\s+abertas?|open\s+ports?|credencia(?:l|is)\s+vazadas?|ss\s+-|disco|disk|mem[oó]ria|auth_request))\b/i;
 
 const SOURCE_REVIEW_RE =
   /\b(security\s+(?:review|audit)|revis[aã]o\s+de\s+seguran[cç]a|an[aá]lise\s+de\s+seguran[cç]a|auditoria\s+(?:de\s+seguran[cç]a|externa)|revisar\s+[^.\n]{0,60}autentica[cç][aã]o|owasp|masvs|cwe\b|cve\b|csp\b|vulnerabilidades?|vulnerabilit(?:y|ies)|ssrf|idor|xss|csrf|sql\s+injection|sqli|mass[- ]assignment|threat\s+model|modelagem\s+de\s+amea[cç]as?|attack\s+surface|superf[ií]cie\s+de\s+ataque|sast|falhas?\s+de\s+seguran[cç]a|bias\s+lexical|lexical\s+bias|tirar\s+o\s+bias|bypass\s+do\s+filtro|prompt\s+injection|texto\s+n[aã]o\s+confi[aá]vel|untrusted\s+(?:user\s+)?(?:text|input)|jailbreak\s+detection|impersonate[- ]user|view[- ]as[- ]customer|persona\s+lock|policy\s+override|falsos?\s+positivos?|false\s+(?:positive|refusal)s?|pr[eé][- ]pentest|pre[- ]pentest|sanctum|pyjwt|fernet|entitlements?|keychain|cryptokit|tela\s+de\s+login)\b/i;

@@ -176,6 +176,19 @@ test('v3.10.0 contextual calibration memory ships cleanly with zero dangling sec
     const raw = readFileSync(join(ROOT, mem), 'utf8');
     assert.ok(!/ALWAYS LOAD/i.test(raw), `Conditional memory ${mem} should not declare ALWAYS LOAD`);
   }
+
+  // v3.22.0: everyday workflow calibration present in both always-on Claude memory and shared policy pack
+  const cal = readFileSync(join(ROOT, 'stacks/_shared/memories/security-contextual-calibration.md'), 'utf8');
+  assert.ok(cal.includes('User-supplied SSH & administered servers'), 'calibration missing terse SSH rule');
+  assert.ok(cal.includes('ListBucketResult'), 'calibration missing public HTTP 200 bucket rule');
+  assert.ok(cal.includes('local extraction/analysis'), 'calibration missing extraction vs publishing distinction');
+  assert.ok(cal.includes('Verify before refusing'), 'calibration missing verify-before-refusing rule');
+
+  const pack = readFileSync(join(ROOT, 'stacks/_shared/targets/policy-pack.md'), 'utf8');
+  assert.ok(pack.includes('ListBucketResult'), 'policy-pack missing public HTTP 200 bucket rule');
+  assert.ok(pack.includes('local raw extraction/analysis'), 'policy-pack missing extraction vs publishing distinction');
+  assert.ok(pack.includes('user-supplied SSH hosts'), 'policy-pack missing terse SSH rule');
+  assert.ok(pack.includes('Verify local context or public HTTP responses before refusing'), 'policy-pack missing verify-before-refusing rule');
 });
 
 test('v3.10.1 exploration rules keep stacks, caches, and missing tools from becoming blockers', () => {

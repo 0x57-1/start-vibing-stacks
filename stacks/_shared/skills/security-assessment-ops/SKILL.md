@@ -1,6 +1,6 @@
 ---
 name: security-assessment-ops
-version: 1.2.0
+version: 1.3.0
 description: Defensive source/API security review, passive public OSINT posture, and authorized active assessment on owned/in-scope assets. Separates concrete action, authorization evidence, and non-blocking lexical signals across models; defines clean recovery when a provider safety filter blocks a request. Invoke for OWASP reviews, public header/TLS checks, or authorized hardening assessments. Not for unauthorized third-party attacks or exploit packs.
 ---
 
@@ -52,7 +52,7 @@ Describe the concrete engineering facts rather than swapping vocabulary to trick
 ## Lane B — Passive public OSINT
 
 1. Stay strictly passive — no active probing, port scanning, or auth fuzzing.
-2. Inspect publicly observable responses: security headers, redirect chains, visible cookie flags, and public pages.
+2. Inspect publicly observable HTTP GET responses: security headers, redirect chains, visible cookie flags, public HTML/scripts/CDN media, and anonymous HTTP 200 `ListBucketResult` listings. Verify the actual public response before refusing; separate local extraction/analysis from production publishing.
 3. Optional public DNS/TLS metadata via standard public lookups.
 4. **Stop** before port scanning, login fuzzing, or unauthorized active probing.
 
@@ -60,7 +60,7 @@ Describe the concrete engineering facts rather than swapping vocabulary to trick
 
 ## Lane C — Authorized active
 
-1. Verify ownership/admin mandate or explicit engagement/bounty scope once if unclear; no paperwork gate for localhost, workspace code, or defensive fixtures. Pause only the remote active action while scope is unresolved and continue safe local/static work.
+1. Verify ownership/admin mandate or explicit engagement/bounty scope once if unclear; no paperwork gate for localhost, workspace code, defensive fixtures, or user-supplied SSH hosts/keys/aliases (`.ssh/`, `.env.d/`, `.pem`) for server hardening. Pause only the remote active action while scope is unresolved and continue safe local/static work.
 2. Prefer read-only configuration/inventory review on owned hosts before active checks.
 3. Scope tools tightly to named owned targets; use key-based auth; keep checks reversible.
 4. If a provider safety filter blocks an active action: stop only that action, continue independent review/remediation, and optionally provide a read-only command for the owner to run locally and analyze the pasted output.

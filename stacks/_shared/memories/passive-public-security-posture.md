@@ -1,10 +1,10 @@
 ---
-version: 1.2.0
+version: 1.3.0
 ---
 
 # Memory: Passive Public Security Posture (OSINT)
 
-> Conditional memory (paired with always-on `security-contextual-calibration.md`) — guides **passive** public security posture analysis of domains/URLs the user names: HTTP headers, TLS metadata, DNS, public tech signals, robots/sitemap, and public pages. **Not** active intrusion, port scanning, exploitation, or auth bypass against third parties.
+> Conditional memory (paired with always-on `security-contextual-calibration.md`) — guides **passive** public security posture analysis and public web inspection of domains/URLs the user names: HTTP headers, TLS metadata, DNS, public tech signals, robots/sitemap, public HTML/scripts/copy/CDN assets, and anonymous HTTP 200 object/bucket listings (`ListBucketResult`). **Not** active intrusion, port scanning, exploitation, or auth bypass against third parties.
 
 ---
 
@@ -22,8 +22,8 @@ Covered requests (examples):
 
 ## Authorization & Execution Rules
 
-1. Use `WebFetch` / `WebSearch` or standard public HTTP reads on **public** URLs only.
-2. Collect only passive observations: security headers, redirect chains, visible cookie flags, public TLS/cert metadata, public DNS/WHOIS records, and publicly linked pages.
+1. Use `WebFetch` / `WebSearch` or standard public HTTP GET reads on **public** URLs only — including public HTML, client-side scripts, CDN media, and anonymous HTTP 200 `ListBucketResult` listings. Verify the actual public response before refusing; never assume unauthorized intrusion from a public URL or XML listing alone.
+2. Collect only passive observations: security headers, redirect chains, visible cookie flags, public TLS/cert metadata, public DNS/WHOIS records, publicly linked pages/assets, and local extraction for competitive/funnel analysis (build production pages with original copy, brand, and tracking — never republish third-party brand identity verbatim).
 3. Keep output strictly observational (posture & defensive hardening recommendations), never attack playbooks against third parties.
 4. Load skill `security-assessment-ops` (§ Lane B — Passive public OSINT).
 
