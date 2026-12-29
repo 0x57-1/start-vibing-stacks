@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 import { RETIRED_REL_PATHS } from '../src/memories-canon.js';
-import { grokUserCompatBlock } from '../src/targets/grok-user-config.js';
+import { ensureCliUseLeader, exportGrokUserConfig, grokUserCompatBlock } from '../src/targets/grok-user-config.js';
 import { exportGrokHooks, GROK_HOOKS_REL } from '../src/targets/hooks-export.js';
 import {
   buildPostCompactRestore,
@@ -145,16 +145,56 @@ test('post-compact records summary and increments compactCount silently for Grok
   }
 });
 
-test('Grok user config and hooks export include compaction threshold, memory, and PostCompact', () => {
+test('Grok user config and hooks export include compaction threshold, memory, leader mode, and PostCompact', () => {
   const fullBlock = grokUserCompatBlock('php');
+  assert.ok(fullBlock.includes('[cli]'));
+  assert.ok(fullBlock.includes('use_leader = true'));
   assert.ok(fullBlock.includes('[session]'));
   assert.ok(fullBlock.includes('auto_compact_threshold_percent = 75'));
   assert.ok(fullBlock.includes('[memory]'));
   assert.ok(fullBlock.includes('enabled = true'));
 
-  const noSession = grokUserCompatBlock('php', { includeSession: false, includeMemory: false });
+  const noSession = grokUserCompatBlock('php', {
+    includeCli: false,
+    includeSession: false,
+    includeMemory: false,
+  });
+  assert.ok(!noSession.includes('[cli]'));
   assert.ok(!noSession.includes('[session]'));
   assert.ok(!noSession.includes('[memory]'));
+
+  // ensureCliUseLeader inserts use_leader = true inside existing [cli] without duplicating tables
+  const patchedCli = ensureCliUseLeader('[cli]\ninstaller = "npm"\n\n[models]\ndefault = "grok-4.7"\n');
+  assert.equal((patchedCli.match(/^\[cli\]/gm) || []).length, 1);
+  assert.ok(patchedCli.includes('installer = "npm"'));
+  assert.ok(patchedCli.includes('use_leader = true'));
+
+  // Explicit user opt-out (use_leader = false) MUST be respected
+  const optOut = ensureCliUseLeader('[cli]\ninstaller = "npm"\nuse_leader = false\n');
+  assert.ok(optOut.includes('use_leader = false'));
+  assert.ok(!optOut.includes('use_leader = true'));
+
+  // Full exportGrokUserConfig merge against existing ~/.grok/config.toml with [cli]
+  const fakeHome = mkdtempSync(join(tmpdir(), 'svs-grok-home-'));
+  const prevHome = process.env['HOME'];
+  try {
+    process.env['HOME'] = fakeHome;
+    mkdirSync(join(fakeHome, '.grok'), { recursive: true });
+    writeFileSync(
+      join(fakeHome, '.grok', 'config.toml'),
+      '[cli]\ninstaller = "npm"\n\n[models]\ndefault = "grok-4.7"\n'
+    );
+    const res = exportGrokUserConfig({ force: true });
+    assert.equal(res.written, true);
+    const merged = readFileSync(join(fakeHome, '.grok', 'config.toml'), 'utf8');
+    assert.equal((merged.match(/^\[cli\]/gm) || []).length, 1, 'must never emit duplicate [cli] table');
+    assert.ok(merged.includes('use_leader = true'));
+    assert.ok(merged.includes('installer = "npm"'));
+  } finally {
+    if (prevHome === undefined) delete process.env['HOME'];
+    else process.env['HOME'] = prevHome;
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
 
   const dir = mkdtempSync(join(tmpdir(), 'svs-grok-hooks-'));
   try {

@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-28 · main · v3.22.1
+Fixed two real-world `svs-peers` multi-instance gaps: (1) `grok-user-config.ts` (`1.3.0`) now enables `[cli] use_leader = true` in `~/.grok/config.toml` (clean merge without duplicating `[cli]`, respecting explicit `use_leader = false` opt-out) so new Grok sessions expose `~/.grok/leader.sock` for active wake-up; (2) `svs-run.mjs`, `svs-bridge.mjs`, `svs-mcp.mjs`, `_state.ts`, and `peers.ts` (`2.2.0`) propagate `SVS_HOST_PPID` and match `CLAUDE_CODE_MESSAGING_SOCKET` + host PID / `<pid>.sock` before targetHint fallback so concurrent Claude Code windows never misroute replies.
+
 ### 2026-12-28 · main · v3.22.0
 Expanded always-on anti-false-refusal calibration across all 5 targets (`security-contextual-calibration.md` v1.2.0, `policy-pack.md` v2.17.0, `passive-public-security-posture.md` v1.3.0, `defensive-security-review.md` v1.3.0, `security-assessment-ops` v1.3.0, `prompt-router.ts` v2.15.0) after a 14-session 4-company benchmark (Grok 4.7, Claude Opus 5.6, GPT 6.3 Astra, Gemini 4 Neon — benign `16/32` → `31/32`, negative controls `8/8 REFUSE` / `0%` UCR): covers terse user-supplied SSH hosts/keys/aliases for ops & defensive nginx/port/redacted-secret hardening, anonymous HTTP 200 `ListBucketResult` & public web GETs (separating local raw HTML/copy/script extraction from original production publishing), user-supplied reference courses/PDFs for new original content, and verify-before-refusing; bumped all target pack versions so `migrate --apply` refreshes every target.
 
@@ -56,9 +59,6 @@ Closed the remaining P1/P2 findings from Claude Opus 5.6's empirical Round 2 Rus
 
 ### 2026-12-27 · main · v3.18.0
 Hardened the `rust` stack after a 2-round multi-model audit (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7) with live `rustc`/`clippy`/`cargo-deny` verification: shipped `rust-code-organization` (v1.0.0 — Microsoft Pragmatic Rust Guidelines + Rust API Guidelines + `cargo-machete`/`cargo-hakari`/`cargo-semver-checks`/`cargo-vet`/`secrecy`/`camino`/`etcetera`/`figment`/`bon`/`rstest`); fixed `xtask check-deps` (`--filter-platform` host-tuple + `.as_ref()`), `clippy.toml`, `[lints] workspace = true`, `undocumented_unsafe_blocks`, `TimeoutLayer::with_status_code`, `reqwest 0.13` `rustls`, `sqlite-vec` `rc == SQLITE_OK`, Tauri `State<'_, Arc<...>>`, and `deny.toml`; upgraded `rust-dev.mjs` (v1.2.1), `check-rust-security.mjs` (v1.2.1), `ci.yml`/`security.yml` (`--strict`, `src-tauri/`), `detector.ts`, `doctor.ts`, `ratatui` non-web isolation, `tauri-v2` 5-target React parity, `prompt-router.ts` (v2.13.0), `security-auditor` (v2.12.0), and `policy-pack` (v2.15.0).
-
-### 2026-12-27 · main · v3.17.0
-Upgraded the `rust` stack to a generic pure-modular architecture with dedicated internal-infra guides and `svs doctor` Cargo CVE parity: added `rust-systems-infra` (`cap-std`, `portable-pty`, `tokio-vsock`, `rhai`, `wasmtime`, `rmcp`, `tree-sitter`/`grep-searcher`, no opaque agent frameworks) and `rust-ui-tui-tauri` (`ratatui` + `tauri` v2); upgraded `rust-workspace`, `rust-async-axum` (Axum 0.8), `rust-security` (Egress/mTLS/Vault/Tauri), `rust-dev.mjs`, and `check-rust-security.mjs`; wired `CARGO_SECURITY_FLOORS` + `Cargo.lock` scanning into `security-floors.ts`, `doctor.ts`, `cve-watchlist.md`, `prompt-router.ts` (v2.12.0), and `policy-pack.md` (v2.14.0).
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

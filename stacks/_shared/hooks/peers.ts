@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 2.1.0
+// @sv-version: 2.2.0
 /**
  * `peers` — CLI for the multi-instance coordination layer (Claude / Codex / Cursor / Grok / Kimi).
  *
@@ -132,15 +132,51 @@ function loadSessions(stateDir: string): SessionRecord[] {
   return out;
 }
 
-function findCurrentSessionId(
+function socketMatchesHostPid(socketPath: string | undefined, pid: number): boolean {
+  if (!socketPath || pid <= 0) return false;
+  const normalized = socketPath.replace(/\\/g, '/');
+  return normalized.endsWith(`/${pid}.sock`) || normalized.endsWith(`/${pid}`);
+}
+
+export function findCurrentSessionId(
   stateDir: string,
   override?: string,
   targetHint?: SvsTarget
 ): string | null {
   if (override) return override;
-  const fromEnv = process.env['CLAUDE_SESSION_ID'] || process.env['SVS_SESSION_ID'];
+  const fromEnv =
+    process.env['CLAUDE_SESSION_ID'] ||
+    process.env['SVS_SESSION_ID'] ||
+    process.env['CODEX_THREAD_ID'] ||
+    process.env['GROK_SESSION_ID'] ||
+    process.env['KIMI_SESSION_ID'];
   if (fromEnv) return fromEnv;
+
   const sessions = loadSessions(stateDir).filter((s) => ageMs(s.lastSeenAt) < ACTIVE_MS);
+
+  // 1. Exact Claude per-session inbox socket match (unique per live Claude Code window).
+  const envSock = process.env['CLAUDE_CODE_MESSAGING_SOCKET']?.trim();
+  if (envSock) {
+    const bySock = sessions.find((s) => s.messagingSocket?.trim() === envSock);
+    if (bySock) return bySock.sessionId;
+  }
+
+  // 2. Exact host CLI PID match (svs-mcp.mjs / svs-run.mjs / svs-bridge.mjs propagate SVS_HOST_PPID).
+  //    Also matches Claude's per-PID socket filename (`/tmp/cc-socks/<claude_pid>.sock`) so already-running
+  //    sessions whose JSON was created before SVS_HOST_PPID still attribute accurately across multiple windows.
+  const hostPpidRaw = Number(process.env['SVS_HOST_PPID']);
+  const candidatePids = [
+    ...(Number.isInteger(hostPpidRaw) && hostPpidRaw > 0 ? [hostPpidRaw] : []),
+    ...(Number.isInteger(process.ppid) && process.ppid > 0 ? [process.ppid] : []),
+  ];
+  for (const pid of candidatePids) {
+    const byPid = sessions.find(
+      (s) => s.ppid === pid || socketMatchesHostPid(s.messagingSocket, pid)
+    );
+    if (byPid) return byPid.sessionId;
+  }
+
+  // 3. Fallback: most recently active session matching targetHint, or sole active session.
   if (targetHint) {
     const sameTarget = sessions
       .filter((s) => (s.target || 'claude') === targetHint)

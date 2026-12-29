@@ -1720,5 +1720,118 @@ process.exit(0);
     },
   );
 
+  // 12i. v3.22.1: Exact multi-session sender attribution when 2 Claude windows share one repo
+  await testAsync(
+    'v3.22.1: two concurrent Claude sessions attribute ask_peer to the exact caller via socket or SVS_HOST_PPID (never newest sibling)',
+    async () => {
+      const dir = makeProject('svs-multi-claude-sender');
+      try {
+        const stateDir = path.join(dir, '.claude', 'state');
+        const sessionsDir = path.join(stateDir, 'sessions');
+        fs.mkdirSync(sessionsDir, { recursive: true });
+
+        const olderTs = new Date(Date.now() - 40_000).toISOString();
+        const newerTs = new Date(Date.now() - 2_000).toISOString();
+
+        // Caller Claude window (slightly older lastSeenAt, PID 17991, legacy ephemeral ppid 9134)
+        fs.writeFileSync(
+          path.join(sessionsDir, 'claude-caller-60f4.json'),
+          JSON.stringify({
+            sessionId: 'claude-caller-60f4',
+            title: 'Caller Claude',
+            cwd: dir,
+            ppid: 9134,
+            target: 'claude',
+            startedAt: olderTs,
+            lastSeenAt: olderTs,
+            lastActivity: 'Stop:ok',
+            filesTouched: [],
+            messagingSocket: '/tmp/cc-socks/17991.sock',
+          }),
+        );
+        // Sibling Claude window (MORE recently active, PID 16446)
+        fs.writeFileSync(
+          path.join(sessionsDir, 'claude-sibling-231b.json'),
+          JSON.stringify({
+            sessionId: 'claude-sibling-231b',
+            title: 'Sibling Claude GSC',
+            cwd: dir,
+            ppid: 922,
+            target: 'claude',
+            startedAt: olderTs,
+            lastSeenAt: newerTs,
+            lastActivity: 'UserPromptSubmit',
+            filesTouched: [],
+            messagingSocket: '/tmp/cc-socks/16446.sock',
+          }),
+        );
+        // Target Grok window
+        fs.writeFileSync(
+          path.join(sessionsDir, 'grok-target-01a2.json'),
+          JSON.stringify({
+            sessionId: 'grok-target-01a2',
+            title: 'Grok ARTEX',
+            cwd: dir,
+            ppid: 20782,
+            target: 'grok',
+            startedAt: olderTs,
+            lastSeenAt: olderTs,
+            lastActivity: 'Stop:ok',
+            filesTouched: [],
+          }),
+        );
+
+        // Case A: Match by SVS_HOST_PPID -> `/tmp/cc-socks/17991.sock` even without CLAUDE_CODE_MESSAGING_SOCKET
+        const svsRun = path.join(dir, '.claude', 'hooks', 'svs-run.mjs');
+        const askByPpid = spawnSync(
+          process.execPath,
+          [svsRun, 'peers', 'ask', '--queue-only', '--target-hint', 'claude', '--json', 'grok-target', 'Ping via PPID'],
+          {
+            cwd: dir,
+            env: {
+              ...process.env,
+              CLAUDE_PROJECT_DIR: dir,
+              SVS_HOST_PPID: '17991',
+              CLAUDE_SESSION_ID: '',
+              SVS_SESSION_ID: '',
+              CLAUDE_CODE_MESSAGING_SOCKET: '',
+            },
+            encoding: 'utf8',
+            timeout: 15000,
+          },
+        );
+        assert.equal(askByPpid.status, 0, askByPpid.stderr);
+        const byPpidJson = JSON.parse(askByPpid.stdout.trim());
+        assert.equal(byPpidJson.ok, true);
+        const lines1 = fs.readFileSync(path.join(stateDir, 'threads.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+        assert.equal(lines1[0].fromSessionId, 'claude-caller-60f4', 'must attribute to PID 17991 caller, not newer sibling 231b');
+
+        // Case B: Match by exact CLAUDE_CODE_MESSAGING_SOCKET env
+        const askBySock = spawnSync(
+          process.execPath,
+          [svsRun, 'peers', 'ask', '--queue-only', '--target-hint', 'claude', '--json', 'grok-target', 'Ping via socket'],
+          {
+            cwd: dir,
+            env: {
+              ...process.env,
+              CLAUDE_PROJECT_DIR: dir,
+              SVS_HOST_PPID: '99999',
+              CLAUDE_SESSION_ID: '',
+              SVS_SESSION_ID: '',
+              CLAUDE_CODE_MESSAGING_SOCKET: '/tmp/cc-socks/17991.sock',
+            },
+            encoding: 'utf8',
+            timeout: 15000,
+          },
+        );
+        assert.equal(askBySock.status, 0, askBySock.stderr);
+        const lines2 = fs.readFileSync(path.join(stateDir, 'threads.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+        assert.equal(lines2[1].fromSessionId, 'claude-caller-60f4', 'must attribute to exact CLAUDE_CODE_MESSAGING_SOCKET match');
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   console.log(`\n${passed} passed`);
 })();

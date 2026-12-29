@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
  * SVS Local Multi-Instance Coordination MCP Server (stdio JSON-RPC 2.0)
  *
@@ -260,7 +260,11 @@ function runPeersAsync(projectDir, peersScript, cliArgs, timeoutMs = 120_000) {
   return new Promise((resolvePromise) => {
     const runner = resolveTsRunner(projectDir);
     const fullArgs = [...runner.prefixArgs, peersScript, ...cliArgs];
-    const env = { ...process.env, CLAUDE_PROJECT_DIR: projectDir };
+    const env = {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: projectDir,
+      SVS_HOST_PPID: process.env.SVS_HOST_PPID || String(process.ppid),
+    };
 
     let child;
     if (IS_WIN && runner.shell) {

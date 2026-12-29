@@ -1,4 +1,4 @@
-// @sv-version: 2.6.0
+// @sv-version: 2.7.0
 /**
  * Multi-Instance Coordination — Shared State Library
  *
@@ -576,11 +576,14 @@ export function heartbeat(
     if (next.length === 0 && prev && prev.length > 0) return prev;
     return next;
   };
+  const hostPpidRaw = Number(process.env['SVS_HOST_PPID']);
+  const hostPpid = Number.isInteger(hostPpidRaw) && hostPpidRaw > 0 ? hostPpidRaw : 0;
   const merged: SessionRecord = existing
     ? {
         ...existing,
         ...patch,
         sessionId: existing.sessionId || sessionId,
+        ppid: patch.ppid ?? (hostPpid || existing.ppid || process.ppid || 0),
         lastSeenAt: now,
         lastActivity: activity,
         // Never wipe known target / native dir / wake endpoints with undefined patches.
@@ -601,7 +604,7 @@ export function heartbeat(
         sessionId,
         title: patch.title || '(untitled)',
         cwd: patch.cwd || getProjectDir(),
-        ppid: patch.ppid ?? process.ppid ?? 0,
+        ppid: patch.ppid ?? (hostPpid || process.ppid || 0),
         gitBranch: patch.gitBranch,
         transcriptPath: patch.transcriptPath,
         target: patch.target,

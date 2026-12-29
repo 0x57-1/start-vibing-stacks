@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.0.0
+// @sv-version: 1.1.0
 /**
  * SVS fast TypeScript hook runner — avoids `npx` cold-start overhead on every hook call.
  *
@@ -163,7 +163,11 @@ if (isDirectEntry()) {
 
   const res = runTsHookSync(hookPath, process.argv.slice(3), {
     cwd: projectDir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
+    env: {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: projectDir,
+      SVS_HOST_PPID: process.env.SVS_HOST_PPID || String(process.ppid),
+    },
     stdio: 'inherit',
   });
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 2.2.0
+// @sv-version: 2.3.0
 /**
  * SVS hook bridge — normalize Kimi / Grok / Codex CLI / Cursor stdin → Claude hook shape,
  * and translate stdout/exit-code back into each harness's native protocol.
@@ -631,7 +631,12 @@ async function main() {
   const spawnTimeout = /stop-validator/i.test(hookBase) ? 100_000 : 55_000;
   const spawnOpts = {
     cwd: projectDir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, SVS_TARGET: target },
+    env: {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: projectDir,
+      SVS_TARGET: target,
+      SVS_HOST_PPID: process.env.SVS_HOST_PPID || String(process.ppid),
+    },
     input,
     encoding: 'utf8',
     timeout: spawnTimeout,
