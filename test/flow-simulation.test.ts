@@ -713,6 +713,43 @@ test('stop-validator obeys each harness Stop protocol (dirty block, clean approv
   }
 });
 
+test('stop-validator secret scan ignores historical fixtures and blocks only the current diff', () => {
+  const dir = makeProject('secrets');
+  const fixture = `const stripe = "sk_live_${'ABCDEFGHIJKLMNOPQRSTUV'}";\n`;
+  try {
+    fs.writeFileSync(path.join(dir, 'fixture.ts'), fixture, 'utf8');
+    spawnSync('git', ['add', 'fixture.ts'], { cwd: dir });
+    spawnSync('git', ['commit', '-q', '-m', 'test: historical fixture'], { cwd: dir });
+    fs.writeFileSync(path.join(dir, 'ok.ts'), 'export const ok = 1;\n', 'utf8');
+    spawnSync('git', ['add', 'ok.ts'], { cwd: dir });
+    spawnSync('git', ['commit', '-q', '-m', 'test: later clean commit'], { cwd: dir });
+
+    runBridge(dir, 'codex', 'session-start', { session_id: 'secrets-clean', cwd: dir });
+    const historical = runBridge(dir, 'codex', 'stop-validator', {
+      session_id: 'secrets-clean',
+      cwd: dir,
+      hook_event_name: 'Stop',
+    });
+    assert.equal(historical.status, 0);
+    assert.equal(historical.stdout.trim(), '', 'historical fixture commits must not trip the current-diff secret scan');
+
+    fs.writeFileSync(path.join(dir, 'leak.ts'), fixture, 'utf8');
+    spawnSync('git', ['add', 'leak.ts'], { cwd: dir });
+    spawnSync('git', ['commit', '-q', '-m', 'test: leaked fixture'], { cwd: dir });
+    const leaked = runBridge(dir, 'codex', 'stop-validator', {
+      session_id: 'secrets-clean',
+      cwd: dir,
+      hook_event_name: 'Stop',
+    });
+    assert.equal(leaked.status, 0);
+    const leakedJson = JSON.parse(leaked.stdout);
+    assert.equal(leakedJson.decision, 'block');
+    assert.match(String(leakedJson.reason), /Potential secrets detected/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // 6. Multi-instance scoped commit isolation (Claude + Codex editing simultaneously)
 // ---------------------------------------------------------------------------

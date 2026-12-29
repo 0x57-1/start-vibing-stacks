@@ -195,6 +195,10 @@ test('v3.10.0 contextual calibration memory ships cleanly with zero dangling sec
   assert.ok(pack.includes('Session read-first & finalize (Cursor / Codex / Kimi / Grok'), 'policy-pack must state universal read-first & finalize across all targets');
   assert.ok(pack.includes('.claude/skills/codebase-knowledge/_index.json'), 'policy-pack must state exact _index.json path');
   assert.ok(pack.includes('Never hand-edit `.claude/state/sessions/*.json`'), 'policy-pack must forbid hand-editing session state to bypass stop-validator');
+  const stopValidator = readFileSync(join(ROOT, 'stacks/_shared/hooks/stop-validator.ts'), 'utf8');
+  assert.ok(stopValidator.includes('gitleaks stdin'), 'stop-validator must scan the current diff via gitleaks stdin');
+  assert.ok(stopValidator.includes('--log-opts=-1'), 'stop-validator must scan only HEAD when the tree is clean');
+  assert.ok(!stopValidator.includes('gitleaks detect --'), 'stop-validator must not scan full git history');
   assert.ok(pack.includes('Grok subagent spawn rules'), 'policy-pack must preserve Grok spawn rules');
 });
 

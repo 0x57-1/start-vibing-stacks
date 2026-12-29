@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.18.0
+// @sv-version: 1.18.1
 /**
  * Stop Validator Hook — Start Vibing Stacks (Universal)
  *
@@ -11,7 +11,7 @@
  * 3. CLAUDE.md not updated this session after source edits (finalize chain)
  * 4. CLAUDE.md missing required sections — accepts `## Last Change` OR `## Recent Changes`
  * 5. CLAUDE.md exceeds 40k chars
- * 6. Secret pattern detected in committed/staged files (uses gitleaks if present, fallback to regex)
+ * 6. Secret pattern detected in the current staged/unstaged diff (uses gitleaks if present, fallback to regex)
  * 7. Domain `_index.json#last_commit` stale vs this session's commits after source edits.
  *    Docs-only HEAD (C2) or peer commits touching unrelated files do not thrash this session.
  *
@@ -240,35 +240,54 @@ function runCapture(command: string): { code: number; stdout: string; stderr: st
 
 /**
  * Scan staged + unstaged diff for secret patterns.
- * Uses gitleaks when installed; otherwise applies a high-signal regex sweep.
+ * Uses gitleaks stdin on the current diff only. A full-history scan false-blocks
+ * on already-committed fixtures.
+ * Falls back to a high-signal regex sweep when gitleaks is missing.
  * Returns a list of findings (empty = clean).
  */
+function collectGitleaksFindings(command: string, input?: string): string[] {
+  try {
+    execSync(command, {
+      cwd: PROJECT_DIR,
+      encoding: 'utf8',
+      input,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    return [];
+  } catch (err: any) {
+    const out = `${err?.stdout?.toString?.() ?? ''}\n${err?.stderr?.toString?.() ?? ''}`;
+    const lines = out
+      .split('\n')
+      .map(l => l.trim())
+      .filter(l => l.includes('Finding:') || l.includes('File:') || l.includes('Secret:') || l.includes('RuleID:'));
+    if (lines.length > 0) return lines.slice(0, 20);
+    return ['gitleaks reported leaks in the current diff (run `gitleaks stdin --redact -v` for details)'];
+  }
+}
+
 function scanSecrets(): string[] {
   const findings: string[] = [];
-
+  const diff = cmd('git diff --cached -U0') + '\n' + cmd('git diff -U0');
   const hasGitleaks = cmd('command -v gitleaks').length > 0;
   if (hasGitleaks) {
-    const { code, stdout, stderr } = runCapture(
-      'gitleaks detect --no-banner --redact --exit-code 1 --log-level=error'
-    );
-    if (code !== 0) {
-      const out = stdout + '\n' + stderr;
-      const lines = out
-        .split('\n')
-        .filter(l => l.includes('Finding:') || l.includes('File:') || l.includes('Secret:'));
-      if (lines.length > 0) findings.push(...lines.slice(0, 20));
-      else findings.push('gitleaks reported leaks (run `gitleaks detect --redact -v` for details)');
+    if (diff.trim()) {
+      return collectGitleaksFindings(
+        'gitleaks stdin --no-banner --redact --exit-code 1 --log-level=error',
+        diff,
+      );
     }
-    return findings;
+    // Clean tree: scan only HEAD, never the whole history.
+    return collectGitleaksFindings(
+      'gitleaks git --log-opts=-1 --no-banner --redact --exit-code 1 --log-level=error',
+    );
   }
+
+  if (!diff.trim()) return findings;
 
   // Fallback: high-signal regex sweep over staged + unstaged diff
   const SECRET_RE = /(?:api[_-]?key|secret|token|bearer|password|aws_(?:access|secret)_key|private_key)\s*[:=]\s*["'][A-Za-z0-9/+=_\-.]{16,}["']/i;
   const PUBLIC_LEAK_RE = /(?:NEXT_PUBLIC|VITE|REACT_APP)_[A-Z_]*(?:SECRET|TOKEN|PRIVATE|PASSWORD|CREDENTIAL)/;
   const PLACEHOLDER_RE = /<\s*your[_\- ]|YOUR_[A-Z_]+|placeholder|example\.com|sk_test_|sk_xxx|xxxxxxxx/i;
-
-  const diff = cmd('git diff --cached -U0') + '\n' + cmd('git diff -U0');
-  if (!diff.trim()) return findings;
 
   const lines = diff.split('\n');
   for (const line of lines) {
