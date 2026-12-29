@@ -44,12 +44,12 @@ claude-code, cursor, codex-cli, grok, kimi-code, agent-skills, agents-md, mcp, m
 
 | Target | Submission URL / Method | Rules & Notes | Status |
 |---|---|---|---|
-| **hesreallyhim/awesome-claude-code** (~61k ⭐) | [Web UI Issue Form](https://github.com/hesreallyhim/awesome-claude-code/issues/new?template=recommend-resource.yml) | Web UI form ONLY (no PR, no `gh` CLI). Requires ≥ 14 days active commits OR ≥ 100 stars (eligible). 10–500 chars, no emojis, no 2nd-person ("you/your"). | [ ] Pending |
-| **Glama MCP Directory** | [glama.ai/mcp/servers](https://glama.ai/mcp/servers) | Register `svs-peers` (`https://github.com/0x57-1/start-vibing-stacks`). | [ ] Pending |
-| **mcp.so** | [mcp.so](https://mcp.so) | Submit `svs-peers` (`npx -y start-vibing-stacks mcp`). | [ ] Pending |
-| **Smithery** | [smithery.ai](https://smithery.ai) | Register stdio MCP server `svs-peers`. | [ ] Pending |
-| **punkpeye/awesome-mcp-servers** | PR to `README.md` | Add `svs-peers` under Developer Tools / Coding Agents. | [ ] Pending |
-| **hao-ji-xing/awesome-cursor** | PR to `README.md` | Add `start-vibing-stacks` under Skills / Rules / Tools. | [ ] Pending |
+| **hesreallyhim/awesome-claude-code** (~61k ⭐) | [Issue #4201](https://github.com/hesreallyhim/awesome-claude-code/issues/4201) (`recommend-resource.yml`) | Web UI form ONLY (no PR, no `gh` CLI). Automated bot passed (`validation-passed`, category `Configuration`). Waiting for maintainer review. | [x] Submitted (2026-12-29) |
+| **Glama MCP Directory** | [glama.ai/mcp/servers](https://glama.ai/mcp/servers) | Submitted `svs-peers` (`https://github.com/0x57-1/start-vibing-stacks`, Runs from source). Watch email for Dockerfile instructions once approved. | [x] Submitted (2026-12-29) |
+| **punkpeye/awesome-mcp-servers** (~99.7k ⭐) | PR to `README.md` | `CONTRIBUTING.md` requires a backlink/badge to the live `glama.ai/mcp/servers` listing in `README.md` before merge. Open PR right after Glama approval. | [ ] Blocked on Glama approval |
+| **hao-ji-xing/awesome-cursor** | PR to `README.md` | Add `start-vibing-stacks` under `## Projects` or `## Rules`. | [ ] Ready to submit |
+| **mcp.so** | [mcp.so/submit](https://mcp.so/submit) | Web submission is now paid-only ($69 Standard / $99 Launch Boost). Skipped paid checkout. | [-] Paid-only (skipped) |
+| **Smithery** | [smithery.ai/future](https://www.smithery.ai/future) | Smithery accounts, CLI, API, and self-service publishing shut down on 2026-10-31 (now a curated Arcade.dev directory). | [-] Discontinued |
 
 #### Approved `awesome-claude-code` Submission Description (349 chars)
 
