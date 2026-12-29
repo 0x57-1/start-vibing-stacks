@@ -1,4 +1,4 @@
-// @sv-version: 1.2.0
+// @sv-version: 1.3.0
 /**
  * Active Cross-Session Peer Wake-Up Transports (Claude / Codex / Grok / Kimi / Cursor / Webhooks)
  *
@@ -8,9 +8,11 @@
  *   - Claude Code (v2.1.224+): Unix domain socket / Windows named pipe (`CLAUDE_CODE_MESSAGING_SOCKET`
  *     + optional `CLAUDE_CODE_MESSAGING_TOKEN` auth line + NDJSON user message).
  *   - OpenAI Codex CLI (v0.149.0+): `codex queue --thread <id> --message <text>` (+ `--resume` retry).
- *   - Grok Build (v1.0.46+ / v1.0.70+): length-prefixed JSON-RPC ACP over `~/.grok/leader.sock`
- *     (`register` → `initialize` → `x.ai/session/interjection`). Requires `[cli] use_leader = true`
- *     or `grok --leader`.
+ *   - Grok Build (v1.0.46+): length-prefixed JSON-RPC ACP over `~/.grok/leader.sock`
+ *     (`register` → `initialize` → `x.ai/session/interjection`, falling back to
+ *     `session/prompt` when Grok 1.0.122+ returns Method not found). If the TUI
+ *     no longer holds the session, `session/load` runs before the prompt.
+ *     Requires `[cli] use_leader = true` or `grok --leader`.
  *   - Kimi Code (v2.7.0+): local KAP HTTP REST server (`~/.kimi-code/server/instances/*.json` +
  *     `~/.kimi-code/server.token` → `POST /api/v1/sessions/{id}/prompts`). Requires Kimi Desktop
  *     or `kimi web`.
@@ -71,6 +73,8 @@ export interface WakeOptions {
   grokLeaderSocket?: string;
   /** Override Grok interjection silent-ack window in ms (default 1500). */
   grokInterjectionAckMs?: number;
+  /** Override Grok session/prompt silent-ack window in ms (default 1500). */
+  grokPromptAckMs?: number;
   /** Override Kimi Code home dir (used by tests). */
   kimiHome?: string;
   /** Override Cursor Cloud Agents API base URL (used by tests). */
@@ -382,8 +386,11 @@ function classifyGrokAcpResponse(
   if (inner.method !== undefined || inner.id === undefined) return { matched: false };
   if (!grokRpcIdMatches(inner.id, wantId)) return { matched: false };
   if (inner.error && typeof inner.error === 'object') {
-    const msg = String((inner.error as Record<string, unknown>).message || 'error');
-    return { matched: true, ok: false, error: msg };
+    const err = inner.error as Record<string, unknown>;
+    const msg = String(err.message || 'error');
+    const data = err.data;
+    const extra = typeof data === 'string' ? data : data ? JSON.stringify(data) : '';
+    return { matched: true, ok: false, error: extra ? `${msg}: ${extra}` : msg };
   }
   if (inner.result !== undefined) {
     return { matched: true, ok: true };
@@ -406,16 +413,20 @@ export async function wakeGrokSession(
     };
   }
 
-  const timeoutMs = opts.timeoutMs ?? 5000;
+  const timeoutMs = opts.timeoutMs ?? 8000;
   const ackWaitMs = opts.grokInterjectionAckMs ?? 1500;
+  const promptAckMs = opts.grokPromptAckMs ?? 1500;
   const INIT_ID = 0;
+  const LOAD_ID = 1;
+  const PROMPT_ID = 2;
   const INTERJECTION_ID = 3;
 
   return new Promise<WakeResult>((resolve) => {
     let settled = false;
-    let phase: 'register' | 'wait_ready' | 'init' | 'interject' = 'register';
+    let phase: 'register' | 'wait_ready' | 'init' | 'interject' | 'load' | 'prompt' = 'register';
     let rxBuf = Buffer.alloc(0);
     let ackTimer: NodeJS.Timeout | undefined;
+    let loadAttempted = false;
 
     const socket = net.createConnection(sockPath);
 
@@ -496,6 +507,56 @@ export async function wakeGrokSession(
       }, ackWaitMs);
     };
 
+    const sendLoad = () => {
+      phase = 'load';
+      loadAttempted = true;
+      const payload = JSON.stringify({
+        jsonrpc: '2.0',
+        id: LOAD_ID,
+        method: 'session/load',
+        params: {
+          sessionId: session.sessionId,
+          cwd: session.cwd,
+          mcpServers: [],
+        },
+      });
+      socket.write(encodeGrokLeaderFrame({ type: 'acp', payload }));
+    };
+
+    const sendPrompt = () => {
+      phase = 'prompt';
+      if (ackTimer) {
+        clearTimeout(ackTimer);
+        ackTimer = undefined;
+      }
+      const payload = JSON.stringify({
+        jsonrpc: '2.0',
+        id: PROMPT_ID,
+        method: 'session/prompt',
+        params: {
+          sessionId: session.sessionId,
+          prompt: [{ type: 'text', text: content }],
+        },
+      });
+      socket.write(encodeGrokLeaderFrame({ type: 'acp', payload }));
+      // session/prompt answers only when the turn ends. Silence means the
+      // leader queued it on the TUI that already holds the session.
+      ackTimer = setTimeout(() => {
+        finish(
+          {
+            delivered: true,
+            wokeAgent: true,
+            transport: 'grok-leader',
+            detail: 'prompted via Grok leader.sock session/prompt (wakes idle TUI or queues behind the current turn)',
+          },
+          true
+        );
+      }, promptAckMs);
+    };
+
+    const promptLooksUnloaded = (error: string): boolean =>
+      /not loaded|session\/load|session\/resume|unknown session/i.test(error);
+
     const handleFrame = (frame: Record<string, unknown>) => {
       const ftype = typeof frame.type === 'string' ? frame.type : '';
       if (ftype === 'error' || ftype === 'shutdown') {
@@ -548,6 +609,10 @@ export async function wakeGrokSession(
       if (phase === 'interject') {
         const m = classifyGrokAcpResponse(inner, INTERJECTION_ID);
         if (!m.matched) return;
+        if (ackTimer) {
+          clearTimeout(ackTimer);
+          ackTimer = undefined;
+        }
         if (m.ok) {
           finish(
             {
@@ -558,17 +623,75 @@ export async function wakeGrokSession(
             },
             true
           );
-        } else {
+          return;
+        }
+        // Grok 1.0.122+ no longer exposes x.ai/session/interjection to a
+        // second leader client. Other refusals (missing session, etc.) stay failed.
+        if (/method not found/i.test(m.error || '')) {
+          sendPrompt();
+          return;
+        }
+        finish(
+          {
+            delivered: false,
+            wokeAgent: false,
+            transport: 'grok-leader',
+            detail: `Grok leader refused interjection: ${m.error || 'unknown error'}`,
+          },
+          true
+        );
+        return;
+      }
+
+      if (phase === 'load') {
+        const m = classifyGrokAcpResponse(inner, LOAD_ID);
+        if (!m.matched) return;
+        if (!m.ok) {
+          finish({
+            delivered: false,
+            wokeAgent: false,
+            transport: 'grok-leader',
+            detail: `Grok leader session/load refused: ${m.error || 'unknown error'}`,
+          });
+          return;
+        }
+        sendPrompt();
+        return;
+      }
+
+      if (phase === 'prompt') {
+        const m = classifyGrokAcpResponse(inner, PROMPT_ID);
+        if (!m.matched) return;
+        if (ackTimer) {
+          clearTimeout(ackTimer);
+          ackTimer = undefined;
+        }
+        if (m.ok) {
           finish(
             {
-              delivered: false,
-              wokeAgent: false,
+              delivered: true,
+              wokeAgent: true,
               transport: 'grok-leader',
-              detail: `Grok leader refused interjection: ${m.error || 'unknown error'}`,
+              detail: 'prompted via Grok leader.sock session/prompt (acknowledged by leader)',
             },
             true
           );
+          return;
         }
+        const err = m.error || 'unknown error';
+        if (!loadAttempted && session.cwd && promptLooksUnloaded(err)) {
+          sendLoad();
+          return;
+        }
+        finish(
+          {
+            delivered: false,
+            wokeAgent: false,
+            transport: 'grok-leader',
+            detail: `Grok leader refused session/prompt: ${err}`,
+          },
+          true
+        );
       }
     };
 

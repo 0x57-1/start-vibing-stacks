@@ -1,6 +1,6 @@
 ---
 name: multi-instance-coordination
-version: 1.7.0
+version: 1.8.0
 description: Coordination when multiple Claude / Codex / Cursor / Grok / Kimi sessions share a project folder. Shared bus under `.claude/state/`, `@role` addressing, active cross-session wake-up (`peers.ts notify|ask|reply`), persistent thread history (`threads.jsonl`), zero-dep local `svs-peers` MCP server (`svs-mcp.mjs`), file-edit collision avoidance, and `svs doctor --wake`. Same cwd = one git HEAD — stay on main for ship/deploy (memory multi-instance-main-only); use worktrees for parallel feature branches.
 ---
 
@@ -34,7 +34,7 @@ Need divergent long-lived branches? **`git worktree add`** so each session has i
 |---|---|---|
 | **Claude Code** | `CLAUDE_CODE_MESSAGING_SOCKET` (+ optional `CLAUDE_CODE_MESSAGING_TOKEN`; set `"crossSessionInbound": "accept"` in `~/.claude/settings.json` for direct delivery into BypassMode sessions) | SVS inbox (next prompt/tool) |
 | **Codex CLI** | `codex queue --thread <id> --message "..."` (+ `--resume` retry) | SVS inbox (next prompt/tool) |
-| **Grok Build** | `~/.grok/leader.sock` ACP `x.ai/session/interjection` (`use_leader = true` / `grok --leader`) | SVS inbox (next prompt/tool) |
+| **Grok Build** | `~/.grok/leader.sock` ACP `x.ai/session/interjection`, fallback `session/prompt` when Grok returns Method not found (`use_leader = true` / `grok --leader`) | SVS inbox (next prompt/tool) |
 | **Kimi Code** | Local KAP server (`~/.kimi-code/server/instances/*.json` + `server.token` → `POST /api/v1/sessions/{id}/prompts`) | SVS inbox (next prompt/tool) |
 | **Cursor** | Cloud Agents (`bc-*` + `CURSOR_API_KEY` → `POST /v1/agents/{id}/runs`, `delivery: "steer"` on 409) | Local IDE has no external wake IPC → lossless SVS inbox (`postToolUse`/`sessionStart`) |
 | **External Webhooks (`@grokbot`, etc.)** | HTTPS `POST` with `Authorization: Bearer <secret>` (`GROKBOT_WEBHOOK_ID` / `GROKBOT_WEBHOOK_URL` + `GROKBOT_WEBHOOK_SECRET`, `0o600 ~/.svs/webhooks.json`, or per-call `webhook_id`) | Fails explicitly with actionable hint (no secret ever logged or committed) |

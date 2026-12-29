@@ -1305,6 +1305,164 @@ process.exit(0);
     },
   );
 
+  await testAsync(
+    'active wake: Grok 1.0.122 Method not found on interjection falls back to session/prompt',
+    async () => {
+      const dir = makeProject('wake-grok-prompt');
+      const sockAddr = makeSocketAddr(dir, 'grok-leader-prompt');
+      const seenMethods: string[] = [];
+
+      const server = net.createServer((conn) => {
+        let buf = Buffer.alloc(0);
+        conn.on('data', (chunk) => {
+          buf = Buffer.concat([buf, chunk]);
+          while (buf.length >= 4) {
+            const len = buf.readUInt32BE(0);
+            if (buf.length < 4 + len) break;
+            const body = JSON.parse(buf.subarray(4, 4 + len).toString('utf8'));
+            buf = buf.subarray(4 + len);
+
+            if (body.type === 'register') {
+              conn.write(encodeGrokLeaderFrame({ type: 'registered', client_id: 8, ready: true }));
+            } else if (body.type === 'acp') {
+              const inner = JSON.parse(body.payload);
+              seenMethods.push(inner.method);
+              if (inner.method === 'initialize') {
+                conn.write(
+                  encodeGrokLeaderFrame({
+                    type: 'acp',
+                    payload: JSON.stringify({ jsonrpc: '2.0', id: '8|0', result: { ok: true } }),
+                  }),
+                );
+              } else if (inner.method === 'x.ai/session/interjection') {
+                conn.write(
+                  encodeGrokLeaderFrame({
+                    type: 'acp',
+                    payload: JSON.stringify({
+                      jsonrpc: '2.0',
+                      id: inner.id,
+                      error: { code: -32601, message: 'Method not found' },
+                    }),
+                  }),
+                );
+              } else if (inner.method === 'session/prompt') {
+                conn.write(
+                  encodeGrokLeaderFrame({
+                    type: 'acp',
+                    payload: JSON.stringify({ jsonrpc: '2.0', id: inner.id, result: { stopReason: 'end_turn' } }),
+                  }),
+                );
+              }
+            }
+          }
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(sockAddr, resolve));
+      try {
+        const session = {
+          sessionId: 'grok-sess-122',
+          title: 'grok-work',
+          cwd: dir,
+          ppid: process.pid,
+          startedAt: new Date().toISOString(),
+          lastSeenAt: new Date().toISOString(),
+          lastActivity: 'SessionStart',
+          filesTouched: [],
+          target: 'grok' as const,
+          grokLeaderSocket: sockAddr,
+        };
+        const woke = await wakeGrokSession(session, 'Peer ping after Method not found', {
+          grokInterjectionAckMs: 250,
+          grokPromptAckMs: 250,
+        });
+        assert.equal(woke.delivered, true);
+        assert.equal(woke.wokeAgent, true);
+        assert.match(woke.detail, /session\/prompt/);
+        assert.deepEqual(seenMethods, ['initialize', 'x.ai/session/interjection', 'session/prompt']);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  await testAsync(
+    'active wake: Grok session/prompt silence counts as queued delivery',
+    async () => {
+      const dir = makeProject('wake-grok-prompt-silence');
+      const sockAddr = makeSocketAddr(dir, 'grok-leader-prompt-silence');
+      const seenMethods: string[] = [];
+
+      const server = net.createServer((conn) => {
+        let buf = Buffer.alloc(0);
+        conn.on('data', (chunk) => {
+          buf = Buffer.concat([buf, chunk]);
+          while (buf.length >= 4) {
+            const len = buf.readUInt32BE(0);
+            if (buf.length < 4 + len) break;
+            const body = JSON.parse(buf.subarray(4, 4 + len).toString('utf8'));
+            buf = buf.subarray(4 + len);
+
+            if (body.type === 'register') {
+              conn.write(encodeGrokLeaderFrame({ type: 'registered', client_id: 9, ready: true }));
+            } else if (body.type === 'acp') {
+              const inner = JSON.parse(body.payload);
+              seenMethods.push(inner.method);
+              if (inner.method === 'initialize') {
+                conn.write(
+                  encodeGrokLeaderFrame({
+                    type: 'acp',
+                    payload: JSON.stringify({ jsonrpc: '2.0', id: '9|0', result: { ok: true } }),
+                  }),
+                );
+              } else if (inner.method === 'x.ai/session/interjection') {
+                conn.write(
+                  encodeGrokLeaderFrame({
+                    type: 'acp',
+                    payload: JSON.stringify({
+                      jsonrpc: '2.0',
+                      id: inner.id,
+                      error: { code: -32601, message: 'Method not found' },
+                    }),
+                  }),
+                );
+              }
+              // session/prompt stays silent — leader queued it on the TUI-held session
+            }
+          }
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(sockAddr, resolve));
+      try {
+        const session = {
+          sessionId: 'grok-sess-122-silence',
+          title: 'grok-work',
+          cwd: dir,
+          ppid: process.pid,
+          startedAt: new Date().toISOString(),
+          lastSeenAt: new Date().toISOString(),
+          lastActivity: 'SessionStart',
+          filesTouched: [],
+          target: 'grok' as const,
+          grokLeaderSocket: sockAddr,
+        };
+        const woke = await wakeGrokSession(session, 'Queued native turn', {
+          grokInterjectionAckMs: 250,
+          grokPromptAckMs: 250,
+        });
+        assert.equal(woke.delivered, true);
+        assert.equal(woke.wokeAgent, true);
+        assert.match(woke.detail, /session\/prompt/);
+        assert.deepEqual(seenMethods, ['initialize', 'x.ai/session/interjection', 'session/prompt']);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   // 12d. Kimi Code active wake via local KAP HTTP REST server
   await testAsync('active wake: Kimi KAP discovers live Desktop/web instance and posts prompt with Bearer auth', async () => {
     const dir = makeProject('wake-kimi');

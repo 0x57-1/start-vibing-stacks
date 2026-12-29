@@ -4,7 +4,7 @@ description: >
   SVS multi-instance bus — list, @role, notify/ask/reply (active wake-up + persistent
   threads), locks, history, and svs-peers MCP tools across Claude·Codex·Cursor·Grok·Kimi.
   Not Claude Code's native /peers.
-version: 1.2.0
+version: 1.2.1
 ---
 
 # /svs-peers — SVS Multi-Instance Bus
@@ -44,7 +44,7 @@ Every target (`.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml`, `.grok/conf
 ## Output rules
 
 - Quote short id, `@role` (if set), title, idle time, `target`, and wake capability when reporting.
-- After `notify`/`ask`: SVS attempts native active wake-up first (Claude inbox socket, Codex `codex queue`, Grok `~/.grok/leader.sock`, Kimi KAP REST, Cursor Cloud API). When unavailable (e.g. Cursor local IDE `inbox-only`), it falls back to the lossless SVS inbox and `ask --wait` fast-fails with `queued_no_wake` unless `--force-wait` is passed.
+- After `notify`/`ask`: SVS attempts native active wake-up first (Claude inbox socket, Codex `codex queue`, Grok `~/.grok/leader.sock` interjection with `session/prompt` fallback, Kimi KAP REST, Cursor Cloud API). When unavailable (e.g. Cursor local IDE `inbox-only`), it falls back to the lossless SVS inbox and `ask --wait` fast-fails with `queued_no_wake` unless `--force-wait` is passed.
 - If `list` says "No peer sessions", confirm that — do not invent workarounds.
 
 ## Background
