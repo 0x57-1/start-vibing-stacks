@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import * as semver from 'semver';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -28,20 +29,24 @@ function walk(dir: string, filter: (p: string) => boolean): string[] {
 }
 
 test('all stack.json and package.json files are valid JSON', () => {
-  const files = [
-    'package.json',
-    'stacks/php/stack.json',
-    'stacks/nodejs/stack.json',
-    'stacks/python/stack.json',
-    'stacks/react-native/stack.json',
-    'stacks/macos/stack.json',
-    'stacks/ios/stack.json',
-  ];
+  const stacks = readdirSync(join(ROOT, 'stacks'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(ROOT, 'stacks', entry.name, 'stack.json')))
+    .map((entry) => entry.name);
+  assert.ok(stacks.length >= 8, `expected at least 8 stacks, found ${stacks.length}`);
+  for (const name of ['android', 'rust']) {
+    assert.ok(stacks.includes(name), `missing stacks/${name}/stack.json`);
+  }
+  const files = ['package.json', ...stacks.map((name) => join('stacks', name, 'stack.json'))];
   for (const rel of files) {
     const raw = readFileSync(join(ROOT, rel), 'utf8');
     const parsed = JSON.parse(raw);
     assert.ok(parsed && typeof parsed === 'object', rel);
   }
+});
+
+test('root CLAUDE.md fits the 20 KiB budget', () => {
+  const bytes = Buffer.byteLength(readFileSync(join(ROOT, 'CLAUDE.md'), 'utf8'));
+  assert.ok(bytes <= 20_480, `CLAUDE.md is ${bytes} bytes (limit: 20,480)`);
 });
 
 test('all first-party SKILL.md files have name, description, and version frontmatter', () => {
@@ -57,9 +62,11 @@ test('all first-party SKILL.md files have name, description, and version frontma
       issues.push(`${f}: missing frontmatter`);
       continue;
     }
-    for (const k of ['name', 'description', 'version']) {
+    for (const k of ['name', 'description']) {
       if (!new RegExp(`^${k}:`, 'm').test(m[1]!)) issues.push(`${f}: missing ${k}`);
     }
+    const version = m[1]!.match(/^version:[ \t]*(.*)$/m)?.[1]?.trim().replace(/^(["'])(.*)\1$/, '$2');
+    if (!semver.valid(version)) issues.push(`${f}: invalid or missing version: ${version ?? '(missing)'}`);
   }
   assert.deepEqual(issues, []);
 });
