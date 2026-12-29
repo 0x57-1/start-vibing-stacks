@@ -92,9 +92,11 @@ Audited live on `2026-12-29` for real maintainer PR merge velocity and `CONTRIBU
 #### Tier 2B — Organic Distribution Plan (0 → 50 ⭐ Seed → Global Launch)
 
 1. **Wave 1 — Seed (target 30–50 ⭐, unlocks all Tier 2A repos):**
-   - **TabNews (PT-BR):** deep-dive engineering post covering `<1ms` deterministic prompt routing (`~143 KB → ~24 KB` boot context) + same-worktree cross-CLI file leases and `svs-peers` wake-up (no hype, real benchmarks).
-   - **Dev.to & Hashnode (EN):** concise architecture write-up on syncing `.agents/skills/`, MCP, hooks, and file leases across Claude Code, Codex CLI, Cursor, Kimi, and Grok without touching app code.
-   - **Developer Discords (`#showcase` / `#share-your-work`):** Claude Developers, Cursor, MCP Official, and OpenAI Codex communities — one technical paragraph + GitHub link.
+   - **TabNews (PT-BR):** [Published (2026-12-29)](https://www.tabnews.com.br/0x571/como-parei-de-duplicar-regras-entre-claude-code-codex-cli-e-cursor-e-cortei-83-por-cento-do-contexto-de-boot-com-router-local-1ms) — `<1ms` prompt routing (`~143 KB → ~24 KB`), file leases, and `svs-peers`.
+   - **Dev.to (EN):** [Published (2026-12-29)](https://dev.to/0x571/syncing-agentsskills-mcp-hooks-and-file-leases-across-5-coding-clis-without-touching-app-code-14ga) (`#ai`, `#devtools`, `#mcp`, `#opensource`).
+   - **agentskill.sh:** Claimed `@0x57-1` profile ([agentskill.sh/@0x57-1](https://agentskill.sh/@0x57-1)) and triggered re-scan after single-line `description:` YAML fix.
+   - **Developer Discords (`#showcase` / `#share-your-work`):** ready-to-paste copy in `docs/launch-kit.md` §3 (Claude Developers, Cursor, MCP Official, OpenAI Codex).
+   - **Free Developer Newsletters:** ready-to-send 4-sentence pitch in `docs/launch-kit.md` §4 (`hello@console.dev`, `node@cooperpress.com`, `dan@tldrnewsletter.com`, and `changelog.com/news/submit`).
 2. **Wave 2 — Global Launch (Tuesday–Thursday, 10:00–12:00 BRT / US morning, after 30+ ⭐):**
    - **Show HN:** link directly to the GitHub repo (not a landing page), problem-first title (e.g., `Show HN: Sync .agents/skills, MCP, hooks, and file leases across 5 coding CLIs`), stay active in comments for 3–4 hours addressing trade-offs honestly (Cursor local IDE inbox fallback, `git commit -o` vs. git worktrees).
    - **Reddit (spaced 2–3 days apart, tailored per sub, never ask for stars):** `r/ClaudeAI`, `r/cursor`, `r/codex`, `r/mcp`, `r/opensource`, `r/coolgithubprojects`.
