@@ -742,6 +742,10 @@ test('stop-validator secret scan ignores historical fixtures and blocks only the
       hook_event_name: 'Stop',
     });
     assert.equal(leaked.status, 0);
+    assert.ok(
+      leaked.stdout.trim(),
+      `stop-validator must emit JSON when HEAD contains a live secret fixture; stderr=${leaked.stderr}`,
+    );
     const leakedJson = JSON.parse(leaked.stdout);
     assert.equal(leakedJson.decision, 'block');
     assert.match(String(leakedJson.reason), /Potential secrets detected/);

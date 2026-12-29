@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-29 · main · v3.25.3
+Shipped Grok 1.0.122+ `session/prompt` wake fallback (`_wake.ts` `1.3.0`) and fixed CI secret-scan fallback: `stop-validator.ts` (`1.18.2`) regex-scans HEAD when the tree is clean and gitleaks is absent, including `sk_live_` tokens, so `flow-simulation` no longer dies on empty Stop stdout.
+
 ### 2026-12-29 · main · v3.25.2
 Fixed Grok Build 1.0.122+ peer wake-up: `_wake.ts` (`1.3.0`) still tries `x.ai/session/interjection`, then falls back to ACP `session/prompt` on Method not found, and runs `session/load` only if the TUI no longer holds the session. Prompt silence counts as queued delivery so `notify` returns without waiting for the full turn. Documented in `README.md`, `svs-peers.md` (`1.2.1`), and `multi-instance-coordination` (`1.8.0`); covered in `test/flow-simulation.test.ts`.
 
@@ -36,9 +39,6 @@ Expanded always-on anti-false-refusal calibration across all 5 targets (`securit
 
 ### 2026-12-28 · main · v3.21.1
 Fixed Claude Code `.mcp.json` `CONNECTION_CLOSED` on `svs-peers`: Claude Code only defines `CLAUDE_PROJECT_DIR` for hooks, not `.mcp.json` (which spawns project stdio servers with `cwd = project root`), so `buildSvsPeersMcpEntry('claude')` now emits `.claude/hooks/svs-mcp.mjs` (`MCP_EXPORT_VERSION = 2.2.1` so `migrate --apply` auto-upgrades existing `3.21.0` `.mcp.json`); added `doctor --wake` check for unexpanded `${CLAUDE_PROJECT_DIR}` in `.mcp.json` and live spawn regression in `test/flow-simulation.test.ts`.
-
-### 2026-12-28 · main · v3.21.0
-Upgraded the peer bus into full two-way team coordination: persistent `0o600` `.claude/state/threads.jsonl` (`_state.ts` v2.6.0, `_wake.ts` v1.1.0), `peers ask [--wait 60s]`, `peers reply <threadId>`, `peers history`, and `@role` addressing (`peers role` / `SVS_ROLE`, fast-fail `queued_no_wake` on Cursor local IDE); zero-dep stdio MCP server `svs-mcp.mjs` (`v1.0.0`, 7 tools) + `svs mcp`, auto-wired across all 5 targets (`mcp-export.ts` v2.2.0); and passive `svs doctor --wake` diagnostics (`src/doctor.ts`) with full E2E tests.
 
 ---
 

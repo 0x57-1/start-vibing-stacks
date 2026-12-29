@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @sv-version: 1.18.1
+// @sv-version: 1.18.2
 /**
  * Stop Validator Hook — Start Vibing Stacks (Universal)
  *
@@ -282,18 +282,21 @@ function scanSecrets(): string[] {
     );
   }
 
-  if (!diff.trim()) return findings;
+  // Fallback: high-signal regex sweep. Clean trees still scan HEAD so a
+  // just-committed leak is caught on CI runners that do not ship gitleaks.
+  const haystack = diff.trim() ? diff : cmd('git show --format= -U0 HEAD');
+  if (!haystack.trim()) return findings;
 
-  // Fallback: high-signal regex sweep over staged + unstaged diff
   const SECRET_RE = /(?:api[_-]?key|secret|token|bearer|password|aws_(?:access|secret)_key|private_key)\s*[:=]\s*["'][A-Za-z0-9/+=_\-.]{16,}["']/i;
+  const TOKEN_RE = /(?:sk_live_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})/;
   const PUBLIC_LEAK_RE = /(?:NEXT_PUBLIC|VITE|REACT_APP)_[A-Z_]*(?:SECRET|TOKEN|PRIVATE|PASSWORD|CREDENTIAL)/;
   const PLACEHOLDER_RE = /<\s*your[_\- ]|YOUR_[A-Z_]+|placeholder|example\.com|sk_test_|sk_xxx|xxxxxxxx/i;
 
-  const lines = diff.split('\n');
+  const lines = haystack.split('\n');
   for (const line of lines) {
     if (!line.startsWith('+') || line.startsWith('+++')) continue;
     if (PLACEHOLDER_RE.test(line)) continue;
-    if (SECRET_RE.test(line) || PUBLIC_LEAK_RE.test(line)) {
+    if (SECRET_RE.test(line) || TOKEN_RE.test(line) || PUBLIC_LEAK_RE.test(line)) {
       const masked = line.replace(/(["']).{8,}\1/, '$1[REDACTED]$1').slice(0, 160);
       findings.push(masked);
       if (findings.length >= 5) break;

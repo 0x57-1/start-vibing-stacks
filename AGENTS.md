@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-29 · main · v3.25.3
+Shipped Grok 1.0.122+ `session/prompt` wake fallback (`_wake.ts` `1.3.0`) and fixed CI secret-scan fallback: `stop-validator.ts` (`1.18.2`) regex-scans HEAD when the tree is clean and gitleaks is absent, including `sk_live_` tokens.
+
 ### 2026-12-29 · main · v3.25.2
 Fixed Grok Build 1.0.122+ peer wake-up: `_wake.ts` (`1.3.0`) falls back from `x.ai/session/interjection` to ACP `session/prompt` on Method not found, loads the session only if the TUI no longer holds it, and treats prompt silence as queued delivery. Documented in `README.md`, `svs-peers.md` (`1.2.1`), and `multi-instance-coordination` (`1.8.0`).
 
@@ -56,9 +59,6 @@ Expanded always-on anti-false-refusal calibration across all 5 targets (`securit
 
 ### 2026-12-28 · main · v3.21.1
 Fixed Claude Code `.mcp.json` `CONNECTION_CLOSED` on `svs-peers`: Claude Code does not expand `${CLAUDE_PROJECT_DIR}` inside `.mcp.json` (only in hooks) and spawns project MCPs with `cwd = project root`, so `buildSvsPeersMcpEntry('claude')` now emits `.claude/hooks/svs-mcp.mjs` (`MCP_EXPORT_VERSION = 2.2.1`); added `doctor --wake` detection and live spawn regression test.
-
-### 2026-12-28 · main · v3.21.0
-Upgraded the cross-model peer bus to full two-way team coordination: shipped persistent `0o600` `.claude/state/threads.jsonl` history (`_state.ts` v2.6.0, `_wake.ts` v1.1.0), `peers ask [--wait 60s]`, `peers reply <threadId>`, `peers history`, and `@role` addressing (`peers role <slug>` + `SVS_ROLE`, with instant `queued_no_wake` fast-fail on Cursor local IDE); added zero-dep stdio MCP server `svs-mcp.mjs` (`svs-peers`, 7 tools) + `svs mcp` CLI command auto-wired across all 5 targets (`mcp-export.ts` v2.2.0); added passive `svs doctor --wake` diagnostics across all 5 harnesses.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)
