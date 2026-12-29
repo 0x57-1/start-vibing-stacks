@@ -373,6 +373,15 @@ function listSkillSources(
       }
     }
   }
+
+  // iOS and Android share mobile-exploratory-qa from react-native/skills without duplicating the folder
+  if ((stack === 'ios' || stack === 'android') && !seen.has('mobile-exploratory-qa')) {
+    const mobileQa = join(CLI_ROOT, 'stacks', 'react-native', 'skills', 'mobile-exploratory-qa', 'SKILL.md');
+    if (existsSync(mobileQa)) {
+      seen.add('mobile-exploratory-qa');
+      out.push({ source: mobileQa, name: 'mobile-exploratory-qa' });
+    }
+  }
   return out;
 }
 

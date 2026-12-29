@@ -57,7 +57,8 @@
         "apple-metal",
         "apple-ai",
         "apple-testing",
-        "apple-distribution"
+        "apple-distribution",
+        "mobile-exploratory-qa"
       ]
     }
   ],
@@ -87,7 +88,8 @@
     "apple-metal",
     "apple-ai",
     "apple-testing",
-    "apple-distribution"
+    "apple-distribution",
+    "mobile-exploratory-qa"
   ],
   "requirements": []
 }

@@ -1,6 +1,6 @@
 ---
 name: android-testing
-version: 1.1.0
+version: 1.1.1
 description: >-
   Test native Android Kotlin code with JVM JUnit, Coroutines Test, Turbine,
   Robolectric, Roborazzi JVM Compose screenshot tests, MockWebServer3, Room
@@ -41,4 +41,4 @@ fun retryDispatchesOnce() {
 }
 ```
 
-Run `node scripts/android-dev.mjs test`, then boot an Android Emulator and run `node scripts/android-dev.mjs instrumented` (`./gradlew connectedDebugAndroidTest`). Check the executed test counts. Exercise rotation, dark mode, large fonts, and denied permissions with synthetic data. See `android-ui-compose` for visual checks and `kotlin-android` for device commands.
+Run `node scripts/android-dev.mjs test`, then boot an Android Emulator and run `node scripts/android-dev.mjs instrumented` (`./gradlew connectedDebugAndroidTest`). Check the executed test counts. Exercise rotation, dark mode, large fonts, and denied permissions with synthetic data. See `android-ui-compose` for visual checks, `kotlin-android` for device commands, and `mobile-exploratory-qa` for optional non-blocking CI persona QA (`mobile-agent-testers` + ECR -> Maestro replay).

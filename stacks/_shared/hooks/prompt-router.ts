@@ -1,4 +1,4 @@
-// @sv-version: 2.15.0
+// @sv-version: 2.16.0
 /**
  * Deterministic Zero-Latency Prompt Router.
  *
@@ -469,6 +469,20 @@ export function routePrompt(
       domain: 'android-persistence',
       memories: [],
       skills: ['android-persistence'],
+    });
+  }
+
+  // 4c-mobile-qa. Optional multi-persona exploratory mobile QA (react-native, ios, android only)
+  if (
+    (stackNorm === 'react-native' || stackNorm === 'ios' || stackNorm === 'android') &&
+    /\b(mobile[- ]agent[- ]testers|exploratory\s+(?:mobile\s+)?(?:qa|test(?:ing|s)?)|qa\s+explorat[oó]ri[oa]|testes?\s+explorat[oó]rios?|persona(?:s)?\s+(?:qa|test(?:er|ing|s)?|mobile)|testes?\s+(?:com|por|de)\s+personas?|explore[- ]compile[- ]replay|\becr\b[^\r\n]{0,40}\bmaestro\b|maestro\b[^\r\n]{0,40}\breplay|20\s+(?:ai\s+)?testers|agent[- ]testers\.yml|collect\.sh)\b/i.test(
+      clean
+    )
+  ) {
+    addMatch({
+      domain: 'mobile-exploratory-qa',
+      memories: [],
+      skills: ['mobile-exploratory-qa'],
     });
   }
 

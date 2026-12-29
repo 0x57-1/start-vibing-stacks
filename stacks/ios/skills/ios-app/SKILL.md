@@ -1,6 +1,6 @@
 ---
 name: ios-app
-version: 1.3.0
+version: 1.3.1
 description: >-
   Native iOS app lifecycle, Xcode MCP (xcrun mcpbridge), iPhone Simulator &
   connected physical iPhone real-time testing/debugging (xcrun devicectl,
@@ -238,3 +238,4 @@ xcrun altool --upload-app \
 - `swift-ios` — local `ios-dev.mjs` and `xcrun simctl` commands
 - `apple-security` — CryptoKit PQC (`MLKEM768`, `MLDSA65`), ATS, GRDB SQL safety
 - `apple-testing` — Swift Testing, XCTest, XCUITest
+- `mobile-exploratory-qa` — optional non-blocking CI persona QA (`mobile-agent-testers` on iOS Simulator via AXe)

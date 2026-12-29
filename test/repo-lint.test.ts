@@ -335,6 +335,28 @@ test('v3.16.0 Rust Native stack ships complete skills, scripts, workflows, templ
   assert.ok(readme.includes('docs/assets/stack-rust.svg'));
 });
 
+test('mobile-exploratory-qa skill ships across react-native, ios, and android only', () => {
+  const skillPath = join(ROOT, 'stacks/react-native/skills/mobile-exploratory-qa/SKILL.md');
+  assert.equal(existsSync(skillPath), true);
+  const body = readFileSync(skillPath, 'utf8');
+  assert.ok(body.includes('pierridotite/mobile-agent-testers'));
+  assert.ok(body.includes('non-blocking'));
+  assert.ok(body.includes('10x'));
+
+  for (const mobileStack of ['react-native', 'ios', 'android']) {
+    const cfg = JSON.parse(readFileSync(join(ROOT, 'stacks', mobileStack, 'stack.json'), 'utf8')) as {
+      skills?: string[];
+    };
+    assert.ok(cfg.skills?.includes('mobile-exploratory-qa'), `${mobileStack}/stack.json missing mobile-exploratory-qa`);
+  }
+  for (const nonMobileStack of ['php', 'nodejs', 'python', 'rust', 'macos']) {
+    const cfg = JSON.parse(readFileSync(join(ROOT, 'stacks', nonMobileStack, 'stack.json'), 'utf8')) as {
+      skills?: string[];
+    };
+    assert.ok(!cfg.skills?.includes('mobile-exploratory-qa'), `${nonMobileStack}/stack.json should not include mobile-exploratory-qa`);
+  }
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

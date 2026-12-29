@@ -30,6 +30,9 @@ Run via `npx --yes start-vibing-stacks@latest` — no install required.
 
 ## Recent Changes (mirrored from CLAUDE.md)
 
+### 2026-12-29 · main · v3.24.0
+Added optional, non-blocking exploratory mobile QA skill `mobile-exploratory-qa` (`1.0.0`, backed by `pierridotite/mobile-agent-testers` & Android ECR → Maestro) under `stacks/react-native/skills/mobile-exploratory-qa/SKILL.md` shared across `react-native`, `ios`, and `android` (`setup.ts`, `migrate.ts`, `grok-skills.ts` `2.9.0`, `agents-skills.ts` `1.5.0`, `kimi-skills.ts` `2.6.0`), cross-linked from `expo-testing` (`1.0.4`), `android-testing` (`1.1.1`), and `ios-app` (`1.3.1`), routed in `prompt-router.ts` (`2.16.0`), and documented in `README.md`.
+
 ### 2026-12-28 · main · v3.23.0
 Added external webhook peer support (`@grokbot` and custom `SVS_WEBHOOK_<NAME>_*` bots) to `svs-peers`: `_wake.ts` (`1.2.0`), `_state.ts` (`2.8.0`), `peers.ts` (`2.3.0`), and `svs-mcp.mjs` (`1.2.0`) resolve endpoints/secrets across a 3-tier precedence (per-call `webhook_id`/`webhook_url` → env `GROKBOT_WEBHOOK_ID`/`GROKBOT_WEBHOOK_URL` + `GROKBOT_WEBHOOK_SECRET` → `0o600` `~/.svs/webhooks.json` via `peers webhook list|set|remove`), POST `{ from, project, session_id, message, thread_id, kind }` with Bearer auth + `redirect: 'manual'` + HTTPS/SSRF/slug guards, fast-fail `ask --wait`, surface `webhookPeers` in `list_peers`, and add `wake.webhooks` to `svs doctor --wake` (`multi-instance-coordination` `1.7.0`).
 
@@ -56,9 +59,6 @@ Fixed Cursor bridge silent peer-inbox & post-compact restore loss: `svs-bridge.m
 
 ### 2026-12-28 · main · v3.19.1
 Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `semver` manifest floor `^7.6.0` → `^7.8.6` (`CVE-2026-137201`), upgraded `inquirer` → `^14.3.2`, `ora` → `^9.4.1`, `chalk` → `^5.6.2` (removing 42 legacy transitive packages: `color-convert`, `color-name`, `bl`, `ansi-regex@5`, `ora@5`, `chalk@4`, `rxjs`); added regression checks in `test/package-security.test.ts`.
-
-### 2026-12-28 · main · v3.19.0
-Closed every Round 3 4-model audit finding (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7, Claude Sonnet 5.6) for turnkey Rust consistency across all 5 targets: shipped `stacks/rust/config/quality-gates.json` + `active-project.json#commands` (`setup.ts`/`migrate.ts`/`quality-gate`/`commit-manager`/`tester`/`documenter`/`final-check.ts`); upgraded `rust-dev.mjs` (v2.0.0 — subdir root discovery, idempotent `init [--scaffold]`, `check-workspace`, `verify -p`, `fix -p`, Tauri `run`) & `check-rust-security.mjs` (v1.3.0 — `SecretString` CWE-532 fix, `[lints]` check, `sqlx::raw_sql`); fixed Tauri v2 Vue/Svelte/Angular/React parity, MCP web-only gating, `.cursor/cli.json`, frontend-aware `prompt-router.ts` (v2.14.0), and live `scripts/check-rust-snippets.mjs` (`cargo fmt --check` + `clippy -D warnings` + `cargo test` + `xtask check-deps` + negative tests) + CI job.
 
 <!-- SVS:POLICY-PACK:START -->
 # Shared policy pack (Kimi / Grok / Codex / Cursor)

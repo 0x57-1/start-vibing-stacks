@@ -51,7 +51,8 @@
         "android-security-integrity",
         "android-persistence",
         "android-testing",
-        "kotlin-android"
+        "kotlin-android",
+        "mobile-exploratory-qa"
       ]
     }
   ],
@@ -75,7 +76,8 @@
     "android-security-integrity",
     "android-persistence",
     "android-testing",
-    "kotlin-android"
+    "kotlin-android",
+    "mobile-exploratory-qa"
   ],
   "requirements": []
 }

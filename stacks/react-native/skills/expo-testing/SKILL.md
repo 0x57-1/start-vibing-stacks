@@ -1,6 +1,6 @@
 ---
 name: expo-testing
-version: 1.0.3
+version: 1.0.4
 description: >-
   Jest + React Native Testing Library for Expo apps. Use when writing
   *.test.ts(x), mocking SecureStore/axios, or running npm test. Not Vitest,
@@ -74,3 +74,4 @@ tokens or refresh bodies in fixtures.
 - `react-native-http` — mock this client
 - `test-coverage` — isolation / no `.skip` only
 - `expo-device` — simulator, emulator, Expo Go, after Jest is green
+- `mobile-exploratory-qa` — optional non-blocking CI persona QA (`mobile-agent-testers`, i18n/RTL/font-scaling, ECR -> Maestro)

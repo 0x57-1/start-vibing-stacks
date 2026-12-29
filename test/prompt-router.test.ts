@@ -434,6 +434,36 @@ test('v3.22.0 public HTTP 200 ListBucketResult & terse user-supplied SSH route c
   assert.equal(phishClone.authorizationEvidence, 'third_party');
 });
 
+test('mobile-exploratory-qa routes on react-native, ios, and android only', () => {
+  const rnQa = routePrompt(
+    'configure mobile-agent-testers para rodar testes exploratórios com personas em iOS e Android no GitHub Actions',
+    'react-native'
+  )!;
+  assert.ok(renderRouteDirective(rnQa, 'claude').includes('.claude/skills/mobile-exploratory-qa/SKILL.md'));
+
+  const iosQa = routePrompt(
+    'set up exploratory mobile QA with personas for Dynamic Type and RTL on iPhone SE Simulator',
+    'ios'
+  )!;
+  assert.ok(renderRouteDirective(iosQa, 'codex').includes('.agents/skills/mobile-exploratory-qa/SKILL.md'));
+
+  const androidQa = routePrompt(
+    'use Explore-Compile-Replay ECR para gerar um replay Maestro no emulador Android',
+    'android'
+  )!;
+  assert.ok(renderRouteDirective(androidQa, 'grok').includes('.grok/skills/mobile-exploratory-qa/SKILL.md'));
+
+  for (const nonMobile of ['nodejs', 'php', 'python', 'macos', 'rust']) {
+    const res = routePrompt('configure mobile-agent-testers exploratory QA with personas', nonMobile);
+    if (res) {
+      assert.ok(
+        !renderRouteDirective(res, 'claude').includes('mobile-exploratory-qa'),
+        `${nonMobile} must not route mobile-exploratory-qa`
+      );
+    }
+  }
+});
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);

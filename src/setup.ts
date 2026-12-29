@@ -213,6 +213,18 @@ export async function setupProject(
       }
     }
 
+    // iOS and Android share mobile-exploratory-qa from react-native/skills without duplicating the folder
+    if (config.stack === 'ios' || config.stack === 'android') {
+      const mobileQaSrc = join(PACKAGE_ROOT, 'stacks', 'react-native', 'skills', 'mobile-exploratory-qa');
+      if (existsSync(mobileQaSrc)) {
+        stackSkillCount += copyDirRecursive(
+          mobileQaSrc,
+          join(claudeDir, 'skills', 'mobile-exploratory-qa'),
+          options.force
+        );
+      }
+    }
+
     // 7. Copy stack-specific config
     const stackConfigDir = join(PACKAGE_ROOT, 'stacks', config.stack, 'config');
     copyDirRecursive(stackConfigDir, join(claudeDir, 'config'), options.force);

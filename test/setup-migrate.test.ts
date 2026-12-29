@@ -25,7 +25,7 @@ import {
 } from '../src/detector.ts';
 import { filterServersForExport } from '../src/targets/mcp-export.ts';
 import { setupProject } from '../src/setup.ts';
-import { patchSettings } from '../src/migrate.ts';
+import { patchSettings, runMigrate } from '../src/migrate.ts';
 import {
   AGENTS_DESIGN_SYSTEM_REL,
   DESIGN_SYSTEM_SKILL_REL,
@@ -445,9 +445,11 @@ await testAsync('iOS native stack detects iOS Xcode projects, shares Apple skill
     assert.equal(ok, true);
 
     // 3. Dedicated + shared cross-Apple skills present in .claude/skills and curated targets
-    for (const s of ['ios-app', 'ios-ui-hig', 'ios-security-attest', 'swift-ios', 'apple-security', 'apple-testing', 'apple-ai']) {
+    for (const s of ['ios-app', 'ios-ui-hig', 'ios-security-attest', 'swift-ios', 'apple-security', 'apple-testing', 'apple-ai', 'mobile-exploratory-qa']) {
       assert.equal(existsSync(join(iosDir, '.claude/skills', s, 'SKILL.md')), true, `missing .claude skill ${s}`);
       assert.equal(existsSync(join(iosDir, '.agents/skills', s, 'SKILL.md')), true, `missing .agents skill ${s}`);
+      assert.equal(existsSync(join(iosDir, '.grok/skills', s, 'SKILL.md')), true, `missing .grok skill ${s}`);
+      assert.equal(existsSync(join(iosDir, '.kimi-code/skills', s, 'SKILL.md')), true, `missing .kimi-code skill ${s}`);
     }
     const curated = resolveProjectCuratedSkills(iosDir);
     assert.ok(curated.includes('ios-security-attest'));
@@ -548,9 +550,12 @@ await testAsync('Android native stack detects Gradle Android projects (not Expo/
       'android-persistence',
       'android-testing',
       'kotlin-android',
+      'mobile-exploratory-qa',
     ]) {
       assert.equal(existsSync(join(androidDir, '.claude/skills', s, 'SKILL.md')), true, `missing .claude skill ${s}`);
       assert.equal(existsSync(join(androidDir, '.agents/skills', s, 'SKILL.md')), true, `missing .agents skill ${s}`);
+      assert.equal(existsSync(join(androidDir, '.grok/skills', s, 'SKILL.md')), true, `missing .grok skill ${s}`);
+      assert.equal(existsSync(join(androidDir, '.kimi-code/skills', s, 'SKILL.md')), true, `missing .kimi-code skill ${s}`);
     }
     const curated = resolveProjectCuratedSkills(androidDir);
     assert.ok(curated.includes('android-security-integrity'));
@@ -1330,6 +1335,66 @@ await test('v3.18.0: Rust Tauri v2 (src-tauri/) detection, multi-target React pa
   } finally {
     rmSync(tauriDir, { recursive: true, force: true });
     rmSync(tuiDir, { recursive: true, force: true });
+  }
+});
+
+await testAsync('mobile-exploratory-qa ships on react-native + migrates onto android/ios without leaking to nodejs', async () => {
+  const rnDir = mkdtempSync(join(tmpdir(), 'svs-rn-expl-qa-'));
+  const nodeDir = mkdtempSync(join(tmpdir(), 'svs-node-no-expl-qa-'));
+  try {
+    writeFileSync(join(rnDir, 'app.json'), JSON.stringify({ expo: { name: 'Demo', slug: 'demo' } }));
+    const okRn = await setupProject(
+      rnDir,
+      {
+        name: 'DemoRN',
+        stack: 'react-native',
+        framework: 'expo-tabs',
+        database: 'none',
+        frontend: 'native',
+        deploy: 'github',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true }
+    );
+    assert.equal(okRn, true);
+    for (const rel of [
+      '.claude/skills/mobile-exploratory-qa/SKILL.md',
+      '.agents/skills/mobile-exploratory-qa/SKILL.md',
+      '.grok/skills/mobile-exploratory-qa/SKILL.md',
+      '.kimi-code/skills/mobile-exploratory-qa/SKILL.md',
+    ]) {
+      assert.equal(existsSync(join(rnDir, rel)), true, `missing ${rel}`);
+    }
+
+    // Remove skill & verify migrate --apply restores it on react-native
+    rmSync(join(rnDir, '.claude/skills/mobile-exploratory-qa'), { recursive: true, force: true });
+    await runMigrate(rnDir, { apply: true, noLaunch: true });
+    assert.equal(existsSync(join(rnDir, '.claude/skills/mobile-exploratory-qa/SKILL.md')), true);
+
+    // Non-mobile nodejs must NOT receive mobile-exploratory-qa
+    writeFileSync(join(nodeDir, 'package.json'), JSON.stringify({ name: 'web-only', dependencies: { next: '16.0.0' } }));
+    const okNode = await setupProject(
+      nodeDir,
+      {
+        name: 'WebOnly',
+        stack: 'nodejs',
+        framework: 'nextjs',
+        database: 'none',
+        frontend: 'react',
+        deploy: 'github',
+        mcps: [],
+        cursorRules: false,
+      },
+      { force: true, noClaude: true }
+    );
+    assert.equal(okNode, true);
+    assert.equal(existsSync(join(nodeDir, '.claude/skills/mobile-exploratory-qa/SKILL.md')), false);
+    assert.equal(existsSync(join(nodeDir, '.agents/skills/mobile-exploratory-qa/SKILL.md')), false);
+    assert.ok(!resolveProjectCuratedSkills(nodeDir).includes('mobile-exploratory-qa'));
+  } finally {
+    rmSync(rnDir, { recursive: true, force: true });
+    rmSync(nodeDir, { recursive: true, force: true });
   }
 });
 

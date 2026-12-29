@@ -10,6 +10,9 @@
  + 1–4 lines below it. Drop only the OLDEST entry when count > 10. NEVER edit a peer's entry.
  Compactor (`claude-md-compactor.md` §5–§6) enforces the cap, not the prepend. -->
 
+### 2026-12-29 · main · v3.24.0
+Added optional, non-blocking exploratory mobile QA skill `mobile-exploratory-qa` (`v1.0.0`, backed by `pierridotite/mobile-agent-testers` multi-persona GitHub Actions QA & Android Explore-Compile-Replay → Maestro) as a single source under `stacks/react-native/skills/mobile-exploratory-qa/SKILL.md` shared cleanly with `ios` and `android` (`setup.ts`, `migrate.ts`, `grok-skills.ts` `2.9.0`, `agents-skills.ts` `1.5.0`, `kimi-skills.ts` `2.6.0`, `stack.json` for `react-native`/`ios`/`android`), cross-linked from `expo-testing` (`1.0.4`), `android-testing` (`1.1.1`), and `ios-app` (`1.3.1`), routed on demand in `prompt-router.ts` (`2.16.0`) strictly for mobile stacks, updated `README.md`, and added lint/router/setup-migrate tests.
+
 ### 2026-12-28 · main · v3.23.0
 Added external webhook peer support (`@grokbot` and custom `SVS_WEBHOOK_<NAME>_*` bots) to `svs-peers`: `_wake.ts` (`1.2.0`), `_state.ts` (`2.8.0`), `peers.ts` (`2.3.0`), and `svs-mcp.mjs` (`1.2.0`) resolve endpoints/secrets across a 3-tier zero-secret-in-git precedence (per-call `webhook_id`/`webhook_url` → shell env `GROKBOT_WEBHOOK_ID` / `GROKBOT_WEBHOOK_URL` + `GROKBOT_WEBHOOK_SECRET` → user-local `0o600` `~/.svs/webhooks.json` managed via `peers webhook list|set|remove`, ensuring GUI apps like Cursor IDE also resolve `@grokbot`), POST the structured `{ from, project, session_id, message, thread_id, kind }` payload with `Authorization: Bearer` + `redirect: 'manual'` + strict HTTPS/SSRF/slug guards, fast-fail `ask --wait` (`webhook_dispatched_no_local_reply`), surface `webhookPeers` in `list_peers`, and add passive `wake.webhooks` diagnostics in `svs doctor --wake` (`multi-instance-coordination` `v1.7.0`).
 
@@ -36,9 +39,6 @@ Fixed Cursor bridge silent peer-inbox & post-compact restore loss: `svs-bridge.m
 
 ### 2026-12-28 · main · v3.19.1
 Closed transitive npm dependency CVEs reported on TuxCare CVE Tracker: raised `package.json` `semver` floor from `^7.6.0` → `^7.8.6` (directly closes `CVE-2026-137201` ReDoS in range parsing + `CVE-2022-25883` / `CVE-2015-8855` at the manifest level), upgraded `inquirer` `^9.2.0` → `^14.3.2` (migrated `type: 'list'` → `type: 'select'` in `wizard.ts`/`reopen.ts`, dropped `@types/inquirer`, clean `ExitPromptError` exit in `index.ts`), `ora` `^7.0.0` → `^9.4.1`, and `chalk` `^5.3.0` → `^5.6.2` — removing 42 legacy transitive packages including `color-convert` (`CVE-2025-59162`), `color-name` (`CVE-2025-59145`), `bl` (`CVE-2020-8244`), and `ansi-regex@5` (`CVE-2021-3807`); added runtime dependency floor assertions in `test/package-security.test.ts`.
-
-### 2026-12-28 · main · v3.19.0
-Closed all Round 3 4-model audit gaps (Claude Opus 5.6, GPT 6.3 Astra, Grok 4.7, Claude Sonnet 5.6) for turnkey Rust execution across all 5 targets: shipped `stacks/rust/config/quality-gates.json` + `active-project.json#commands` (`setup.ts`/`migrate.ts`/`quality-gate`/`commit-manager`/`tester`/`documenter`/`final-check.ts`); upgraded `rust-dev.mjs` (v2.0.0 — subdir root discovery, `init [--scaffold]`, `check-workspace`, `verify -p`, `fix -p`, Tauri `run`) & `check-rust-security.mjs` (v1.3.0 — `SecretString` CWE-532 fix, `[lints]`, `sqlx::raw_sql`); fixed Tauri v2 Vue/Svelte/Angular/React parity, MCP web-only gating, `.cursor/cli.json`, frontend-aware `prompt-router.ts` (v2.14.0), and live `scripts/check-rust-snippets.mjs` (`cargo fmt --check` + `clippy -D warnings` + `cargo test` + `xtask check-deps` + negative tests) + CI job.
 
 ---
 
