@@ -47,7 +47,7 @@ claude-code, cursor, codex-cli, grok, kimi-code, agent-skills, agents-md, mcp, m
 | **hesreallyhim/awesome-claude-code** (~61k ⭐) | [Issue #4201](https://github.com/hesreallyhim/awesome-claude-code/issues/4201) (`recommend-resource.yml`) | Web UI form ONLY (no PR, no `gh` CLI). Automated bot passed (`validation-passed`, category `Configuration`). Waiting for maintainer review. | [x] Submitted (2026-12-29) |
 | **Glama MCP Directory** | [glama.ai/mcp/servers](https://glama.ai/mcp/servers) | Submitted `svs-peers` (`https://github.com/0x57-1/start-vibing-stacks`, Runs from source). Watch email for Dockerfile instructions once approved. | [x] Submitted (2026-12-29) |
 | **punkpeye/awesome-mcp-servers** (~99.7k ⭐) | PR to `README.md` | `CONTRIBUTING.md` requires a backlink/badge to the live `glama.ai/mcp/servers` listing in `README.md` before merge. Open PR right after Glama approval. | [ ] Blocked on Glama approval |
-| **hao-ji-xing/awesome-cursor** | PR to `README.md` | Add `start-vibing-stacks` under `## Projects` or `## Rules`. | [ ] Ready to submit |
+| **hao-ji-xing/awesome-cursor** | [PR #190](https://github.com/hao-ji-xing/awesome-cursor/pull/190) | Added `start-vibing-stacks` under `## Config Sync`. Waiting for maintainer review. | [x] Submitted (2026-12-29) |
 | **mcp.so** | [mcp.so/submit](https://mcp.so/submit) | Web submission is now paid-only ($69 Standard / $99 Launch Boost). Skipped paid checkout. | [-] Paid-only (skipped) |
 | **Smithery** | [smithery.ai/future](https://www.smithery.ai/future) | Smithery accounts, CLI, API, and self-service publishing shut down on 2026-10-31 (now a curated Arcade.dev directory). | [-] Discontinued |
 
